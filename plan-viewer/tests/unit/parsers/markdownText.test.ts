@@ -31,6 +31,18 @@ describe('toLines', () => {
     expect(getCodeLines('```\n~~~\na\n~~~')).toEqual(['~~~', 'a', '~~~'])
   })
 
+  it('names lines that an unclosed code block or comment may have swallowed', () => {
+    const getSwallowed = (content: string): (string | undefined)[] =>
+      toLines(content).flatMap(({ swallowed }) => swallowed ?? [])
+
+    expect(getSwallowed('```md\n## x\n```\n<!--\n## y\n-->\n- ```\n  z\n  ```')).toEqual([])
+    expect(getSwallowed('```\n## x\n```sh\ny\n```\nz')).toEqual(['## x', '```sh', 'y', '```'])
+    expect(getSwallowed('```\n## x\n```\ny\n```')).toEqual(['```', '## x', '```'])
+    expect(getSwallowed('- ```\n## x\n  ```')).toEqual(['## x'])
+    expect(getSwallowed('<!--\n## x\n<!-- y -->')).toEqual(['<!--', '## x'])
+    expect(getSwallowed('<!--\n## x\ny --> z')).toEqual(['<!--', '## x'])
+  })
+
   it('drops comments, but not from code and not without an end', () => {
     const getTexts = (content: string): string[] => toLines(content).map((line) => line.text)
 

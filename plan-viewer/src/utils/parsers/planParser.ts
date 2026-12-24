@@ -3,10 +3,15 @@ import { isHttpUrl } from '../formatters/urls.ts'
 import { isValid, timestamp } from '../validators/checks.ts'
 import { parseChecklist, parsePhases, summarizeChecklist } from './checklist.ts'
 import { parseFrontmatter } from './frontmatter.ts'
-import { matchHeading, toExcerpt, toLines, toPlainText } from './markdownText.ts'
+import { toExcerpt, toPlainText } from './markdownText.ts'
 import { parseProposedChanges } from './proposedChanges.ts'
 import { parseScopeAreas } from './scopeAreas.ts'
-import { FREE_TEXT_SECTIONS, parseSections, removeFreeText, type SectionName } from './sections.ts'
+import {
+  FREE_TEXT_SECTIONS,
+  parseSections,
+  type SectionName,
+  type SectionParseResult,
+} from './sections.ts'
 
 // The pipeline runs this file directly with Node and without installed packages. Therefore this
 // folder has no dependencies, and imports of values name the file with its extension.
@@ -44,10 +49,7 @@ const parsePlanNumber = (fileName: string): number => {
   return Number.isSafeInteger(number) ? number : 0
 }
 
-const parseTitle = (content: string, planNumber: number): string | null => {
-  const headings = toLines(content).flatMap(({ text, inCode }) =>
-    inCode ? [] : (matchHeading(text, 1) ?? [])
-  )
+const parseTitle = (headings: string[], planNumber: number): string | null => {
   const marked = headings
     .map((heading) => heading.match(/^Implementation Plan:\s*(.+)$/iu)?.[1])
     .find((title) => title !== undefined)
@@ -61,18 +63,32 @@ const parseTitle = (content: string, planNumber: number): string | null => {
   return (planNumber > 0 && Number(number) === planNumber ? title : heading) || null
 }
 
+/** Only numbers, because a heading may already say too much. */
+const describeWithheld = ({
+  unknownHeadings,
+  nestedFreeTextCount,
+}: SectionParseResult): string[] => [
+  ...(unknownHeadings.length > 0
+    ? [`Sections not shown because of an unknown heading: ${unknownHeadings.length}`]
+    : []),
+  ...(nestedFreeTextCount > 0
+    ? [`Free text not shown within other sections: ${nestedFreeTextCount}`]
+    : []),
+]
+
 export const parsePlan = (
   file: PlanFile,
   { publishFreeText = false }: ParseOptions = {}
 ): PlanMetadata => {
   const { repository, path, name } = file
-  const { content, unknownSectionCount } = publishFreeText
-    ? { content: file.content, unknownSectionCount: 0 }
-    : removeFreeText(file.content)
+  const parsed = parseSections(file.content)
+  // The only place that decides about the free text, so nothing else depends on the setting.
+  const sections = publishFreeText
+    ? parsed.sections
+    : { ...parsed.sections, ...Object.fromEntries(FREE_TEXT_SECTIONS.map((name) => [name, ''])) }
   const number = parsePlanNumber(name)
-  const title = parseTitle(content, number)
-  const frontmatter = parseFrontmatter(content)
-  const { sections, unknownHeadings } = parseSections(content)
+  const title = parseTitle(parsed.titles, number)
+  const frontmatter = parseFrontmatter(parsed.introduction)
   const { changes, introduction } = parseProposedChanges(sections.proposedChanges)
   const phases = parsePhases(sections.implementationSteps)
   const steps = phases.flatMap((phase) => phase.steps)
@@ -89,13 +105,12 @@ export const parsePlan = (
     ...Object.entries(REQUIRED_SECTIONS)
       .filter(([section]) => !sections[section as SectionName])
       .filter(
-        ([section]) => publishFreeText || !FREE_TEXT_SECTIONS.includes(section as SectionName)
+        ([section]) => publishFreeText || !FREE_TEXT_SECTIONS.some((name) => name === section)
       )
       .map(([, heading]) => `Section missing or empty: ${heading}`),
-    ...unknownHeadings.map((heading) => `Section not shown, unknown heading: ${heading}`),
-    ...(unknownSectionCount > 0
-      ? [`Sections not shown because of an unknown heading: ${unknownSectionCount}`]
-      : []),
+    ...(publishFreeText
+      ? parsed.unknownHeadings.map((heading) => `Section not shown, unknown heading: ${heading}`)
+      : describeWithheld(parsed)),
     ...(introduction ? ['Text above the first change in Proposed Changes is not shown'] : []),
     ...(sections.implementationSteps && summarizeChecklist(steps).total === 0
       ? ['No checkboxes recognized in Implementation Steps']

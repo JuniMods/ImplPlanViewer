@@ -207,12 +207,4 @@ describe('parsePlan without free text', () => {
     expect(validationIssues.join()).not.toMatch(/Objective|Current State|Notes|Background|Ideas/u)
     expect(validationIssues).toContain('Sections not shown because of an unknown heading: 2')
   })
-
-  it('keeps headings that only look like free text', () => {
-    const code = '```sh\n# Notes\nnpm test\n```'
-    const plan = parseWithheld(`# Notes\n${PUBLIC_SECTIONS}\n### Notes\nBring cake.\n\n${code}`)
-
-    expect(plan.title).toBe('Notes')
-    expect(plan.rollout).toBe(`Invite everyone.\n### Notes\nBring cake.\n\n${code}`)
-  })
 })

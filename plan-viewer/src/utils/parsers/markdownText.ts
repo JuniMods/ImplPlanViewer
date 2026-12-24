@@ -1,6 +1,8 @@
 export interface Line {
   text: string
   inCode: boolean
+  /** The line as written, if it is in a code block or comment that somebody may not have closed. */
+  swallowed?: string
 }
 
 const FENCE_PATTERN = /^\s*(?:(?:[-*+]|\d+[.)])\s+)?(`{3,}|~{3,})(.*)$/u
@@ -46,13 +48,19 @@ const findFenceEnd = (texts: string[], start: number, unclosed: Map<string, numb
   return -1
 }
 
-/** Has as many lines as `toLines`, but leaves comments as they are. */
-export const splitLines = (content: string): string[] =>
+const splitLines = (content: string): string[] =>
   content
     .replace(/^\uFEFF/u, '')
     // Not a line ending in Markdown, but `.` in a pattern stops there.
     .replace(/[\u2028\u2029]/gu, ' ')
     .split(/\r\n|\r|\n/u)
+
+/** A fence with a language only opens a code block, so the block around it was not closed before. */
+const containsOpeningFence = (texts: string[], [, fence = '']: string[]): boolean =>
+  texts.some((text) => {
+    const [, inner = '', info = ''] = text.match(FENCE_PATTERN) ?? []
+    return inner.startsWith(fence) && info.trim() !== '' && !info.includes('`')
+  })
 
 /**
  * Splits text into lines and marks code blocks, whose content must not be read as plan structure.
@@ -62,24 +70,48 @@ export const toLines = (content: string): Line[] => {
   const texts = splitLines(content)
   const lastCommentEnd = texts.map((text) => text.includes(COMMENT_END)).lastIndexOf(true)
   const unclosed = new Map<string, number>()
-  let codeEnd = -1
-  let inComment = false
+  const lines: Line[] = []
 
-  return texts.map((text, index) => {
-    if (index <= codeEnd) {
-      return { text, inCode: true }
+  while (lines.length < texts.length) {
+    const start = lines.length
+    const text = texts[start] ?? ''
+
+    if (start <= lastCommentEnd && text.trimStart().startsWith(COMMENT_START)) {
+      let end = start
+      while (!texts[end]?.includes(COMMENT_END)) {
+        end += 1
+      }
+      const inner = texts.slice(start + 1, end + 1)
+      const lastText = texts[end] ?? ''
+      const rest = lastText.slice(lastText.indexOf(COMMENT_END) + COMMENT_END.length)
+      // Either the end belongs to another comment, or it is an arrow as in `a --> b`.
+      const inDoubt =
+        inner.length > 0 && (rest.trim() !== '' || inner.some((raw) => raw.includes(COMMENT_START)))
+      for (const raw of texts.slice(start, end)) {
+        lines.push({ text: '', inCode: false, ...(inDoubt ? { swallowed: raw } : {}) })
+      }
+      lines.push({ text: rest, inCode: false })
+      continue
     }
 
-    inComment ||= index <= lastCommentEnd && text.trimStart().startsWith(COMMENT_START)
-    if (inComment) {
-      const end = text.indexOf(COMMENT_END)
-      inComment = end < 0
-      return { text: inComment ? '' : text.slice(end + COMMENT_END.length), inCode: false }
+    const end = findFenceEnd(texts, start, unclosed)
+    lines.push({ text, inCode: end >= 0 })
+    if (end >= 0) {
+      const opening = text.match(FENCE_PATTERN) ?? []
+      const column = text.indexOf(opening[1] ?? '')
+      const inDoubt = containsOpeningFence(texts.slice(start + 1, end), opening)
+      for (const raw of texts.slice(start + 1, end + 1)) {
+        // Text to the left of a code block in a list ends the list, and with it the code.
+        const isOutside = getIndent(raw) < column
+        lines.push({ text: raw, inCode: true, ...(inDoubt || isOutside ? { swallowed: raw } : {}) })
+      }
     }
+  }
 
-    codeEnd = findFenceEnd(texts, index, unclosed)
-    return { text, inCode: index <= codeEnd }
-  })
+  // If one fence is missing, all others may have been paired wrongly.
+  return unclosed.size === 0
+    ? lines
+    : lines.map((line) => (line.inCode ? { ...line, swallowed: line.text } : line))
 }
 
 /** Returns the text of a heading of exactly this level. */

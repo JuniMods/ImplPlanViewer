@@ -21,6 +21,7 @@ const LINE_STARTS = {
   'phase heading': '### Phase 1',
   'phase without markup': 'Phase 1',
   'bold line': '**',
+  'HTML heading': '<h2>',
   'frontmatter field': '> **Scope:** a',
   'quoted frontmatter field': '> **Scope:** `',
   'unfinished frontmatter field': '> **Scope',
@@ -41,11 +42,17 @@ const LINE_GROUPS = {
   'wrapped lines': '- [ ] a\n'.padEnd(RUN_LENGTH, 'a\n'),
   'blank lines': '\n',
   'unclosed comments': '<!-- a\n',
+  'code blocks': '```\na\n```\n',
+  'nested code blocks': '```\n```js\n```\n',
+  comments: '<!-- a\n<!-- b -->\n',
+  'underlined paragraphs': 'a\nb\n---\n',
+  separators: 'a\n'.padEnd(RUN_LENGTH, '---\n'),
 }
 
 const fill = (filler) => filler.repeat(Math.ceil(RUN_LENGTH / filler.length))
 
-// Every section has its own rules, so the text appears in each of them.
+// Every section has its own rules, so the text appears in each of them. Whether free text is
+// published makes no difference for the parser.
 const createContent = (text) =>
   [
     text,
@@ -59,21 +66,17 @@ const createContent = (text) =>
     text,
   ].join('\n')
 
-// Free text is removed before the parser reads the sections, so they are not repeated here.
-const createFreeText = (text) => [text, '## Notes', text, '## Rollout', 'b'].join('\n')
-
-const assertFast = (texts, publishFreeText) => {
-  const toContent = publishFreeText ? createContent : createFreeText
+const assertFast = (texts) => {
   const files = texts.map((text, index) => ({
     name: `${index + 1}_plan.md`,
     path: `implementation-plans/${index + 1}_plan.md`,
-    content: toContent(text),
+    content: createContent(text),
   }))
 
   // A separate process, because nothing else can stop a pattern that is still searching.
   const { error, status, stdout, stderr } = spawnSync(process.execPath, [PARSE_SCRIPT], {
     input: JSON.stringify({ repository: 'acme/garden', files }),
-    env: { ...process.env, PARSE_INPUT: '', PUBLISH_FREE_TEXT: String(publishFreeText) },
+    env: { ...process.env, PARSE_INPUT: '', PUBLISH_FREE_TEXT: 'true' },
     encoding: 'utf8',
     maxBuffer: Infinity,
     timeout: TIME_LIMIT_MS,
@@ -89,15 +92,12 @@ const assertFast = (texts, publishFreeText) => {
 for (const [name, start] of Object.entries(LINE_STARTS)) {
   test(`the parser is fast for a long line: ${name}`, () => {
     // The end keeps patterns from matching that expect the run at the end of the line.
-    const lines = FILLERS.map((filler) => `${start}${fill(filler)}b`)
-    assertFast(lines, true)
-    assertFast(lines, false)
+    assertFast(FILLERS.map((filler) => `${start}${fill(filler)}b`))
   })
 }
 
 for (const [name, lines] of Object.entries(LINE_GROUPS)) {
   test(`the parser is fast for many lines: ${name}`, () => {
-    assertFast([fill(lines)], true)
-    assertFast([fill(lines)], false)
+    assertFast([fill(lines)])
   })
 }

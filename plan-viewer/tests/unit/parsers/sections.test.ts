@@ -58,7 +58,7 @@ const SECTIONS = {
 
 describe('parseSections', () => {
   it('extracts all supported h2 sections without the separators between them', () => {
-    expect(parseSections(PLAN)).toEqual({ sections: SECTIONS, unknownHeadings: [] })
+    expect(parseSections(PLAN)).toMatchObject({ sections: SECTIONS, unknownHeadings: [] })
   })
 
   it('reads Windows line endings', () => {
@@ -83,7 +83,7 @@ Validate through tests.
 Change it.
 `)
 
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       sections: {
         ...EMPTY_SECTIONS,
         objective: 'Objective text.',
@@ -95,7 +95,7 @@ Change it.
     })
   })
 
-  it('ignores headings in code blocks and of other levels', () => {
+  it('ignores headings in code blocks', () => {
     const { sections } = parseSections(`
 ## Success Criteria
 - [x] Real
@@ -103,14 +103,46 @@ Change it.
 \`\`\`md
 ## Success Criteria
 - [ ] Example
-\`\`\`
 
-### Notes
+## Notes
+\`\`\`
 `)
 
     expect(sections.successCriteria).toContain('- [x] Real')
     expect(sections.successCriteria).toContain('- [ ] Example')
     expect(sections.notes).toBe('')
+  })
+
+  it('separates titles and sections of the first level', () => {
+    const result = parseSections('# Notes\nIntro\n# Paint\n# Rollout\nA\n# Paint\nB')
+
+    expect(result.titles).toEqual(['Notes', 'Paint'])
+    expect(result.introduction).toBe('# Notes\nIntro\n# Paint')
+    expect(result.sections).toEqual({ ...EMPTY_SECTIONS, rollout: 'A' })
+    expect(result.unknownHeadings).toEqual(['Paint'])
+  })
+
+  it('assigns free text within other sections to its own section', () => {
+    const result = parseSections(
+      '## Rollout\nA\n### Notes\nB\n### Rollback\nC\n### More notes\nD\n## Testing\nE'
+    )
+
+    expect(result.sections).toEqual({
+      ...EMPTY_SECTIONS,
+      rollout: 'A\n### Rollback\nC',
+      notes: 'B\n\n### More notes\nD',
+      testingStrategy: 'E',
+    })
+    expect(result.nestedFreeTextCount).toBe(2)
+  })
+
+  it('tells underlined headings from separators', () => {
+    const text = 'Invite everyone\n---\n\n---\n## Testing\nLook at it.\n---\nAnd touch it.'
+    const { sections, unknownHeadings } = parseSections(`Rollout\n-------\n${text}`)
+
+    expect(sections.rollout).toBe('Invite everyone')
+    expect(sections.testingStrategy).toBe('Look at it.\n---\nAnd touch it.')
+    expect(unknownHeadings).toEqual([])
   })
 
   it('joins the content if a supported section appears multiple times', () => {

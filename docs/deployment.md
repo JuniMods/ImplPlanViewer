@@ -91,7 +91,7 @@ Run **Build and Deploy** directly via Actions UI.
 2. **Fetch & Parse Plans** (matrix per repository)
    - Runs `scripts/fetch-plans.js`, which also reads the dates of the first and last commit of each plan
    - Runs `scripts/parse-plans.js`, which uses the parser of the app in `plan-viewer/src/utils/parsers/`
-   - Removes the sections Problem / Objective, Current State and Notes before parsing, unless `PUBLISH_FREE_TEXT` is `true`. Artifacts, logs and all later steps therefore never contain them.
+   - Drops the sections Problem / Objective, Current State and Notes, also as sub-headings, unless `PUBLISH_FREE_TEXT` is `true`. Artifacts, logs and all later steps therefore never contain them.
    - Does not run `npm ci`: Node loads the TypeScript files directly. They must therefore have no dependencies, import each other with the `.ts` extension and use only syntax that Node can strip.
    - Publishes `parsed-<repo-id>` artifacts, each with a file of the same name. The names must stay unique, because the next job downloads all of them into one folder.
 

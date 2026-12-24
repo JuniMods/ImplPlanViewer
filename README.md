@@ -236,11 +236,15 @@ Discovery fails, and the published site stays as it is, if a GitHub request fail
 
 ### Free text of plans
 
-The sections Problem / Objective, Current State and Notes are left out by default. `parse-plans.js` removes them before anything is stored, and the site shows a short hint instead. Set the variable `IMPLPLAN_PUBLISH_FREE_TEXT` to `true` to publish them, or `PUBLISH_FREE_TEXT=true` when you run the script yourself. Any other value, or none, leaves them out.
+The sections Problem / Objective, Current State and Notes are left out by default. `parse-plans.js` drops them before anything is stored, and the site shows a short hint instead. Set the variable `IMPLPLAN_PUBLISH_FREE_TEXT` to `true` to publish them, or `PUBLISH_FREE_TEXT=true` when you run the script yourself. Any other value, or none, leaves them out.
 
 - The setting applies to all repositories, from the next new run of **Build and Deploy** on.
-- It covers whole sections, recognized by their heading. Text in all other known sections is always published, including sub-headings such as `### Notes`.
-- While the text is left out, sections with an unknown heading are only counted in the run summary, not named.
+- Free text is recognized by its heading, in doubt it is left out. Any heading with one of the words _problem_, _objective_, _goal_, _current state_ or _note_ counts, also in the plural: `### Additional Notes`, `Notes` with `-----` or `=====` below, HTML headings and lines that are completely bold. It ends at the next heading of the same or a higher level.
+- Two kinds of sub-headings never count, unless they are just the name of the section: `### 2. Show goals` in Proposed Changes, if What, Why or How follow directly, and `### Phase 2: Collect notes` in Implementation Steps.
+- Headings in code blocks and comments are content. If a code block or comment does not seem to be closed, they count like any other heading.
+- Sections of the first or second level with an unknown heading never appear.
+- **Everything else in the other sections is always published.** This includes other sub-headings such as `### Background` and labels within the text such as `- **Note:** …`.
+- The setting changes nothing but the free text itself. While it is left out, the run summary only counts unknown headings and free text within other sections instead of naming them.
 
 ### Manual pipeline commands (optional)
 
