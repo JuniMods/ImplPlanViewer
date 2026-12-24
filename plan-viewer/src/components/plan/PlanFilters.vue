@@ -12,6 +12,7 @@ import {
   type PlanType as PlanTypeValue,
   type Priority as PriorityValue,
 } from '../../types'
+import { BaseButton, BaseCard, BaseInput } from '../ui'
 
 const SESSION_STORAGE_KEY = 'impl-plan-viewer-filters'
 
@@ -173,9 +174,9 @@ onMounted(() => {
 </script>
 
 <template>
-  <section class="plan-filters" data-testid="plan-filters">
+  <BaseCard class="plan-filters" data-testid="plan-filters">
     <header class="plan-filters__header">
-      <h3 class="plan-filters__title">Filters</h3>
+      <h3>Filters</h3>
       <span class="plan-filters__count" data-testid="plan-filters-count">{{
         filters.activeFilterCount.value
       }}</span>
@@ -218,24 +219,16 @@ onMounted(() => {
     <div class="plan-filters__group" data-testid="plan-filters-scopes">
       <label class="plan-filters__label" for="plan-filters-scope-input">Scope</label>
       <div class="plan-filters__scope-input-row">
-        <input
+        <BaseInput
           id="plan-filters-scope-input"
           v-model="scopeInput"
           type="text"
           list="plan-filters-scope-options"
-          class="plan-filters__input"
           placeholder="Add scope"
           autocomplete="off"
           @keydown.enter.prevent="addScope(scopeInput)"
         />
-        <button
-          type="button"
-          class="plan-filters__action"
-          :disabled="!scopeInput.trim()"
-          @click="addScope(scopeInput)"
-        >
-          Add
-        </button>
+        <BaseButton :disabled="!scopeInput.trim()" @click="addScope(scopeInput)">Add</BaseButton>
       </div>
       <datalist id="plan-filters-scope-options">
         <option v-for="scope in availableScopes" :key="scope" :value="scope" />
@@ -284,140 +277,95 @@ onMounted(() => {
     </div>
 
     <div class="plan-filters__actions">
-      <button
-        type="button"
-        class="plan-filters__action plan-filters__action--clear"
-        :disabled="!filters.hasActiveFilters.value"
-        @click="filters.clearFilters()"
-      >
+      <BaseButton :disabled="!filters.hasActiveFilters.value" @click="filters.clearFilters()">
         Clear filters
-      </button>
+      </BaseButton>
     </div>
-  </section>
+  </BaseCard>
 </template>
 
 <style scoped>
 .plan-filters {
-  border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
-  border-radius: 0.5rem;
-  padding: 1.1rem;
-  background: color-mix(in srgb, var(--surface-2) 94%, transparent);
-  display: grid;
-  gap: 1.1rem;
-  box-shadow: var(--shadow-sm);
+  gap: var(--space-4);
 }
 
 .plan-filters__header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
-}
-
-.plan-filters__title {
-  margin: 0;
-  font-size: 1rem;
-  color: var(--text-h);
+  gap: var(--space-2);
 }
 
 .plan-filters__count {
-  min-width: 1.75rem;
-  height: 1.75rem;
-  border-radius: 0.3rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.8rem;
-  font-weight: 600;
-  background: color-mix(in srgb, var(--accent) 20%, transparent);
-  color: var(--text-h);
+  min-width: 24px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-semibold);
+  line-height: 24px;
+  text-align: center;
+  background: var(--color-primary-tint);
+  color: var(--color-on-primary-tint);
+}
+
+.plan-filters__group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.plan-filters__label {
+  font-size: var(--text-body-small);
+  font-weight: var(--font-weight-semibold);
 }
 
 .plan-filters__chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: var(--space-2);
 }
 
 .plan-filters__chip {
-  border: 1px solid color-mix(in srgb, var(--border) 82%, transparent);
-  border-radius: 0.3rem;
-  background: color-mix(in srgb, var(--surface-1) 90%, transparent);
-  color: var(--text-h);
-  padding: 0.27rem 0.62rem;
-  font-size: 0.8rem;
+  min-height: 32px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-default);
+  padding: 0 var(--space-3);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--text-caption);
   cursor: pointer;
+  transition: background-color var(--transition-fast);
 }
 
-.plan-filters__group {
-  display: grid;
-  gap: 0.5rem;
+.plan-filters__chip:hover {
+  background: var(--color-surface-hover);
 }
 
-.plan-filters__label {
-  margin: 0;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--text-h);
-}
-
-.plan-filters__chip--active {
-  border-color: var(--border-strong);
-  color: var(--text-h);
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-  box-shadow: none;
+.plan-filters__chip--active,
+.plan-filters__chip--active:hover {
+  border-color: var(--color-primary);
+  background: var(--color-primary-tint);
+  color: var(--color-on-primary-tint);
 }
 
 .plan-filters__scope-input-row {
   display: flex;
-  gap: 0.5rem;
-}
-
-.plan-filters__input {
-  flex: 1;
-  min-width: 0;
-  border: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
-  border-radius: 0.35rem;
-  padding: 0.44rem 0.6rem;
-  background: color-mix(in srgb, var(--surface-1) 90%, transparent);
-  color: var(--text-h);
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .plan-filters__range-row {
   display: grid;
-  gap: 0.25rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
 }
 
 .plan-filters__range-label {
-  font-size: 0.8rem;
-  color: var(--text-m, var(--text));
+  font-size: var(--text-caption);
+  color: var(--color-text-secondary);
 }
 
 .plan-filters__actions {
   display: flex;
   justify-content: flex-end;
-}
-
-.plan-filters__action {
-  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
-  border-radius: 0.35rem;
-  padding: 0.42rem 0.76rem;
-  font-size: 0.8rem;
-  background: color-mix(in srgb, var(--surface-1) 90%, transparent);
-  color: var(--text-h);
-  cursor: pointer;
-}
-
-.plan-filters__action:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.plan-filters__action:not(:disabled):hover {
-  border-color: var(--border-strong);
-}
-
-.plan-filters__action--clear {
-  border-color: color-mix(in srgb, #ef4444 40%, var(--border));
 }
 </style>

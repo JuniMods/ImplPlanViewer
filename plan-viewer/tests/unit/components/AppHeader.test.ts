@@ -90,6 +90,6 @@ describe('AppHeader', () => {
   it('links "Plans" to the overview when no repository is selected', async () => {
     const html = await renderHeader(false)
 
-    expect(html).toMatch(/<a [^>]*href="\/ImplPlanViewer\/"[^>]*>Plans<\/a>/u)
+    expect(html).toMatch(/<a [^>]*href="\/ImplPlanViewer\/"[^>]*>(?:<!--\[-->)?Plans\b/u)
   })
 })

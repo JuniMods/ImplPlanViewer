@@ -5,7 +5,7 @@ import { GraphNodeType, ScopeAreaChangeType, isGraphNode } from '../../types'
 
 export const NODE_RADIUS_RANGE = [10, 40] as const
 
-const DEFAULT_NODE_COLOR = 'color-mix(in srgb, var(--accent) 55%, var(--bg))'
+const DEFAULT_NODE_COLOR = 'var(--color-text-muted)'
 
 const validateNodes = (nodes: GraphNode[]): void => {
   for (const node of nodes) {
@@ -32,19 +32,19 @@ export const scaleNodeRadii = (nodes: GraphNode[]): GraphNode[] => {
 
 export const getNodeFill = (node: GraphNode): string => {
   if (node.type === GraphNodeType.PLAN) {
-    return 'var(--accent)'
+    return 'var(--color-primary)'
   }
 
   if (node.changeType === ScopeAreaChangeType.ADD) {
-    return '#16a34a'
+    return 'var(--color-success)'
   }
 
   if (node.changeType === ScopeAreaChangeType.MODIFY) {
-    return '#f59e0b'
+    return 'var(--color-warning)'
   }
 
   if (node.changeType === ScopeAreaChangeType.REMOVE) {
-    return '#dc2626'
+    return 'var(--color-error)'
   }
 
   return DEFAULT_NODE_COLOR
@@ -61,7 +61,7 @@ export const renderNodes = ({
 }: RenderNodesConfig): d3.Selection<SVGCircleElement, GraphNode, SVGGElement, unknown> =>
   container
     .append('g')
-    .attr('stroke', 'var(--bg)')
+    .attr('stroke', 'var(--color-surface-inset)')
     .attr('stroke-width', 1.5)
     .selectAll<SVGCircleElement, GraphNode>('circle')
     .data(nodes)

@@ -1,10 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import {
-  resolveConfig,
-  type HtmlTagDescriptor,
-  type IndexHtmlTransformContext,
-  type ResolvedConfig,
-} from 'vite'
+import { resolveConfig, type HtmlTagDescriptor, type ResolvedConfig } from 'vite'
 
 import {
   buildContentSecurityPolicy,
@@ -18,31 +13,30 @@ const getDirective = (policy: string, name: string): string[] =>
     .find(([directive]) => directive === name)
     ?.slice(1) ?? []
 
-const transform = (path: string, env: Record<string, string> = {}): HtmlTagDescriptor[] => {
+const transform = (env: Record<string, string> = {}): HtmlTagDescriptor[] => {
   const plugin = contentSecurityPolicyPlugin()
   const configResolved = plugin.configResolved as (config: ResolvedConfig) => void
-  const transformIndexHtml = plugin.transformIndexHtml as unknown as (
-    html: string,
-    context: IndexHtmlTransformContext
-  ) => HtmlTagDescriptor[]
+  const transformIndexHtml = plugin.transformIndexHtml as unknown as () => HtmlTagDescriptor[]
 
   configResolved({ env } as unknown as ResolvedConfig)
-  return transformIndexHtml('', { path, filename: path })
+  return transformIndexHtml()
 }
 
 describe('content security policy', () => {
-  it('allows neither inline scripts, eval nor external hosts by default', () => {
+  it('allows neither inline scripts and styles, eval nor external hosts by default', () => {
     const policy = buildContentSecurityPolicy()
 
     expect(getDirective(policy, 'default-src')).toEqual(["'self'"])
-    expect(getDirective(policy, 'script-src')).toEqual(["'self'", "'wasm-unsafe-eval'"])
+    expect(getDirective(policy, 'script-src')).toEqual(["'self'"])
+    expect(getDirective(policy, 'style-src')).toEqual(["'self'"])
+    expect(getDirective(policy, 'font-src')).toEqual(["'self'"])
     expect(getDirective(policy, 'img-src')).toEqual(["'self'", 'data:'])
     expect(getDirective(policy, 'object-src')).toEqual(["'none'"])
     expect(policy).not.toMatch(/https?:/u)
   })
 
   it('adds the policy as the first tag of the app page', () => {
-    expect(transform('/index.html')).toEqual([
+    expect(transform()).toEqual([
       {
         tag: 'meta',
         attrs: { 'http-equiv': 'Content-Security-Policy', content: buildContentSecurityPolicy() },
@@ -51,12 +45,8 @@ describe('content security policy', () => {
     ])
   })
 
-  it('leaves the Storybook page alone', () => {
-    expect(transform('/iframe.html')).toEqual([])
-  })
-
   it('allows the analytics hosts only when analytics is enabled', () => {
-    const [tag] = transform('/index.html', { VITE_ANALYTICS_ENABLED: 'true' })
+    const [tag] = transform({ VITE_ANALYTICS_ENABLED: 'true' })
     const policy = String(tag.attrs?.content)
 
     expect(policy).toBe(buildContentSecurityPolicy({ analytics: true }))

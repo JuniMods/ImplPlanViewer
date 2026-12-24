@@ -3,29 +3,8 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import { optimize as optimizeSvg } from 'svgo'
-import vuetify, { transformAssetUrls } from 'vite-plugin-vuetify'
 
 import { contentSecurityPolicyPlugin } from './config/contentSecurityPolicy'
-
-const svgOptimizationPlugin = (): Plugin => ({
-  name: 'svg-optimization',
-  enforce: 'pre',
-  transform(source, id) {
-    const [assetPath, query = ''] = id.split('?', 2)
-
-    if (!assetPath.endsWith('.svg') || query.includes('raw')) {
-      return null
-    }
-
-    const optimized = optimizeSvg(source, {
-      multipass: true,
-      plugins: ['preset-default'],
-    })
-
-    return 'data' in optimized ? optimized.data : null
-  },
-})
 
 /**
  * GitHub Pages only knows real files and answers every other path with `404.html`.
@@ -68,11 +47,7 @@ export default defineConfig({
   // Everything listed here ends up in the public bundle, so only name non-secret variables.
   envPrefix: ['VITE_ANALYTICS_ENABLED', 'VITE_ANALYTICS_MEASUREMENT_ID'],
   plugins: [
-    svgOptimizationPlugin(),
-    vue({
-      template: { transformAssetUrls },
-    }),
-    vuetify({ autoImport: true }),
+    vue(),
     contentSecurityPolicyPlugin(),
     pagesFallbackPlugin(),
     resolveAnalyzePlugin(),
@@ -82,42 +57,13 @@ export default defineConfig({
     assetsDir: 'assets',
     sourcemap: false,
     minify: true,
-    assetsInlineLimit: 8 * 1024,
-    chunkSizeWarningLimit: 900,
+    // Inlined fonts would delay the first paint and need `data:` in the content security policy.
+    assetsInlineLimit: 0,
     rollupOptions: {
-      treeshake: true,
       output: {
-        manualChunks(id) {
-          if (!id.includes('node_modules')) {
-            return undefined
-          }
-
-          if (id.includes('/shiki/') || id.includes('/@shikijs/')) {
-            return 'markdown-highlighter'
-          }
-
-          if (
-            id.includes('/markdown-it') ||
-            id.includes('/entities/') ||
-            id.includes('/linkify-it/')
-          ) {
-            return 'markdown-runtime'
-          }
-
-          if (id.includes('/vuetify/')) {
-            return 'ui-vendor'
-          }
-
-          if (id.includes('/d3') || id.includes('/delaunator/')) {
-            return 'd3-vendor'
-          }
-
-          if (id.includes('/vue/') || id.includes('/vue-router/') || id.includes('/pinia/')) {
-            return 'vue-vendor'
-          }
-
-          return 'vendor'
-        },
+        // Everything else is split by view and by `import()`, so pages only load what they need.
+        manualChunks: (id) =>
+          /\/node_modules\/(?:@vue|vue|vue-router|pinia)\//u.test(id) ? 'vue-vendor' : undefined,
       },
     },
   },

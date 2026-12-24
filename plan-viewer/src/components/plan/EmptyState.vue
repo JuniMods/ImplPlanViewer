@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
+import { BaseButton } from '../ui'
+
 const props = withDefaults(
   defineProps<{
     filtered?: boolean
@@ -42,72 +44,33 @@ const onClear = (): void => {
     <p class="empty-state__message" data-testid="plan-grid-empty">
       {{ resolvedMessage }}
     </p>
-    <button
-      v-if="filtered"
-      type="button"
-      class="empty-state__action"
-      data-testid="plan-empty-state-clear"
-      @click="onClear"
-    >
+    <BaseButton v-if="filtered" data-testid="plan-empty-state-clear" @click="onClear">
       {{ clearLabel }}
-    </button>
+    </BaseButton>
   </section>
 </template>
 
 <style scoped>
 .empty-state {
-  margin: 0;
-  border: 1px dashed var(--color-gray-300);
-  border-radius: var(--radius-md);
-  padding: var(--space-8);
-  text-align: center;
-  color: var(--color-text-secondary);
-  background: var(--color-gray-50);
   display: grid;
   gap: var(--space-3);
   justify-items: center;
-  min-height: 240px;
   place-content: center;
-}
-
-.empty-state__title,
-.empty-state__message {
-  margin: 0;
+  min-height: 240px;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+  padding: var(--space-8);
+  background: var(--color-surface-inset);
+  text-align: center;
 }
 
 .empty-state__title {
-  color: var(--color-text-primary);
   font-size: var(--text-h2);
-  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-h2);
 }
 
 .empty-state__message {
-  font-size: var(--text-body);
   max-width: 480px;
-}
-
-.empty-state__action {
-  border: 1px solid var(--color-gray-300);
-  border-radius: var(--radius-default);
-  padding: var(--space-2) var(--space-4);
-  background: var(--color-white);
-  color: var(--color-text-primary);
-  cursor: pointer;
-  font: inherit;
-  font-size: var(--text-body-small);
-  font-weight: var(--font-weight-medium);
-  transition:
-    background-color calc(var(--transition-fast) * 1ms) var(--ease-out),
-    border-color calc(var(--transition-fast) * 1ms) var(--ease-out);
-}
-
-.empty-state__action:hover {
-  background: var(--color-gray-50);
-  border-color: var(--color-gray-400);
-}
-
-.empty-state__action:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
+  color: var(--color-text-secondary);
 }
 </style>

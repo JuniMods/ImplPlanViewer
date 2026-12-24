@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { RouterLink, type RouteLocationRaw } from 'vue-router'
+import type { RouteLocationRaw } from 'vue-router'
 
 import type { PlanMetadata, Repository } from '../../types'
 import { getPlanLocation } from '../../utils'
+import { BaseButton, BaseCard } from '../ui'
 
 interface NavigationTarget {
   title: string
@@ -47,85 +48,40 @@ const positionLabel = computed(() => {
 </script>
 
 <template>
-  <nav class="plan-navigation" aria-label="Plan navigation" data-testid="plan-navigation">
+  <BaseCard
+    as="nav"
+    class="plan-navigation"
+    aria-label="Plan navigation"
+    data-testid="plan-navigation"
+  >
     <div class="plan-navigation__controls">
-      <RouterLink
-        v-if="previousPlan"
-        :to="previousPlan.to"
-        class="plan-navigation__button"
-        data-testid="plan-navigation-prev"
-      >
+      <BaseButton v-if="previousPlan" :to="previousPlan.to" data-testid="plan-navigation-prev">
         ← Prev: {{ previousPlan.title }}
-      </RouterLink>
-      <span
-        v-else
-        class="plan-navigation__button plan-navigation__button--disabled"
-        data-testid="plan-navigation-prev-disabled"
-      >
-        ← Prev
-      </span>
+      </BaseButton>
+      <BaseButton v-else disabled data-testid="plan-navigation-prev-disabled">← Prev</BaseButton>
 
-      <RouterLink
-        v-if="nextPlan"
-        :to="nextPlan.to"
-        class="plan-navigation__button"
-        data-testid="plan-navigation-next"
-      >
+      <BaseButton v-if="nextPlan" :to="nextPlan.to" data-testid="plan-navigation-next">
         Next: {{ nextPlan.title }} →
-      </RouterLink>
-      <span
-        v-else
-        class="plan-navigation__button plan-navigation__button--disabled"
-        data-testid="plan-navigation-next-disabled"
-      >
-        Next →
-      </span>
+      </BaseButton>
+      <BaseButton v-else disabled data-testid="plan-navigation-next-disabled">Next →</BaseButton>
     </div>
 
     <p class="plan-navigation__meta" data-testid="plan-navigation-meta">
       {{ positionLabel }} · Use ← and → keys to navigate
     </p>
-  </nav>
+  </BaseCard>
 </template>
 
 <style scoped>
-.plan-navigation {
-  border: 1px solid var(--border);
-  border-radius: 0.75rem;
-  background: var(--bg);
-  padding: 1rem;
-  display: grid;
-  gap: 0.65rem;
-}
-
 .plan-navigation__controls {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 0.6rem;
-}
-
-.plan-navigation__button {
-  border: 1px solid var(--border);
-  border-radius: 0.5rem;
-  background: var(--bg);
-  color: var(--text-h);
-  padding: 0.4rem 0.7rem;
-  text-decoration: none;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.plan-navigation__button--disabled {
-  color: var(--text-m, var(--text));
-  opacity: 0.65;
+  gap: var(--space-2);
 }
 
 .plan-navigation__meta {
-  margin: 0;
-  color: var(--text-m, var(--text));
-  font-size: 0.82rem;
+  color: var(--color-text-secondary);
+  font-size: var(--text-body-small);
 }
 </style>

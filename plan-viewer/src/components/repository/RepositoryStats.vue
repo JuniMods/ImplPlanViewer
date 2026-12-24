@@ -36,43 +36,34 @@ const lastUpdated = computed(() => formatDate(props.repository?.updatedAt))
 
 <style scoped>
 .repository-stats {
-  border: 1px solid color-mix(in srgb, var(--border) 76%, transparent);
-  border-radius: 0.35rem;
-  padding: 0.45rem 0.75rem;
-  min-height: 2.15rem;
   display: inline-flex;
   align-items: center;
-  background: color-mix(in srgb, var(--surface-1) 88%, transparent);
+  min-height: 32px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-default);
+  padding: 0 var(--space-3);
+  background: var(--color-surface);
+  font-size: var(--text-caption);
 }
 
 .repository-stats__items {
-  margin: 0;
   display: inline-flex;
   align-items: center;
-  gap: 0.85rem;
+  gap: var(--space-3);
 }
 
 .repository-stats__item {
   display: inline-flex;
   align-items: baseline;
-  gap: 0.3rem;
+  gap: var(--space-1);
 }
 
-.repository-stats__item dt {
-  font-size: 0.75rem;
-  color: var(--text-m);
+.repository-stats__item dt,
+.repository-stats__empty {
+  color: var(--color-text-secondary);
 }
 
 .repository-stats__item dd {
-  margin: 0;
-  font-size: 0.82rem;
-  color: var(--text-h);
-  font-weight: 600;
-}
-
-.repository-stats__empty {
-  margin: 0;
-  font-size: 0.8rem;
-  color: var(--text-m);
+  font-weight: var(--font-weight-semibold);
 }
 </style>

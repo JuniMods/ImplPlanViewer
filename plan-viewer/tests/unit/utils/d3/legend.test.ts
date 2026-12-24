@@ -19,10 +19,10 @@ describe('SCOPE_IMPACT_LEGEND_ITEMS', () => {
 
 describe('getLegendSwatchColor', () => {
   it('matches the expected semantic palette', () => {
-    expect(getLegendSwatchColor(SCOPE_IMPACT_LEGEND_ITEMS[0]!)).toBe('var(--accent)')
-    expect(getLegendSwatchColor(SCOPE_IMPACT_LEGEND_ITEMS[1]!)).toBe('#16a34a')
-    expect(getLegendSwatchColor(SCOPE_IMPACT_LEGEND_ITEMS[2]!)).toBe('#f59e0b')
-    expect(getLegendSwatchColor(SCOPE_IMPACT_LEGEND_ITEMS[3]!)).toBe('#dc2626')
+    expect(getLegendSwatchColor(SCOPE_IMPACT_LEGEND_ITEMS[0]!)).toBe('var(--color-primary)')
+    expect(getLegendSwatchColor(SCOPE_IMPACT_LEGEND_ITEMS[1]!)).toBe('var(--color-success)')
+    expect(getLegendSwatchColor(SCOPE_IMPACT_LEGEND_ITEMS[2]!)).toBe('var(--color-warning)')
+    expect(getLegendSwatchColor(SCOPE_IMPACT_LEGEND_ITEMS[3]!)).toBe('var(--color-error)')
   })
 })
 

@@ -1,13 +1,11 @@
 import MarkdownIt from 'markdown-it'
 import markdownItTaskLists from 'markdown-it-task-lists'
-import { createHighlighter, type BuiltinTheme } from 'shiki'
 
 import { isHttpUrl } from '../formatters/urls'
+import { loadCodeHighlighter, type HighlightCode } from './codeHighlighter'
 
-export const DEFAULT_MARKDOWN_THEME: BuiltinTheme = 'github-dark-default'
-
-const DEFAULT_FALLBACK_LANGUAGE = 'text'
-const DEFAULT_LANGUAGES = ['ts', 'js', 'json', 'bash', 'md', 'yaml']
+const LINK_TARGET = '_blank'
+const LINK_REL = 'noopener noreferrer'
 
 /** The only raw HTML that may reach the output: the static markup of the task list plugin. */
 const TASK_LIST_HTML =
@@ -25,28 +23,14 @@ const getExternalImageUrl = (source: string): string | null => {
   }
 }
 
-export interface MarkdownRendererOptions {
-  theme?: BuiltinTheme
-  languages?: string[]
-  linkTarget?: string
-  linkRel?: string
-}
-
 export interface MarkdownRenderer {
   markdown: MarkdownIt
-  render: (content: string) => string
+  render: (content: string) => Promise<string>
   renderInline: (content: string) => string
-  dispose: () => void
 }
 
-const normalizeLanguage = (language: string, loadedLanguages: Set<string>): string => {
-  const normalized = language.trim().toLowerCase()
-
-  if (normalized.length === 0) {
-    return DEFAULT_FALLBACK_LANGUAGE
-  }
-
-  return loadedLanguages.has(normalized) ? normalized : DEFAULT_FALLBACK_LANGUAGE
+interface RenderEnvironment {
+  highlightCode?: HighlightCode
 }
 
 const assertMarkdownInput = (content: unknown): string => {
@@ -57,32 +41,21 @@ const assertMarkdownInput = (content: unknown): string => {
   return content
 }
 
-export const createMarkdownRenderer = async (
-  options: MarkdownRendererOptions = {}
-): Promise<MarkdownRenderer> => {
-  const theme = options.theme ?? DEFAULT_MARKDOWN_THEME
-  const linkTarget = options.linkTarget ?? '_blank'
-  const linkRel = options.linkRel ?? 'noopener noreferrer'
-  const languages = [...new Set([...DEFAULT_LANGUAGES, ...(options.languages ?? [])])]
+/** The first word after the opening fence, e.g. `ts` for "```ts title=example". */
+const getFenceLanguage = (info: string): string => info.trim().split(/\s+/u)[0].toLowerCase()
 
-  const highlighter = await createHighlighter({
-    themes: [theme],
-    langs: languages,
-  })
+/** Code stays readable without colors, so a failed download must not hide the whole text. */
+const loadHighlighterFor = async (languages: string[]): Promise<HighlightCode | undefined> => {
+  try {
+    return await loadCodeHighlighter(languages)
+  } catch (error: unknown) {
+    console.warn('Showing code blocks without syntax highlighting', error)
+    return undefined
+  }
+}
 
-  const loadedLanguages = new Set(
-    highlighter.getLoadedLanguages().map((entry) => entry.toLowerCase())
-  )
-
-  const markdown = new MarkdownIt({
-    html: false,
-    linkify: true,
-    highlight: (code, language) =>
-      highlighter.codeToHtml(code, {
-        lang: normalizeLanguage(language, loadedLanguages),
-        theme,
-      }),
-  })
+export const createMarkdownRenderer = (): MarkdownRenderer => {
+  const markdown = new MarkdownIt({ html: false, linkify: true })
 
   markdown.use(markdownItTaskLists, {
     enabled: false,
@@ -99,8 +72,8 @@ export const createMarkdownRenderer = async (
 
   const defaultLinkOpen = markdown.renderer.rules.link_open
   markdown.renderer.rules.link_open = (tokens, idx, opts, env, self) => {
-    tokens[idx].attrSet('target', linkTarget)
-    tokens[idx].attrSet('rel', linkRel)
+    tokens[idx].attrSet('target', LINK_TARGET)
+    tokens[idx].attrSet('rel', LINK_REL)
 
     if (defaultLinkOpen) {
       return defaultLinkOpen(tokens, idx, opts, env, self)
@@ -124,7 +97,7 @@ export const createMarkdownRenderer = async (
 
       return linkDepth > 0 || !isHttpUrl(externalUrl)
         ? label
-        : `<a href="${escapeHtml(externalUrl)}" target="${escapeHtml(linkTarget)}" rel="${escapeHtml(linkRel)}">${label}</a>`
+        : `<a href="${escapeHtml(externalUrl)}" target="${LINK_TARGET}" rel="${LINK_REL}">${label}</a>`
     }
 
     tokens[idx].attrSet('loading', 'lazy')
@@ -152,10 +125,46 @@ export const createMarkdownRenderer = async (
       : rendered
   }
 
+  markdown.renderer.rules.fence = (tokens, idx, _opts, env: RenderEnvironment) => {
+    const { content, info } = tokens[idx]
+    return (
+      env.highlightCode?.(content, getFenceLanguage(info)) ??
+      `<pre class="shiki" tabindex="0"><code>${markdown.utils.escapeHtml(content)}</code></pre>`
+    )
+  }
+
+  // markdown-it aligns table cells with style attributes, which the content security policy blocks.
+  const renderCell: NonNullable<typeof markdown.renderer.rules.th_open> = (
+    tokens,
+    idx,
+    opts,
+    _env,
+    self
+  ) => {
+    const token = tokens[idx]
+    const alignment = /text-align:(\w+)/u.exec(String(token.attrGet('style') ?? ''))?.[1]
+
+    if (alignment) {
+      token.attrs = [['class', `align-${alignment}`]]
+    }
+
+    return self.renderToken(tokens, idx, opts)
+  }
+  markdown.renderer.rules.th_open = renderCell
+  markdown.renderer.rules.td_open = renderCell
+
   return {
     markdown,
-    render: (content: string) => markdown.render(assertMarkdownInput(content)),
-    renderInline: (content: string) => markdown.renderInline(assertMarkdownInput(content)),
-    dispose: () => highlighter.dispose(),
+    render: async (content) => {
+      const env: RenderEnvironment = {}
+      const tokens = markdown.parse(assertMarkdownInput(content), env)
+      const languages = tokens
+        .filter(({ type }) => type === 'fence')
+        .map(({ info }) => getFenceLanguage(info))
+
+      env.highlightCode = await loadHighlighterFor(languages)
+      return markdown.renderer.render(tokens, markdown.options, env)
+    },
+    renderInline: (content) => markdown.renderInline(assertMarkdownInput(content)),
   }
 }

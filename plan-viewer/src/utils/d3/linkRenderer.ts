@@ -5,7 +5,7 @@ import { isGraphLink } from '../../types'
 
 import type { ScopeSimulationLink } from './forceSimulation'
 
-const LINK_STROKE = 'color-mix(in srgb, var(--accent) 30%, var(--border))'
+const LINK_STROKE = 'var(--color-border-strong)'
 const LINK_STROKE_OPACITY = 0.8
 
 const validateLinks = (links: GraphLink[]): void => {

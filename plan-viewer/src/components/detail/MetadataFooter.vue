@@ -3,6 +3,7 @@ import { computed } from 'vue'
 
 import type { PlanMetadata, Repository } from '../../types'
 import { formatDate, isHttpUrl } from '../../utils'
+import { BaseCard } from '../ui'
 
 const props = withDefaults(
   defineProps<{
@@ -69,8 +70,8 @@ const generatedDate = computed(
 </script>
 
 <template>
-  <footer class="metadata-footer" data-testid="metadata-footer">
-    <h2 class="metadata-footer__title">Metadata</h2>
+  <BaseCard as="footer" class="metadata-footer" data-testid="metadata-footer">
+    <h2>Metadata</h2>
 
     <dl class="metadata-footer__list">
       <div class="metadata-footer__row">
@@ -102,51 +103,27 @@ const generatedDate = computed(
         <dd data-testid="metadata-footer-generated">{{ generatedDate }}</dd>
       </div>
     </dl>
-  </footer>
+  </BaseCard>
 </template>
 
 <style scoped>
-.metadata-footer {
-  border: 1px solid var(--border);
-  border-radius: 0.75rem;
-  background: var(--bg);
-  padding: 1rem;
-  display: grid;
-  gap: 0.85rem;
-}
-
-.metadata-footer__title {
-  margin: 0;
-  color: var(--text-h);
-  font-size: 1.1rem;
-}
-
 .metadata-footer__list {
-  margin: 0;
   display: grid;
-  gap: 0.55rem;
+  gap: var(--space-2);
 }
 
 .metadata-footer__row {
   display: grid;
-  grid-template-columns: minmax(5.5rem, auto) 1fr;
-  gap: 0.5rem;
-  align-items: baseline;
+  grid-template-columns: 80px minmax(0, 1fr);
+  gap: var(--space-2);
 }
 
 .metadata-footer__row dt {
-  color: var(--text-m, var(--text));
-  font-weight: 600;
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-medium);
 }
 
 .metadata-footer__row dd {
-  margin: 0;
-  color: var(--text);
-  min-width: 0;
   overflow-wrap: anywhere;
-}
-
-.metadata-footer__row a {
-  color: var(--accent);
 }
 </style>

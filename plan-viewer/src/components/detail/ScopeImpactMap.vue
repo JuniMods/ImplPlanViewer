@@ -18,6 +18,7 @@ import {
   scaleNodeRadii,
   type ScopeSimulationLink,
 } from '../../utils/d3'
+import { BaseCard } from '../ui'
 
 const props = withDefaults(
   defineProps<{
@@ -31,7 +32,6 @@ const props = withDefaults(
 )
 
 const svgRef = ref<SVGSVGElement | null>(null)
-const rootRef = ref<HTMLElement | null>(null)
 const renderError = ref<string | null>(null)
 const simulation = ref<d3.Simulation<GraphNode, ScopeSimulationLink> | null>(null)
 const tooltipRef = ref<HTMLDivElement | null>(null)
@@ -157,7 +157,7 @@ const renderGraph = (): void => {
       .attr('role', 'img')
       .attr('aria-label', 'Scope impact map')
     const viewport = svg.append('g').attr('class', 'scope-impact-map__viewport')
-    const tooltipContainer = rootRef.value ?? svgRef.value.parentElement
+    const tooltipContainer = svgRef.value.parentElement
     const tooltip = tooltipContainer
       ? d3
           .select(tooltipContainer)
@@ -188,9 +188,9 @@ const renderGraph = (): void => {
 
     const labelSelection = viewport
       .append('g')
-      .attr('fill', 'var(--text-h)')
+      .attr('fill', 'var(--color-text)')
       .attr('font-size', 12)
-      .attr('font-family', 'Inter, system-ui, sans-serif')
+      .attr('font-family', 'var(--font-primary)')
       .selectAll<SVGTextElement, GraphNode>('text')
       .data(nodes)
       .join('text')
@@ -234,14 +234,14 @@ const renderGraph = (): void => {
         })
         .attr('stroke', (link: ScopeSimulationLink) => {
           if (!activeNodeId) {
-            return 'color-mix(in srgb, var(--accent) 30%, var(--border))'
+            return 'var(--color-border-strong)'
           }
 
           const sourceId = typeof link.source === 'string' ? link.source : link.source.id
           const targetId = typeof link.target === 'string' ? link.target : link.target.id
           return sourceId === activeNodeId || targetId === activeNodeId
-            ? 'color-mix(in srgb, var(--accent) 55%, #fff)'
-            : 'color-mix(in srgb, var(--accent) 10%, var(--border))'
+            ? 'var(--color-primary)'
+            : 'var(--color-border)'
         })
         .attr('stroke-width', (link: ScopeSimulationLink) => {
           if (!activeNodeId) {
@@ -370,9 +370,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section ref="rootRef" class="scope-impact-map" data-testid="scope-impact-map">
-    <header class="scope-impact-map__header">
-      <h2 class="scope-impact-map__title">Scope Impact Map</h2>
+  <BaseCard class="scope-impact-map" data-testid="scope-impact-map">
+    <header>
+      <h2>Scope Impact Map</h2>
       <p class="scope-impact-map__summary" data-testid="scope-impact-map-summary">
         <template v-if="normalizedAreas.length > 0">
           {{ normalizedAreas.length }} areas · {{ totalMentions }} mentions · Highest impact:
@@ -424,99 +424,77 @@ onBeforeUnmount(() => {
       data-testid="scope-impact-map-canvas"
       preserveAspectRatio="xMidYMid meet"
     />
-  </section>
+  </BaseCard>
 </template>
 
 <style scoped>
 .scope-impact-map {
   position: relative;
-  border: 1px solid var(--border);
-  border-radius: 0.75rem;
-  background: var(--bg);
-  padding: 1rem;
-  display: grid;
-  gap: 0.9rem;
-}
-
-.scope-impact-map__header {
-  display: grid;
-  gap: 0.35rem;
-}
-
-.scope-impact-map__title {
-  margin: 0;
-  font-size: 1.1rem;
-  color: var(--text-h);
 }
 
 .scope-impact-map__summary,
 .scope-impact-map__controls,
-.scope-impact-map__empty,
-.scope-impact-map__error {
-  margin: 0;
-  color: var(--text-m, var(--text));
+.scope-impact-map__empty {
+  color: var(--color-text-secondary);
 }
 
 .scope-impact-map__error {
-  color: #dc2626;
+  color: var(--color-error);
 }
 
 .scope-impact-map__legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
-  color: var(--text);
-  font-size: 0.85rem;
+  gap: var(--space-3);
+  font-size: var(--text-caption);
 }
 
 .scope-impact-map__legend-item {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: var(--space-1);
 }
 
 .scope-impact-map__swatch {
   display: inline-block;
-  width: 0.8rem;
-  height: 0.8rem;
-  border-radius: 0.15rem;
-  border: 1px solid color-mix(in srgb, var(--bg) 75%, var(--border));
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-sm);
 }
 
 .scope-impact-map__swatch--plan {
-  background: var(--accent);
+  background: var(--color-primary);
 }
 
 .scope-impact-map__swatch--add {
-  background: #16a34a;
+  background: var(--color-success);
 }
 
 .scope-impact-map__swatch--modify {
-  background: #f59e0b;
+  background: var(--color-warning);
 }
 
 .scope-impact-map__swatch--remove {
-  background: #dc2626;
+  background: var(--color-error);
 }
 
 .scope-impact-map__canvas {
   width: 100%;
-  min-height: 20rem;
-  border-radius: 0.6rem;
-  border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--border));
-  background: color-mix(in srgb, var(--accent) 4%, var(--bg));
+  min-height: 320px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-default);
+  background: var(--color-surface-inset);
 }
 
 :deep(.scope-impact-map__tooltip) {
-  padding: 0.35rem 0.5rem;
-  border-radius: 0.5rem;
-  font-size: 0.75rem;
-  color: var(--text-h);
-  background: color-mix(in srgb, var(--bg) 92%, #000);
-  border: 1px solid var(--border);
-  box-shadow: 0 6px 20px rgb(0 0 0 / 0.2);
-  transition: opacity 120ms ease-in-out;
-  z-index: 4;
-  max-width: 16rem;
+  z-index: var(--z-dropdown);
+  max-width: 240px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-default);
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lg);
+  font-size: var(--text-caption);
+  transition: opacity var(--transition-fast);
 }
 </style>

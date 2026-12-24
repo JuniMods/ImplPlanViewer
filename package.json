@@ -11,6 +11,7 @@
     "test": "npm run test:pipeline && npm run test:app",
     "test:pipeline": "node --test \"tests/scripts/*.test.js\"",
     "test:app": "npm --prefix plan-viewer test",
-    "build": "npm --prefix plan-viewer run build"
+    "build": "npm --prefix plan-viewer run build",
+    "check:bundle": "npm --prefix plan-viewer run check:bundle"
   }
 }

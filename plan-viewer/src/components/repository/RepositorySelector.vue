@@ -3,6 +3,7 @@ import { computed, watch } from 'vue'
 
 import type { Repository } from '../../types'
 import { findRepository } from '../../utils'
+import { BaseInput } from '../ui'
 
 const props = withDefaults(
   defineProps<{
@@ -64,13 +65,12 @@ watch(
 <template>
   <div class="repository-selector">
     <label class="sr-only" for="repository-select">Repository</label>
-    <input
+    <BaseInput
       id="repository-select"
       v-model="inputValue"
       data-testid="repository-select"
       type="text"
       list="repository-select-options"
-      class="repository-selector__input"
       :placeholder="inputPlaceholder"
       :disabled="isDisabled"
       autocomplete="off"
@@ -89,19 +89,6 @@ watch(
 
 <style scoped>
 .repository-selector {
-  max-width: 18rem;
-}
-
-.repository-selector__input {
-  width: 100%;
-  border: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
-  border-radius: 0.35rem;
-  padding: 0.52rem 0.75rem;
-  background: color-mix(in srgb, var(--surface-1) 90%, transparent);
-  color: var(--text-h);
-}
-
-.repository-selector__input:hover {
-  border-color: var(--border-strong);
+  max-width: 256px;
 }
 </style>

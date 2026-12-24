@@ -4,9 +4,9 @@ import { createMarkdownRenderer } from '../../../src/utils/parsers/markdownConfi
 
 describe('createMarkdownRenderer', () => {
   it('configures markdown-it task lists and custom renderers', async () => {
-    const renderer = await createMarkdownRenderer()
+    const renderer = createMarkdownRenderer()
 
-    const html = renderer.render(
+    const html = await renderer.render(
       [
         '- [x] Done item',
         '',
@@ -24,38 +24,51 @@ describe('createMarkdownRenderer', () => {
     expect(html).toContain('loading="lazy"')
     expect(html).toContain('decoding="async"')
     expect(html).toContain('<code class="inline-code">inline</code>')
-
-    renderer.dispose()
   })
 
   it('renders fenced code blocks with syntax highlighting', async () => {
-    const renderer = await createMarkdownRenderer()
+    const renderer = createMarkdownRenderer()
 
-    const html = renderer.render(['```ts', 'const value = 42', '```'].join('\n'))
+    const html = await renderer.render(['```ts', 'const value = 42', '```'].join('\n'))
 
-    expect(html).toContain('class="shiki')
-    expect(html).toContain('const')
-    expect(html).toContain('value')
+    expect(html).toContain('<pre class="shiki" tabindex="0">')
+    expect(html).toContain('<span class="token-keyword">const</span>')
+    expect(html).toContain('<span class="token-constant"> 42</span>')
+  })
 
-    renderer.dispose()
+  it.each(['ts', 'js', 'json', 'bash', 'sh', 'md', 'yaml', 'yml', 'TypeScript'])(
+    'highlights code blocks in %s',
+    async (language) => {
+      const code = '[link](https://example.com)\nconst "text": true'
+      const html = await createMarkdownRenderer().render(`\`\`\`${language}\n${code}\n\`\`\``)
+
+      expect(html).toMatch(/class="token-/u)
+    }
+  )
+
+  it('never uses style attributes, which the content security policy blocks', async () => {
+    const html = await createMarkdownRenderer().render(
+      ['```ts', 'const value = 42', '```', '', '| a | b |', '| :-: | --: |', '| 1 | 2 |'].join('\n')
+    )
+
+    expect(html).not.toContain('style=')
+    expect(html).toContain('<th class="align-center">a</th>')
+    expect(html).toContain('<td class="align-right">2</td>')
   })
 
   it('falls back to plain text for unknown languages and validates input', async () => {
-    const renderer = await createMarkdownRenderer()
+    const renderer = createMarkdownRenderer()
 
-    const html = renderer.render(
+    const html = await renderer.render(
       ['```unknown-lang', "<script>alert('xss')</script>", '```'].join('\n')
     )
 
     expect(html).toContain('class="shiki')
     expect(html).not.toContain("<script>alert('xss')</script>")
 
-    expect(() => renderer.render('ok')).not.toThrow()
-    expect(() => renderer.render(42 as unknown as string)).toThrow(
+    await expect(renderer.render(42 as unknown as string)).rejects.toThrow(
       'Markdown content must be a string'
     )
-
-    renderer.dispose()
   })
 
   describe('untrusted plan content', () => {
@@ -75,31 +88,27 @@ describe('createMarkdownRenderer', () => {
       ['code block language', `\`\`\`${HTML_PAYLOAD}\ncode\n\`\`\``],
       ['table', `| a |\n| - |\n| ${HTML_PAYLOAD} |`],
     ])('escapes HTML in: %s', async (_name, content) => {
-      const renderer = await createMarkdownRenderer()
+      const renderer = createMarkdownRenderer()
 
-      for (const html of [renderer.render(content), renderer.renderInline(content)]) {
+      for (const html of [await renderer.render(content), renderer.renderInline(content)]) {
         expect(html).not.toMatch(/<(?:img|b|div)\b/u)
         expect(html).not.toMatch(/<[^>]*\sonerror=/u)
       }
-
-      renderer.dispose()
     })
 
     it('escapes HTML in task items and still formats their Markdown', async () => {
-      const renderer = await createMarkdownRenderer()
+      const renderer = createMarkdownRenderer()
 
-      const html = renderer.render('- [x] Task <i>raw</i> with **bold** text')
+      const html = await renderer.render('- [x] Task <i>raw</i> with **bold** text')
 
       expect(html).toContain(
         '<label><input class="task-list-item-checkbox" checked="" disabled="" type="checkbox"> ' +
           'Task &lt;i&gt;raw&lt;/i&gt; with <strong>bold</strong> text</label>'
       )
-
-      renderer.dispose()
     })
 
     it('escapes raw HTML that a Markdown plugin adds', async () => {
-      const renderer = await createMarkdownRenderer()
+      const renderer = createMarkdownRenderer()
 
       renderer.markdown.core.ruler.push('raw-html', (state) => {
         const block = new state.Token('html_block', '', 0)
@@ -108,19 +117,17 @@ describe('createMarkdownRenderer', () => {
         inline.content = '<label><i>raw inline</i></label>'
         state.tokens.push(block, inline)
       })
-      const html = renderer.render('Text')
+      const html = await renderer.render('Text')
 
       expect(html).toContain('&lt;i&gt;raw block&lt;/i&gt;')
       expect(html).toContain('&lt;label&gt;&lt;i&gt;raw inline')
       expect(html).not.toContain('<i>')
-
-      renderer.dispose()
     })
 
     it('does not create links with script URLs', async () => {
-      const renderer = await createMarkdownRenderer()
+      const renderer = createMarkdownRenderer()
 
-      const html = renderer.render(
+      const html = await renderer.render(
         [
           '[a](javascript:void0)',
           '[b](JaVaScRiPt:void0)',
@@ -130,8 +137,6 @@ describe('createMarkdownRenderer', () => {
       )
 
       expect(html).not.toContain('<a')
-
-      renderer.dispose()
     })
 
     it.each([
@@ -139,21 +144,19 @@ describe('createMarkdownRenderer', () => {
       ['http', 'http://example.com/a.png', 'http://example.com/a.png'],
       ['protocol-relative', '//example.com/a.png', 'https://example.com/a.png'],
     ])('links to external images instead of loading them: %s', async (_name, source, href) => {
-      const renderer = await createMarkdownRenderer()
+      const renderer = createMarkdownRenderer()
 
-      const html = renderer.render(`![Diagram](${source})`)
+      const html = await renderer.render(`![Diagram](${source})`)
 
       expect(html).toBe(
         `<p><a href="${href}" target="_blank" rel="noopener noreferrer">Image: Diagram</a></p>\n`
       )
-
-      renderer.dispose()
     })
 
     it('does not nest links for external images inside a link', async () => {
-      const renderer = await createMarkdownRenderer()
+      const renderer = createMarkdownRenderer()
 
-      const html = renderer.render(
+      const html = await renderer.render(
         '[![Build](https://example.com/badge.svg)](https://example.com/ci) ![](https://example.com/b.png)'
       )
 
@@ -161,16 +164,14 @@ describe('createMarkdownRenderer', () => {
         '<p><a href="https://example.com/ci" target="_blank" rel="noopener noreferrer">Image: Build</a> ' +
           '<a href="https://example.com/b.png" target="_blank" rel="noopener noreferrer">Image: https://example.com/b.png</a></p>\n'
       )
-
-      renderer.dispose()
     })
 
     it('shows only the text of external images without an http(s) URL', async () => {
-      const renderer = await createMarkdownRenderer()
+      const renderer = createMarkdownRenderer()
 
-      expect(renderer.render('![Diagram](ftp://example.com/a.png)')).toBe('<p>Image: Diagram</p>\n')
-
-      renderer.dispose()
+      expect(await renderer.render('![Diagram](ftp://example.com/a.png)')).toBe(
+        '<p>Image: Diagram</p>\n'
+      )
     })
   })
 })

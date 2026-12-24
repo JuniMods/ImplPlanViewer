@@ -17,6 +17,7 @@ import {
   SuccessCriteria,
   TestingPanel,
 } from '../components/detail'
+import { BaseButton, BaseCard } from '../components/ui'
 import { usePlansStore, useRepositoriesStore } from '../stores'
 import type { Criterion, Phase, PlanMetadata, ProposedChange, ScopeArea } from '../types'
 import { isCriterion, isPhase, isProposedChange, isScopeArea } from '../types'
@@ -263,19 +264,13 @@ const generatedAt = computed(() => normalizeString(planRecord.value?.generatedAt
 
 <template>
   <section class="plan-detail-view" data-testid="plan-detail-view">
-    <article
-      v-if="isNotFound"
-      class="plan-detail-view__not-found"
-      data-testid="plan-detail-not-found"
-    >
-      <h1 class="plan-detail-view__not-found-title">Plan not found</h1>
+    <BaseCard v-if="isNotFound" as="article" data-testid="plan-detail-not-found">
+      <h1>Plan not found</h1>
       <p class="plan-detail-view__not-found-copy">
         The requested repository or plan could not be resolved from the loaded manifests.
       </p>
-      <RouterLink :to="{ name: 'home' }" class="plan-detail-view__not-found-link"
-        >← Back to plans</RouterLink
-      >
-    </article>
+      <RouterLink :to="{ name: 'home' }">← Back to plans</RouterLink>
+    </BaseCard>
 
     <ErrorBoundary
       v-else-if="plan && repository"
@@ -285,21 +280,26 @@ const generatedAt = computed(() => normalizeString(planRecord.value?.generatedAt
     >
       <PlanHeader :plan="plan" :repository="repository" />
 
-      <nav class="plan-detail-view__section-nav" aria-label="Plan sections">
-        <a href="#plan-objective">Objective</a>
-        <a href="#plan-intent">AI Intent</a>
-        <a href="#plan-timeline">Timeline</a>
-        <a href="#plan-testing">Testing</a>
-        <a href="#plan-success">Success</a>
-        <a href="#plan-notes">Notes</a>
-      </nav>
+      <BaseCard
+        as="nav"
+        padding="compact"
+        class="plan-detail-view__section-nav"
+        aria-label="Plan sections"
+      >
+        <BaseButton href="#plan-objective">Objective</BaseButton>
+        <BaseButton href="#plan-intent">AI Intent</BaseButton>
+        <BaseButton href="#plan-timeline">Timeline</BaseButton>
+        <BaseButton href="#plan-testing">Testing</BaseButton>
+        <BaseButton href="#plan-success">Success</BaseButton>
+        <BaseButton href="#plan-notes">Notes</BaseButton>
+      </BaseCard>
 
       <section id="plan-objective">
         <ObjectiveBlock :objective="objective" :current-state="currentStateSection" />
       </section>
 
       <section id="plan-intent" class="plan-detail-view__split-grid">
-        <article class="plan-detail-view__intent-cards" data-testid="plan-detail-intent-cards">
+        <BaseCard as="article" data-testid="plan-detail-intent-cards">
           <h2>AI Intent Cards</h2>
           <p v-if="proposedChanges.length === 0" class="plan-detail-view__empty">
             No proposed changes available.
@@ -310,7 +310,7 @@ const generatedAt = computed(() => normalizeString(planRecord.value?.generatedAt
             :change="change"
             :index="index"
           />
-        </article>
+        </BaseCard>
         <ScopeImpactMap
           :scope-areas="scopeAreas"
           :plan-label="normalizeString(planRecord?.title) || 'Implementation Plan'"
@@ -346,86 +346,29 @@ const generatedAt = computed(() => normalizeString(planRecord.value?.generatedAt
 
 <style scoped>
 .plan-detail-view {
-  padding: 0.25rem;
   display: grid;
-  gap: 1.25rem;
-}
-
-.plan-detail-view__not-found {
-  border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
-  border-radius: 0.5rem;
-  padding: 1.1rem;
-  text-align: left;
-  display: grid;
-  gap: 0.55rem;
-  background: color-mix(in srgb, var(--surface-2) 90%, transparent);
-}
-
-.plan-detail-view__not-found-title {
-  margin: 0;
-  font-size: 1.3rem;
-}
-
-.plan-detail-view__not-found-copy {
-  margin: 0;
-  color: var(--text-m, var(--text));
-}
-
-.plan-detail-view__not-found-link,
-.plan-detail-view__section-nav a {
-  color: var(--accent);
-  text-decoration: none;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
 }
 
 .plan-detail-view__section-nav {
-  border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
-  border-radius: 0.5rem;
-  padding: 0.8rem 0.95rem;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.8rem;
-  background: color-mix(in srgb, var(--surface-2) 92%, transparent);
-  box-shadow: var(--shadow-sm);
-}
-
-.plan-detail-view__section-nav a {
-  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
-  border-radius: 0.3rem;
-  padding: 0.3rem 0.62rem;
-  font-size: 0.84rem;
-  background: color-mix(in srgb, var(--surface-1) 90%, transparent);
-}
-
-.plan-detail-view__section-nav a:hover {
-  border-color: var(--border-strong);
+  gap: var(--space-2);
 }
 
 .plan-detail-view__split-grid {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-4);
   grid-template-columns: minmax(0, 1fr);
 }
 
-.plan-detail-view__intent-cards {
-  display: grid;
-  gap: 0.9rem;
-  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
-  border-radius: 0.5rem;
-  padding: 1rem;
-  background: color-mix(in srgb, var(--surface-2) 90%, transparent);
-}
-
-.plan-detail-view__intent-cards h2 {
-  margin: 0;
-  font-size: 1.1rem;
-}
-
+.plan-detail-view__not-found-copy,
 .plan-detail-view__empty {
-  margin: 0;
-  color: var(--text-m, var(--text));
+  color: var(--color-text-secondary);
 }
 
-@media (min-width: 1080px) {
+@media (min-width: 1280px) {
   .plan-detail-view__split-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
@@ -433,10 +376,6 @@ const generatedAt = computed(() => normalizeString(planRecord.value?.generatedAt
 }
 
 @media print {
-  .plan-detail-view {
-    padding: 0;
-  }
-
   .plan-detail-view__section-nav,
   :deep(.plan-navigation),
   :deep(.plan-header__top-row) {

@@ -7,6 +7,7 @@ import { useSearch } from '../../composables'
 import { usePlansStore, useRepositoriesStore } from '../../stores'
 import { getRepositoryLocation, getRepositoryNotFoundMessage } from '../../utils'
 import { RepositorySelector, RepositoryStats } from '../repository'
+import { BaseButton, BaseInput } from '../ui'
 import ThemeToggle from './ThemeToggle.vue'
 
 const GITHUB_REPO_URL = 'https://github.com/JuniMods/ImplPlanViewer'
@@ -118,8 +119,8 @@ applyInitialRepositoryFromUrl()
     </RouterLink>
 
     <nav class="app-header__nav" aria-label="Primary navigation">
-      <RouterLink :to="{ name: 'home' }" class="app-header__nav-link">Home</RouterLink>
-      <RouterLink :to="plansLocation" class="app-header__nav-link">Plans</RouterLink>
+      <BaseButton :to="{ name: 'home' }">Home</BaseButton>
+      <BaseButton :to="plansLocation">Plans</BaseButton>
     </nav>
 
     <div class="app-header__controls">
@@ -138,8 +139,8 @@ applyInitialRepositoryFromUrl()
         {{ selectionError }}
       </p>
 
-      <button
-        type="button"
+      <BaseButton
+        icon
         class="app-header__search-toggle"
         data-testid="search-toggle"
         aria-controls="global-search"
@@ -148,10 +149,10 @@ applyInitialRepositoryFromUrl()
         @click="mobileSearchOpen = !mobileSearchOpen"
       >
         🔍
-      </button>
+      </BaseButton>
 
       <label class="sr-only" for="global-search">Search plans</label>
-      <input
+      <BaseInput
         id="global-search"
         v-model="query"
         type="search"
@@ -164,15 +165,14 @@ applyInitialRepositoryFromUrl()
 
       <ThemeToggle />
 
-      <a
+      <BaseButton
         :href="GITHUB_REPO_URL"
         target="_blank"
         rel="noreferrer noopener"
-        class="app-header__source-link"
         aria-label="Open project source on GitHub (opens in a new tab)"
       >
         GitHub
-      </a>
+      </BaseButton>
     </div>
   </div>
 </template>
@@ -188,17 +188,16 @@ applyInitialRepositoryFromUrl()
   align-items: center;
   height: var(--header-height);
   padding: 0 var(--space-6);
-  background: var(--color-white);
-  border-bottom: 1px solid var(--color-gray-200);
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .app-header__brand {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  text-decoration: none;
-  color: var(--color-text-primary);
-  transition: opacity calc(var(--transition-fast) * 1ms) var(--ease-out);
+  color: var(--color-text);
+  transition: opacity var(--transition-fast);
 }
 
 .app-header__brand:hover {
@@ -214,41 +213,19 @@ applyInitialRepositoryFromUrl()
   justify-content: center;
   font-size: var(--text-caption);
   font-weight: var(--font-weight-bold);
-  color: var(--color-white);
-  background: var(--color-primary);
+  color: var(--color-on-primary-solid);
+  background: var(--color-primary-solid);
 }
 
 .app-header__title {
   font-size: var(--text-h4);
   font-weight: var(--font-weight-semibold);
-  letter-spacing: var(--letter-spacing-normal);
 }
 
 .app-header__nav {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-}
-
-.app-header__nav-link,
-.app-header__source-link {
-  color: var(--color-gray-700);
-  text-decoration: none;
-  font-size: var(--text-body-small);
-  font-weight: var(--font-weight-medium);
-  border: 1px solid var(--color-gray-300);
-  border-radius: var(--radius-default);
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-white);
-  transition:
-    background-color calc(var(--transition-fast) * 1ms) var(--ease-out),
-    border-color calc(var(--transition-fast) * 1ms) var(--ease-out);
-}
-
-.app-header__nav-link:hover,
-.app-header__source-link:hover {
-  background: var(--color-gray-50);
-  border-color: var(--color-gray-400);
 }
 
 .app-header__controls {
@@ -264,58 +241,22 @@ applyInitialRepositoryFromUrl()
   position: absolute;
   top: 100%;
   right: var(--space-6);
-  margin: var(--space-2) 0 0;
-  border: 1px solid var(--color-error);
+  margin-top: var(--space-2);
   border-radius: var(--radius-default);
   padding: var(--space-2) var(--space-3);
-  background: var(--color-white);
-  color: var(--color-error);
+  background: var(--color-error-tint);
+  color: var(--color-on-error-tint);
   font-size: var(--text-body-small);
+  box-shadow: var(--shadow-md);
 }
 
 .app-header__search {
-  height: 36px;
+  flex: 1 1 180px;
   min-width: 180px;
-  border: 1px solid var(--color-gray-300);
-  border-radius: var(--radius-default);
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-white);
-  color: var(--color-text-primary);
-  font-size: var(--text-body);
-  transition:
-    border-color calc(var(--transition-fast) * 1ms) var(--ease-out),
-    box-shadow calc(var(--transition-fast) * 1ms) var(--ease-out);
-}
-
-.app-header__search::placeholder {
-  color: var(--color-gray-400);
-}
-
-.app-header__search:focus {
-  outline: none;
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px var(--color-primary-light);
 }
 
 .app-header__search-toggle {
-  border: 1px solid var(--color-gray-300);
-  border-radius: var(--radius-default);
-  background: var(--color-white);
-  color: var(--color-gray-700);
-  cursor: pointer;
-  width: 32px;
-  height: 32px;
   display: none;
-  align-items: center;
-  justify-content: center;
-  transition:
-    background-color calc(var(--transition-fast) * 1ms) var(--ease-out),
-    border-color calc(var(--transition-fast) * 1ms) var(--ease-out);
-}
-
-.app-header__search-toggle:hover {
-  background: var(--color-gray-50);
-  border-color: var(--color-gray-400);
 }
 
 @media (max-width: 1024px) {
@@ -332,7 +273,7 @@ applyInitialRepositoryFromUrl()
   }
 
   .app-header__search-toggle {
-    display: inline-flex;
+    display: inline-block;
   }
 
   .app-header__search {

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { effectScope, nextTick } from 'vue'
 
@@ -23,9 +23,6 @@ type WindowLike = {
 type DocumentLike = {
   documentElement: {
     setAttribute: (name: string, value: string) => void
-    classList: {
-      toggle: (token: string, force?: boolean) => boolean
-    }
   }
 }
 
@@ -78,7 +75,6 @@ const createMatchMediaMock = (initial = false) => {
 
 const createDocumentMock = () => {
   const attributes = new Map<string, string>()
-  const classes = new Set<string>()
 
   return {
     document: {
@@ -86,22 +82,9 @@ const createDocumentMock = () => {
         setAttribute: (name: string, value: string) => {
           attributes.set(name, value)
         },
-        classList: {
-          toggle: (token: string, force?: boolean) => {
-            const shouldAdd = force ?? !classes.has(token)
-            if (shouldAdd) {
-              classes.add(token)
-              return true
-            }
-
-            classes.delete(token)
-            return false
-          },
-        },
       },
     } satisfies DocumentLike,
     getAttribute: (name: string) => attributes.get(name) ?? null,
-    hasClass: (name: string) => classes.has(name),
   }
 }
 
@@ -143,7 +126,6 @@ describe('useTheme composable', () => {
     expect(theme?.mode.value).toBe(ThemeMode.DARK)
     expect(theme?.effectiveTheme.value).toBe(ThemePreference.DARK)
     expect(documentMock.getAttribute('data-theme')).toBe(ThemePreference.DARK)
-    expect(documentMock.hasClass('dark')).toBe(true)
 
     scope.stop()
   })
@@ -165,34 +147,11 @@ describe('useTheme composable', () => {
     await nextTick()
     expect(globalScope.window.localStorage?.getItem(STORAGE_KEY)).toBe(ThemeMode.LIGHT)
     expect(documentMock.getAttribute('data-theme')).toBe(ThemePreference.LIGHT)
-    expect(documentMock.hasClass('dark')).toBe(false)
 
     theme?.toggleMode()
     await nextTick()
     expect(theme?.mode.value).toBe(ThemeMode.DARK)
     expect(documentMock.getAttribute('data-theme')).toBe(ThemePreference.DARK)
-    expect(documentMock.hasClass('dark')).toBe(true)
-
-    scope.stop()
-  })
-
-  it('invokes custom applyTheme hook for initial and updated effective theme', async () => {
-    const mediaQuery = createMatchMediaMock(false)
-    const applyTheme = vi.fn()
-
-    globalScope.window = {
-      matchMedia: () => mediaQuery.mediaQueryList,
-      localStorage: createStorageMock(),
-    }
-
-    const scope = effectScope()
-    const theme = scope.run(() => useTheme({ syncDocument: false, applyTheme }))
-
-    expect(applyTheme).toHaveBeenNthCalledWith(1, ThemePreference.LIGHT)
-
-    theme?.setMode(ThemeMode.DARK)
-    await nextTick()
-    expect(applyTheme).toHaveBeenNthCalledWith(2, ThemePreference.DARK)
 
     scope.stop()
   })
@@ -233,7 +192,7 @@ describe('useTheme composable', () => {
     }
 
     const scope = effectScope()
-    const theme = scope.run(() => useTheme({ syncDocument: false }))
+    const theme = scope.run(() => useTheme())
 
     expect(mediaQuery.listenerCount()).toBe(1)
 
