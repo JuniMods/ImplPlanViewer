@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
-import { contentSecurityPolicyPlugin } from './config/contentSecurityPolicy'
+import { contentSecurityPolicyPlugin } from './config/contentSecurityPolicy.ts'
 
 /**
  * GitHub Pages only knows real files and answers every other path with `404.html`.
