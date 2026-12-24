@@ -111,6 +111,9 @@ export const parsePlan = (
     ...(publishFreeText
       ? parsed.unknownHeadings.map((heading) => `Section not shown, unknown heading: ${heading}`)
       : describeWithheld(parsed)),
+    ...(parsed.lacksProgress
+      ? ['Progress unknown, checkboxes or changes follow a heading for free text or an unknown one']
+      : []),
     ...(introduction ? ['Text above the first change in Proposed Changes is not shown'] : []),
     ...(sections.implementationSteps && summarizeChecklist(steps).total === 0
       ? ['No checkboxes recognized in Implementation Steps']
@@ -129,7 +132,9 @@ export const parsePlan = (
     type: frontmatter.type,
     scope: frontmatter.scope ?? DEFAULT_SCOPE,
     priority: frontmatter.priority,
-    completionPercentage: summarizeChecklist([...steps, ...successCriteria]).percentage,
+    completionPercentage: parsed.lacksProgress
+      ? null
+      : summarizeChecklist([...steps, ...successCriteria]).percentage,
     objective: sections.objective,
     objectiveExcerpt: toExcerpt(sections.objective, EXCERPT_LENGTH),
     currentState: sections.currentState,

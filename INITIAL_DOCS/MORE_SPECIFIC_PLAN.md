@@ -255,7 +255,7 @@ interface PlanMetadata {
   notes: string;
   freeTextWithheld?: boolean;         // true = objective, currentState and notes left out on purpose
 
-  completionPercentage: number | null; // null = unknown, no checkboxes
+  completionPercentage: number | null; // null = unknown, no checkboxes or some are missing
   scopeAreas: ScopeArea[];            // For impact map
 
   // Metadata
@@ -498,6 +498,7 @@ jobs:
 - Invalid markdown structure: Best-effort parse, log errors
 - Malformed checkboxes: Count as unchecked
 - No checkbox at all: Completion is unknown (`null`), not 0 %
+- Checkboxes or changes within a sub-section of free text: Completion is unknown (`null`), log warning
 - Parse errors: Skip plan, include in error report
 
 #### generate-manifests.js

@@ -145,7 +145,10 @@ const generatedAt = computed(() =>
       </section>
 
       <section id="plan-timeline">
-        <PhaseTimeline :phases="plan.implementationSteps" />
+        <PhaseTimeline
+          :phases="plan.implementationSteps"
+          :is-progress-unknown="plan.completionPercentage === null"
+        />
       </section>
 
       <section id="plan-testing" class="plan-detail-view__split-grid">
@@ -154,7 +157,10 @@ const generatedAt = computed(() =>
       </section>
 
       <section id="plan-success">
-        <SuccessCriteria :criteria="plan.successCriteria" />
+        <SuccessCriteria
+          :criteria="plan.successCriteria"
+          :is-progress-unknown="plan.completionPercentage === null"
+        />
       </section>
 
       <section v-if="!plan.freeTextWithheld" id="plan-notes">

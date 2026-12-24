@@ -43,6 +43,8 @@ const parseItem = (line: string): ListNode | null => {
   })
 }
 
+export const isCheckbox = (line: string): boolean => typeof parseItem(line)?.completed === 'boolean'
+
 /** Reads list items with their nesting. Headings are kept because they can start a phase. */
 const parseNodes = (content: string): ListNode[] => {
   const roots: ListNode[] = []

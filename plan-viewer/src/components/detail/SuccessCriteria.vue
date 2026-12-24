@@ -9,13 +9,18 @@ import InlineMarkdown from './InlineMarkdown.vue'
 const props = withDefaults(
   defineProps<{
     criteria?: ChecklistItem[]
+    /** Criteria may be missing, so their share says nothing. */
+    isProgressUnknown?: boolean
   }>(),
   {
     criteria: () => [],
   }
 )
 
-const summary = computed(() => summarizeChecklist(props.criteria))
+const summary = computed(() => {
+  const result = summarizeChecklist(props.criteria)
+  return props.isProgressUnknown ? { ...result, percentage: null } : result
+})
 
 const progressLabel = computed(() => {
   const { completed, total, percentage } = summary.value

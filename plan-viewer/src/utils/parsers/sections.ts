@@ -1,15 +1,26 @@
+import { isCheckbox } from './checklist.ts'
 import { readHeadings, type Heading } from './headings.ts'
-import { joinBlock, toLines } from './markdownText.ts'
+import { joinBlock, toLines, type Line } from './markdownText.ts'
+import { isChangeField } from './proposedChanges.ts'
 
 const SECTION_ALIASES = {
-  objective: ['problem objective', 'problem goal', 'problem', 'objective', 'goal'],
+  objective: [
+    'problem objective',
+    'problem goal',
+    'problem',
+    'problems',
+    'objective',
+    'objectives',
+    'goal',
+    'goals',
+  ],
   currentState: ['current state'],
   proposedChanges: ['proposed changes', 'approach'],
   implementationSteps: ['implementation steps'],
   testingStrategy: ['testing strategy', 'testing', 'test plan'],
   rollout: ['rollout', 'rollout plan'],
   successCriteria: ['success criteria', 'acceptance criteria'],
-  notes: ['notes'],
+  notes: ['notes', 'note'],
 } as const
 
 export type SectionName = keyof typeof SECTION_ALIASES
@@ -26,16 +37,11 @@ export const FREE_TEXT_SECTIONS = ['objective', 'currentState', 'notes'] as cons
 
 type FreeTextSection = (typeof FREE_TEXT_SECTIONS)[number]
 
-// In doubt text is withheld, so additions like "Additional Notes" or "Goals of the change" count.
-const FREE_TEXT_WORDS: Record<FreeTextSection, RegExp> = {
-  currentState: /\bcurrent states?\b/u,
-  objective: /\b(?:problem|objective|goal)s?\b/u,
-  notes: /\b(?:foot|side)?notes?\b/u,
-}
-const PHASE_PATTERN = /^phase \d/u
+// The only words that a heading for free text may have besides the name of the section, apart from
+// brackets at its end. Any other word may as well name a step or a change: "Add release notes".
+const ADDITION_PATTERN = /^(?:additional|further|general|more|other) | statement$/gu
 // With `---` below, more likely the end of a paragraph and a separator than a heading
 const SENTENCE_PATTERN = /[.,:;!?]$/u
-const CHANGE_FIELD_PATTERN = /^(?:[-*+]\s+)?\*\*\s*(?:what|why|how)\b/iu
 
 /** `## 7. Success criteria:` and `## Success Criteria ✅` name the same section. */
 const normalizeHeading = (heading: string): string =>
@@ -44,34 +50,26 @@ const normalizeHeading = (heading: string): string =>
     .replace(/<[^<>]*>|\p{Cf}/gu, '')
     .replace(/[^a-z0-9]+/gu, ' ')
     .trim()
-    .replace(/^\d+ /u, '')
+    .replace(/^(?:\d+ )+/u, '')
 
 /** `null` collects nothing: the text belongs to an unknown section. */
 type Target = SectionName | 'introduction' | null
 
-interface HeadingMeaning {
-  /** The section with exactly this name. */
-  section: SectionName | undefined
-  /** The free text that the heading announces, also with other words around the name. */
-  freeText: FreeTextSection | undefined
+const removeAddition = (heading: string): string => {
+  const start = heading.indexOf('(')
+  const end = heading.lastIndexOf(')')
+  const endsWithBrackets = start >= 0 && end > start && !normalizeHeading(heading.slice(end + 1))
+  return normalizeHeading(endsWithBrackets ? heading.slice(0, start) : heading).replace(
+    ADDITION_PATTERN,
+    ''
+  )
 }
 
-/** `parent` is the section around the heading. */
-const identify = (heading: Heading, parent: Target): HeadingMeaning => {
-  const name = normalizeHeading(heading.text)
-  const section = SECTION_BY_HEADING.get(name)
-  const freeText = FREE_TEXT_SECTIONS.find((entry) =>
-    section === undefined ? FREE_TEXT_WORDS[entry].test(name) : entry === section
-  )
-
-  // "### 2. Show goals" is a change if What, Why or How follow, and "### Phase 2: Notes" a phase.
-  const isStructure =
-    section === undefined &&
-    heading.kind !== 'swallowed' &&
-    heading.level > 2 &&
-    ((parent === 'implementationSteps' && PHASE_PATTERN.test(name)) ||
-      (parent === 'proposedChanges' && CHANGE_FIELD_PATTERN.test(heading.nextText)))
-  return { section, freeText: isStructure ? undefined : freeText }
+const findFreeText = ({ text, kind }: Heading): FreeTextSection | undefined => {
+  const name = kind === 'markdown' ? removeAddition(text) : normalizeHeading(text)
+  // `**Note:**` or `> **Note**` is a remark within the text around it.
+  const section = kind === 'label' && name === 'note' ? undefined : SECTION_BY_HEADING.get(name)
+  return FREE_TEXT_SECTIONS.find((entry) => entry === section)
 }
 
 interface State {
@@ -80,6 +78,8 @@ interface State {
   parentLevel: number
   /** Free text of a lower level within that section */
   nested: { target: FreeTextSection; level: number } | null
+  /** The section that would contain the current text, if its heading did not take it out. */
+  takenFrom: Target
   hasSections: boolean
 }
 
@@ -96,11 +96,18 @@ export interface SectionParseResult {
   unknownHeadings: string[]
   /** How many pieces of free text were found within other sections. */
   nestedFreeTextCount: number
+  /** Whether checkboxes or changes were taken out of their section, so the progress is unknown. */
+  lacksProgress: boolean
+}
+
+const containsProgress = ({ text, inCode, swallowed }: Line, section: Target): boolean => {
+  const content = swallowed ?? (inCode ? '' : text)
+  return isCheckbox(content) || (section === 'proposedChanges' && isChangeField(content))
 }
 
 /**
  * Assigns every line to one section. The result does not depend on whether free text is published:
- * leaving out the free text sections afterwards changes nothing else. In doubt a line is free text.
+ * leaving out the free text sections afterwards changes nothing else.
  */
 export const parseSections = (content: string): SectionParseResult => {
   const lines = toLines(content)
@@ -113,32 +120,47 @@ export const parseSections = (content: string): SectionParseResult => {
   const titles: string[] = []
   const unknownHeadings: string[] = []
   let nestedFreeTextCount = 0
-  const state: State = { parent: 'introduction', parentLevel: 0, nested: null, hasSections: false }
+  let lacksProgress = false
+  const state: State = {
+    parent: 'introduction',
+    parentLevel: 0,
+    nested: null,
+    takenFrom: null,
+    hasSections: false,
+  }
 
   const push = (target: Target, text: string): void => {
     if (target !== null) {
       ;(target === 'introduction' ? introduction : texts[target]).push(text)
     }
   }
-  const startSection = (target: Target, level: number): void => {
-    Object.assign(state, { parent: target, parentLevel: level, nested: null, hasSections: true })
+  const startSection = (target: Target, level: number, takenFrom: Target = null): void => {
+    Object.assign(state, { parent: target, parentLevel: level, nested: null, takenFrom })
+    state.hasSections = true
     // A repeated heading continues its section instead of replacing it.
     push(target, '')
   }
 
   /** Returns whether the heading only marks a section and is no content itself. */
   const applyHeading = (heading: Heading): boolean => {
-    const { level, text, kind, isUnderlined } = heading
+    const { level, text, kind, isUnderlined, isInDoubt } = heading
     const { parent, parentLevel, nested, hasSections } = state
-    const { section, freeText } = identify(heading, parent)
-    const isMarkdown = kind === 'markdown'
-
+    const section = SECTION_BY_HEADING.get(normalizeHeading(text))
+    const freeText = findFreeText(heading)
     const isInWithheld = isWithheld(nested?.target ?? parent)
+    // Nothing above the first section counts, unless its code block hides sections.
+    const origin = parent === 'introduction' && !isInDoubt ? null : parent
+    const takenFrom = isInWithheld ? state.takenFrom : origin
+
+    if (kind === 'label' && freeText === undefined) {
+      return false
+    }
 
     // The first one is the title in any case. Below it, sections may also use the first level.
     if (
       level === 1 &&
-      isMarkdown &&
+      kind === 'markdown' &&
+      !isInDoubt &&
       !hasSections &&
       (titles.length === 0 || section === undefined)
     ) {
@@ -152,38 +174,40 @@ export const parseSections = (content: string): SectionParseResult => {
         return false
       }
 
-      nestedFreeTextCount += !isInWithheld && (level > 2 || !isMarkdown) ? 1 : 0
+      const isWithinSection = level > 2 || kind === 'label' || isInDoubt
+      nestedFreeTextCount += isWithinSection && !isInWithheld ? 1 : 0
       if (level > 2) {
-        state.nested = { target: freeText, level }
+        Object.assign(state, { nested: { target: freeText, level }, takenFrom })
         push(freeText, '')
       } else {
-        startSection(freeText, level)
+        startSection(freeText, level, isWithinSection ? takenFrom : null)
       }
       return section !== undefined
     }
 
     if (level > 2) {
-      if (isMarkdown && nested !== null && level <= nested.level) {
-        state.nested = null
+      if (!isInDoubt && nested !== null && level <= nested.level) {
+        Object.assign(state, { nested: null, takenFrom: null })
       }
       return false
     }
 
     if (section !== undefined) {
-      if (isMarkdown) {
+      if (!isInDoubt) {
         startSection(section, level)
       }
-      return isMarkdown
+      return !isInDoubt
     }
 
     // Less clear headings only matter where text would be published otherwise.
+    const isUnclear = isUnderlined || isInDoubt
     const isLikely = isUnderlined
-      ? isMarkdown && hasSections && !SENTENCE_PATTERN.test(text)
-      : kind === 'swallowed' && level === 2
-    const isUnknownSection = (isMarkdown && !isUnderlined) || (isLikely && !isInWithheld)
+      ? !isInDoubt && hasSections && !SENTENCE_PATTERN.test(text)
+      : level === 2
+    const isUnknownSection = !isUnclear || (isLikely && !isInWithheld)
     if (isUnknownSection) {
       unknownHeadings.push(text)
-      startSection(null, level)
+      startSection(null, level, isUnclear ? takenFrom : null)
     }
     return isUnknownSection
   }
@@ -193,11 +217,13 @@ export const parseSections = (content: string): SectionParseResult => {
     const heading = headings.get(index)
     const isMarker = heading !== undefined && applyHeading(heading)
     const end = index + (heading?.lineCount ?? 1)
-    for (; index < end; index += 1) {
+    for (const line of lines.slice(index, end)) {
       if (!isMarker) {
-        push(state.nested?.target ?? state.parent, lines[index]?.text ?? '')
+        push(state.nested?.target ?? state.parent, line.text)
       }
+      lacksProgress ||= state.takenFrom !== null && containsProgress(line, state.takenFrom)
     }
+    index = end
   }
 
   return {
@@ -208,5 +234,6 @@ export const parseSections = (content: string): SectionParseResult => {
     ) as ParsedSections,
     unknownHeadings,
     nestedFreeTextCount,
+    lacksProgress,
   }
 }

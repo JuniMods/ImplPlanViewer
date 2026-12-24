@@ -155,6 +155,22 @@ describe('PlanDetailView', () => {
     expect(html).toContain('Release with existing views update.')
   })
 
+  it('shows no share of completed items if the progress is unknown', async () => {
+    const plan = createParsedPlan('67_detail.md')
+    const known = await renderPlanDetailView('/JuniMods/ImplPlanViewer/67', [plan])
+    const unknown = await renderPlanDetailView('/JuniMods/ImplPlanViewer/67', [
+      { ...plan, completionPercentage: null },
+    ])
+
+    expect(known).toMatch(/\d+\/\d+ steps complete/u)
+    expect(known).toMatch(/\d+\/\d+ criteria complete/u)
+    expect(known).toContain('role="progressbar"')
+    expect(unknown).not.toMatch(/(?:steps|criteria) complete/u)
+    expect(unknown).toMatch(/\d+ steps, status unknown/u)
+    expect(unknown).toMatch(/\d+ criteria, status unknown/u)
+    expect(unknown).not.toContain('role="progressbar"')
+  })
+
   it('renders a not-found state for invalid route params', async () => {
     const html = await renderPlanDetailView('/JuniMods/ImplPlanViewer/999')
 

@@ -239,11 +239,15 @@ Discovery fails, and the published site stays as it is, if a GitHub request fail
 The sections Problem / Objective, Current State and Notes are left out by default. `parse-plans.js` drops them before anything is stored, and the site shows a short hint instead. Set the variable `IMPLPLAN_PUBLISH_FREE_TEXT` to `true` to publish them, or `PUBLISH_FREE_TEXT=true` when you run the script yourself. Any other value, or none, leaves them out.
 
 - The setting applies to all repositories, from the next new run of **Build and Deploy** on.
-- Free text is recognized by its heading, in doubt it is left out. Any heading with one of the words _problem_, _objective_, _goal_, _current state_ or _note_ counts, also in the plural: `### Additional Notes`, `Notes` with `-----` or `=====` below, HTML headings and lines that are completely bold. It ends at the next heading of the same or a higher level.
-- Two kinds of sub-headings never count, unless they are just the name of the section: `### 2. Show goals` in Proposed Changes, if What, Why or How follow directly, and `### Phase 2: Collect notes` in Implementation Steps.
-- Headings in code blocks and comments are content. If a code block or comment does not seem to be closed, they count like any other heading.
+- Free text is recognized by its heading, on any level: `## Notes`, `### Notes`, or `Notes` with `-----` or `=====` below. The heading must be the name of a section:
+  - _Problem_, _Objective_ or _Goal_ (also in the plural), _Problem / Objective_, _Problem / Goal_, _Current State_, _Notes_ or _Note_
+  - optionally with a number, an emoji, _Additional_, _Further_, _General_, _More_ or _Other_ in front, _Statement_ behind, or brackets at the end: `### 2. Additional Notes`, `### Notes (for later)`
+- As a sub-section, it ends at the next heading of the same or a higher level. After that, the section around it goes on.
+- A bold line or a line in a quote counts only if the whole line is one of these names without any addition, such as `**Notes:**` or `> **Current State**`. Such free text ends at the next heading, not at the next bold line. `**Note:**` does not count.
+- If a sub-section of free text contains checkboxes, or What, Why or How of a change, the progress of the plan is unknown and the run summary shows a warning. The same applies below an unknown heading with `-----` or `=====` below it. This does not depend on the setting.
+- Headings in fenced code blocks, in comments and in lines with an indentation of four or more spaces are content. If a fenced code block or comment does not seem to be closed, the headings in it count. If several ends are missing, this cannot always be noticed.
 - Sections of the first or second level with an unknown heading never appear.
-- **Everything else in the other sections is always published.** This includes other sub-headings such as `### Background` and labels within the text such as `- **Note:** …`.
+- **Everything else in the other sections is always published.** This includes sub-headings with any other wording, such as `### Background`, `### Release notes` or `### Notes on the costs`, labels within the text such as `- **Note:** …` or `**Notes.** …`, headings in lists, and HTML such as `<h2>Notes</h2>`.
 - The setting changes nothing but the free text itself. While it is left out, the run summary only counts unknown headings and free text within other sections instead of naming them.
 
 ### Manual pipeline commands (optional)

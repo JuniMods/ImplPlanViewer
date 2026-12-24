@@ -78,7 +78,10 @@ export interface PlanMetadata {
   type: PlanType
   scope: string
   priority: Priority
-  /** Share of done checkboxes in steps and criteria, `null` (unknown) without any checkbox. */
+  /**
+   * Share of done checkboxes in steps and criteria. `null` means unknown: there is no checkbox, or
+   * some of them are missing because they follow a heading for free text.
+   */
   completionPercentage: number | null
   objective: string
   /** Beginning of the objective as plain text. */

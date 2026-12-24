@@ -9,6 +9,8 @@ import InlineMarkdown from './InlineMarkdown.vue'
 const props = withDefaults(
   defineProps<{
     phases?: Phase[]
+    /** Steps may be missing, so their share says nothing. */
+    isProgressUnknown?: boolean
   }>(),
   {
     phases: () => [],
@@ -23,14 +25,16 @@ const progressLabel = computed(() => {
     return 'No implementation steps available yet.'
   }
 
-  return percentage === null
+  return percentage === null || props.isProgressUnknown
     ? `${steps.length} steps, status unknown`
     : `${completed}/${total} steps complete (${percentage}%)`
 })
 
 const getPhaseSummary = ({ steps }: Phase): string => {
   const { completed, total } = summarizeChecklist(steps)
-  return total === 0 ? 'Status unknown' : `${completed}/${total} steps complete`
+  return total === 0 || props.isProgressUnknown
+    ? 'Status unknown'
+    : `${completed}/${total} steps complete`
 }
 
 const getStepState = ({ completed }: ChecklistItem): string =>

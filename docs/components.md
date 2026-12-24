@@ -206,6 +206,7 @@ This document lists every Vue component in `plan-viewer/src/components`, includi
 ### `detail/PhaseTimeline.vue`
 - **Props:**
   - `phases?: Phase[]` (default: `[]`)
+  - `isProgressUnknown?: boolean` (default: `false`, shows no share of completed steps)
 - **Emits:** none
 - **Usage:**
   ```vue
@@ -233,6 +234,7 @@ This document lists every Vue component in `plan-viewer/src/components`, includi
 ### `detail/SuccessCriteria.vue`
 - **Props:**
   - `criteria?: ChecklistItem[]` (default: `[]`)
+  - `isProgressUnknown?: boolean` (default: `false`, shows no share of completed criteria)
 - **Emits:** none
 - **Usage:**
   ```vue

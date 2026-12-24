@@ -44,6 +44,11 @@ const toField = (label: string): Field => {
   return name === 'what' || name === 'why' || name === 'how' ? name : 'details'
 }
 
+export const isChangeField = (text: string): boolean => {
+  const labelled = parseField(text)
+  return labelled !== null && toField(labelled.label) !== 'details'
+}
+
 /** Text that is not under What, Why or How ends up in `details`, so nothing gets lost. */
 const parseFields = (lines: Line[]): Omit<ProposedChange, 'heading' | 'emoji'> => {
   const blocks: Block[] = []
