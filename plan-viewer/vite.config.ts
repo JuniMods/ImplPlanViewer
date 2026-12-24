@@ -4,6 +4,8 @@ import vue from '@vitejs/plugin-vue'
 import { optimize as optimizeSvg } from 'svgo'
 import vuetify, { transformAssetUrls } from 'vite-plugin-vuetify'
 
+import { contentSecurityPolicyPlugin } from './config/contentSecurityPolicy'
+
 const svgOptimizationPlugin = (): Plugin => ({
   name: 'svg-optimization',
   enforce: 'pre',
@@ -49,12 +51,15 @@ const resolveAnalyzePlugin = (): Plugin | null => {
 // https://vite.dev/config/
 export default defineConfig({
   base: '/ImplPlanViewer/',
+  // Everything listed here ends up in the public bundle, so only name non-secret variables.
+  envPrefix: ['VITE_ANALYTICS_ENABLED', 'VITE_ANALYTICS_MEASUREMENT_ID'],
   plugins: [
     svgOptimizationPlugin(),
     vue({
       template: { transformAssetUrls },
     }),
     vuetify({ autoImport: true }),
+    contentSecurityPolicyPlugin(),
     resolveAnalyzePlugin(),
   ].filter((plugin): plugin is Plugin => Boolean(plugin)),
   build: {

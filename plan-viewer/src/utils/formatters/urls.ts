@@ -24,6 +24,19 @@ const joinPath = (...segments: string[]): string =>
     )
     .join('/')
 
+export const isHttpUrl = (value: unknown): value is string => {
+  if (typeof value !== 'string') {
+    return false
+  }
+
+  try {
+    const { protocol } = new URL(value)
+    return protocol === 'http:' || protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
 export const buildRepositoryUrl = (
   repositoryId: string | null | undefined,
   baseUrl: string = DEFAULT_BASE_URL

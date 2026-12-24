@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 
 import type { PlanMetadata, Repository } from '../../types'
+import { isHttpUrl } from '../../utils'
 import PlanBadge from '../plan/PlanBadge.vue'
 
 const props = defineProps<{
@@ -60,14 +61,9 @@ const scopeValues = computed(() => {
 const sourcePath = computed(() => getStringField(['path', 'sourcePath', 'filePath']))
 
 const sourceUrl = computed(() => {
-  const direct = getStringField([
-    'sourceUrl',
-    'sourceFileUrl',
-    'fileUrl',
-    'githubUrl',
-    'url',
-    'htmlUrl',
-  ])
+  const direct = ['sourceUrl', 'sourceFileUrl', 'fileUrl', 'githubUrl', 'url', 'htmlUrl']
+    .map((key) => getStringField([key]))
+    .find(isHttpUrl)
   if (direct) {
     return direct
   }

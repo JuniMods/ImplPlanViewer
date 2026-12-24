@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 
 import type { PlanMetadata, Repository } from '../../types'
-import { formatDate } from '../../utils'
+import { formatDate, isHttpUrl } from '../../utils'
 
 const props = withDefaults(
   defineProps<{
@@ -37,15 +37,9 @@ const getStringField = (keys: string[]): string => {
 const sourcePath = computed(() => getStringField(['path', 'sourcePath', 'filePath']))
 
 const sourceUrl = computed(() => {
-  const direct = getStringField([
-    'sourceUrl',
-    'sourceFileUrl',
-    'fileUrl',
-    'githubUrl',
-    'url',
-    'htmlUrl',
-    'rawUrl',
-  ])
+  const direct = ['sourceUrl', 'sourceFileUrl', 'fileUrl', 'githubUrl', 'url', 'htmlUrl', 'rawUrl']
+    .map((key) => getStringField([key]))
+    .find(isHttpUrl)
 
   if (direct) {
     return direct
