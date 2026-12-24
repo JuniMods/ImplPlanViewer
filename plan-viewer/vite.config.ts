@@ -1,4 +1,6 @@
+import { copyFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
+import { join } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { optimize as optimizeSvg } from 'svgo'
@@ -22,6 +24,18 @@ const svgOptimizationPlugin = (): Plugin => ({
     })
 
     return 'data' in optimized ? optimized.data : null
+  },
+})
+
+/**
+ * GitHub Pages only knows real files and answers every other path with `404.html`.
+ * As a copy of `index.html` it starts the app, so deep links and reloads reach the router.
+ */
+export const pagesFallbackPlugin = (): Plugin => ({
+  name: 'github-pages-fallback',
+  apply: 'build',
+  async writeBundle({ dir = 'dist' }) {
+    await copyFile(join(dir, 'index.html'), join(dir, '404.html'))
   },
 })
 
@@ -60,6 +74,7 @@ export default defineConfig({
     }),
     vuetify({ autoImport: true }),
     contentSecurityPolicyPlugin(),
+    pagesFallbackPlugin(),
     resolveAnalyzePlugin(),
   ].filter((plugin): plugin is Plugin => Boolean(plugin)),
   build: {
