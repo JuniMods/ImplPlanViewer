@@ -2,7 +2,7 @@ import type { Router } from 'vue-router'
 
 const RELOAD_TARGET_KEY = 'impl-viewer-reload-target'
 
-/** Remembers the reload target. Without storage a reload could loop, so it reports `false`. */
+/** Remembers the reload target. Without working storage a reload could loop, so it reports `false`. */
 const rememberReload = (target: string): boolean => {
   try {
     if (window.sessionStorage.getItem(RELOAD_TARGET_KEY) === target) {
@@ -10,7 +10,7 @@ const rememberReload = (target: string): boolean => {
     }
 
     window.sessionStorage.setItem(RELOAD_TARGET_KEY, target)
-    return true
+    return window.sessionStorage.getItem(RELOAD_TARGET_KEY) === target
   } catch {
     return false
   }

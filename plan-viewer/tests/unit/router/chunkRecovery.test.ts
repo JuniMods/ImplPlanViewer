@@ -111,6 +111,15 @@ describe('recoverFromMissingChunks', () => {
     expect(router.currentRoute.value.name).toBe('error')
   })
 
+  it('does not reload when the storage silently drops the value', async () => {
+    window.sessionStorage.setItem = () => undefined
+    const router = createTestRouter()
+    await open(router, '/plan')
+
+    expect(assign).not.toHaveBeenCalled()
+    expect(router.currentRoute.value.name).toBe('error')
+  })
+
   it('leaves other navigation errors alone', async () => {
     reportsPreloadError = false
     const router = createTestRouter()
