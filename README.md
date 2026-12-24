@@ -194,6 +194,7 @@ GITHUB_ORG=
 GITHUB_TOPIC=impl-plan-viewer
 INCLUDE_REPOS=
 EXCLUDE_REPOS=
+EXCLUDE_PLANS=
 ALLOW_PRIVATE_REPOS=
 REPOSITORY=owner/repo
 MANIFEST_DATA_DIR=plan-viewer/src/data
@@ -268,6 +269,21 @@ Use these steps if ImplPlanViewer must read private repositories in the `JuniMod
 - The variable replaces the default, so keep `JuniMods/JuniMods` in the list if it should stay on the site.
 - To take an approved repository off the site, remove it from the list or add it to `IMPLPLAN_EXCLUDE_REPOS`, then rebuild.
 - Do not put other private repositories into any of these variables: their values appear in the public workflow logs, and unapproved repositories are skipped anyway.
+
+#### Exclude single plans
+
+Create the Actions **secret** (not a variable) `IMPLPLAN_EXCLUDE_PLANS` with the numbers of the plans that should not be published:
+
+```text
+acme/garden:12,15; acme/kitchen:3
+```
+
+- `12` matches files whose name starts with this number, with or without leading zeros: `012_name.md` and `12-implementation-plan-name.md`, but not `112_name.md` or `120_name.md`. Plans without a number at the start of the file name cannot be excluded.
+- Separate repositories with `;`. Upper and lower case make no difference in repository names. Without the secret, nothing is excluded.
+- An invalid value stops the run, and the published site stays as it is.
+- Numbers and repositories that do not exist are ignored without a message. Check the site after a change, and update the secret if a repository or plan is renamed.
+- Only the plan itself is left out. If another plan mentions it, that text is still published.
+- Start a new run after a change, see [Excluded plans](docs/deployment.md#excluded-plans).
 
 ### 1) Configure ImplPlanViewer repository settings
 

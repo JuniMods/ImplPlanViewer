@@ -23,6 +23,7 @@ This guide documents how ImplPlanViewer deploys to GitHub Pages and which events
 
 ### Secrets
 - `GH_PAT` (optional but recommended for private/cross-repo access)
+- `IMPLPLAN_EXCLUDE_PLANS` (optional, plans that are not published, for example `acme/garden:12,15; acme/kitchen:3`, see [Exclude single plans](../README.md#exclude-single-plans))
 - `GITHUB_TOKEN` is provided automatically by GitHub Actions
 
 ### Repository Variables (optional)
@@ -120,6 +121,15 @@ The manifests contain the same information in optional fields:
 | `repositories.json`, per repository | `loadStatus: "failed"` | Plans could not be loaded, `planCount` is 0. Missing if the repository was loaded. |
 | `<owner>-<name>-<id>-plans.json` | `loadStatus: "failed"` | Same as above, `plans` is empty. |
 | `<owner>-<name>-<id>-plans.json` | `validation: { errors: string[], warnings: string[] }` | Messages for this repository, usually `<path>: <message>`. Missing if there are none. |
+
+## Excluded Plans
+
+`scripts/fetch-plans.js` drops the plans listed in `IMPLPLAN_EXCLUDE_PLANS` before it loads any content. Logs, artifacts, the run summary and the manifests neither name nor count them.
+
+- After changing the secret, start a new run of **Build and Deploy**. Do not use **Re-run failed jobs**: it reuses the results of the other repositories. If one of them still contains a plan that is now excluded, **Build Vue Application** fails and nothing is published. This check cannot help if only **Deploy to GitHub Pages** is repeated, because that publishes the site as it was built before the change.
+- Artifacts of earlier runs keep a plan for up to one day. Delete them, or the runs, if it should disappear at once.
+- An invalid value fails the fetch jobs and **Build Vue Application**, so nothing is published. The message does not show the value.
+- If a repository has no other plans, it is published with 0 plans and the usual warning. If no plans remain on the whole site, the run fails and the previous site stays online, including plans that are now excluded. Unpublish it under **Settings → Pages** in that case.
 
 ## GitHub API Limits
 

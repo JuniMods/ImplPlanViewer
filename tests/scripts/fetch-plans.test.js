@@ -133,6 +133,48 @@ test('fetchPlans warns if the directory contains no plan files', async (t) => {
   }
 })
 
+test('fetchPlans neither requests nor mentions excluded plans', async (t) => {
+  const kept = ['112_kept.md', '120-implementation-plan-kept.md', '1_kept.md', 'kept_12.md']
+  const requests = mockGitHub(
+    t,
+    [...['012_secret.md', '12-implementation-plan-secret.md', '0015-secret.markdown'], ...kept]
+      .map((name) => createEntry(name))
+      .concat(createEntry('12_secret', { type: 'dir' })),
+    Object.fromEntries(kept.map((name) => [name, '# Kept']))
+  )
+
+  const result = await fetchPlans('JuniMods/Repo', { excludePlans: 'junimods/REPO:12,15,99' })
+
+  assert.deepEqual(
+    result.files.map((file) => file.name),
+    kept
+  )
+  assert.equal(result.metadata.foundCount, kept.length)
+  assert.doesNotMatch(JSON.stringify([result, requests]), /secret/)
+})
+
+test('fetchPlans treats a repository with only excluded plans like an empty one', async (t) => {
+  mockGitHub(t, [createEntry('012_secret.md'), createEntry('012_secret', { type: 'dir' })])
+
+  const result = await fetchPlans('JuniMods/Repo', { excludePlans: 'JuniMods/Repo:12' })
+
+  assert.deepEqual(result.files, [])
+  assert.deepEqual(result.metadata, { foundCount: 0, fileCount: 0, totalBytes: 0 })
+  assert.deepEqual(result.validation, {
+    errors: [],
+    warnings: ['implementation-plans: No plan files found'],
+  })
+})
+
+test('fetchPlans sends no request if the excluded plans are invalid', async (t) => {
+  const requests = mockGitHub(t, [createEntry('012_secret.md')])
+  await assert.rejects(
+    fetchPlans('JuniMods/Repo', { excludePlans: 'JuniMods/Repo:x' }),
+    /EXCLUDE_PLANS is invalid/
+  )
+  assert.equal(requests.length, 0)
+})
+
 test('fetchPlans fails if the directory is gone', async (t) => {
   mockGitHub(t, null)
   await assert.rejects(fetchPlans('JuniMods/Repo'), /not found or not accessible/)

@@ -20,6 +20,19 @@ test('parsed results have unique file names, because all artifacts land in one f
   assert.match(workflow, /pattern: parsed-\*\n\s+merge-multiple: true/)
 })
 
+test('excluded plans come from a secret and reach only the two steps that need them', () => {
+  const workflow = read('build-and-deploy.yml')
+  assert.equal(
+    workflow.match(/EXCLUDE_PLANS: \$\{\{ secrets\.IMPLPLAN_EXCLUDE_PLANS \}\}/g).length,
+    2
+  )
+  assert.doesNotMatch(workflow, /vars\.IMPLPLAN_EXCLUDE_PLANS/)
+  for (const script of ['fetch-plans.js', 'collect-parsed-results.js']) {
+    const step = workflow.split('\n\n').find((block) => block.includes(`node scripts/${script}`))
+    assert.match(step, /EXCLUDE_PLANS: /, script)
+  }
+})
+
 test('intermediate results expire, so that an old run cannot publish them again', () => {
   const uploads = read('build-and-deploy.yml').split('uses: actions/upload-artifact@').slice(1)
   assert.equal(uploads.length, 2)
