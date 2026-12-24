@@ -61,4 +61,13 @@ describe('InlineMarkdown', () => {
     expect(html).toContain('&lt;b&gt;raw&lt;/b&gt;')
     expect(html).not.toContain('<p>')
   })
+
+  it('shows nested points as a list', async () => {
+    const html = await render(InlineMarkdown, { content: 'Paint `wall`\n- **red**\n- white' })
+
+    expect(html).toContain('<div class="inline-markdown markdown"')
+    expect(html).toContain('<code class="inline-code">wall</code>')
+    expect(html.match(/<li>/gu)).toHaveLength(2)
+    expect(html).toContain('<strong>red</strong>')
+  })
 })

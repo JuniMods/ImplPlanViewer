@@ -69,6 +69,12 @@ lazy line
     ])
   })
 
+  it('keeps code blocks of an item apart from the text around them', () => {
+    expect(
+      parseChecklist('- [ ] Run\n  ```bash\n  mow --fast\n  ```\n  and wait\n  a day')
+    ).toEqual([{ text: 'Run\n```bash\nmow --fast\n```\nand wait a day', completed: false }])
+  })
+
   it('ignores checkboxes in code blocks', () => {
     expect(parseChecklist('```\n- [x] Example\n```\n- [ ] Real')).toEqual([
       { text: 'Real', completed: false },

@@ -49,6 +49,7 @@ const parseNodes = (content: string): ListNode[] => {
   // The innermost open item and its ancestors
   let path: ListNode[] = []
   let afterBlankLine = false
+  let afterCode = false
 
   for (const { text, inCode } of toLines(content)) {
     if (!text.trim()) {
@@ -63,6 +64,7 @@ const parseNodes = (content: string): ListNode[] => {
       siblings.push(item)
       path.push(item)
       afterBlankLine = false
+      afterCode = false
       continue
     }
 
@@ -77,12 +79,14 @@ const parseNodes = (content: string): ListNode[] => {
       roots.push(createNode({ text: heading, indent, isHeading: true }))
       path = []
     } else if (isNested || (last && !afterBlankLine && !TAG_PATTERN.test(text))) {
-      const separator = last.text === '' ? '' : inCode ? '\n' : ' '
+      // Text on the line of a closing fence would keep the code block open.
+      const separator = last.text === '' ? '' : inCode || afterCode ? '\n' : ' '
       last.text += `${separator}${text.trim()}`
     } else {
       path = []
     }
     afterBlankLine = false
+    afterCode = inCode
   }
 
   return roots

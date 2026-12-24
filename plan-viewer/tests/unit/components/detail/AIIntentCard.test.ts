@@ -48,6 +48,7 @@ describe('AIIntentCard', () => {
     })
 
     expect(html).toContain('data-testid="ai-intent-details-content"')
+    expect(html).toMatch(/class="inset markdown"[^>]*data-testid="ai-intent-details-content"/u)
     expect(html).toContain('<strong>metres</strong>')
     expect(html).toContain('Privacy.')
     expect(html).not.toContain('No details provided.')

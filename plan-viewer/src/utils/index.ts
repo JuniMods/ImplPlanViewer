@@ -1,6 +1,5 @@
-// The other parsers only run in the pipeline, see parsers/planParser.ts.
-export { summarizeChecklist } from './parsers/checklist'
-export { splitScope } from './parsers/scopeAreas'
+// The parsers are missing on purpose. They run in the pipeline, see parsers/planParser.ts, and what
+// this file exports ends up in the initial bundle. Detail components import single functions.
 export * from './legacyManifest'
 export * from './validators/manifest'
 export * from './formatters'

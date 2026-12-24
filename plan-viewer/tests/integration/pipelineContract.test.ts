@@ -54,7 +54,8 @@ Nobody has painted it.
 1. **Phase 1: Prepare**
    - [x] Buy paint
 2. **Phase 2: Paint**
-   - [ ] Paint the wall
+   - [ ] Paint the **wall**
+     - two coats
 
 ## Testing
 Look at it from the street.
@@ -64,7 +65,7 @@ Invite the neighbours.
 
 ## Success Criteria
 - [x] Paint is there
-- [x] Brush is there
+- [x] \`Brush\` is there
 
 ## Notes
 Needs a dry day.
@@ -191,6 +192,9 @@ describe('contract between pipeline and app', () => {
       'href="https://github.com/JuniMods/Garden/blob/main/implementation-plans/001_paint_the_shed.md"'
     )
     expect(html).toContain('2026-02-03')
+    expect(html).toContain('Paint the <strong>wall</strong>')
+    expect(html).toContain('<li>two coats</li>')
+    expect(html).toContain('<code class="inline-code">Brush</code>')
   })
 
   it('shows steps without a status and no made-up progress', async () => {

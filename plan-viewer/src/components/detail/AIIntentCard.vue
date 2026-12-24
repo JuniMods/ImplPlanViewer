@@ -109,7 +109,7 @@ const onToggle = (event: Event): void => {
 
         <section
           v-if="normalizedDetails"
-          class="ai-intent-card__section"
+          class="ai-intent-card__section ai-intent-card__section--wide"
           data-testid="ai-intent-details"
         >
           <h3 class="ai-intent-card__label">Details</h3>
@@ -169,6 +169,10 @@ const onToggle = (event: Event): void => {
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--space-2);
+}
+
+.ai-intent-card__section--wide {
+  grid-column: 1 / -1;
 }
 
 .ai-intent-card__label {

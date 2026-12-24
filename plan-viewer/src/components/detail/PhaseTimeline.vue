@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 
 import type { ChecklistItem, Phase } from '../../types'
-import { summarizeChecklist } from '../../utils'
+import { summarizeChecklist } from '../../utils/parsers/checklist'
 import { BaseCard } from '../ui'
 import InlineMarkdown from './InlineMarkdown.vue'
 

@@ -3,7 +3,8 @@ import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import type { PlanMetadata, Repository } from '../../types'
-import { formatPlanNumber, getPlanSourceUrl, getRepositoryLocation, splitScope } from '../../utils'
+import { formatPlanNumber, getPlanSourceUrl, getRepositoryLocation } from '../../utils'
+import { splitScope } from '../../utils/parsers/scopeAreas'
 import PlanBadge from '../plan/PlanBadge.vue'
 import { BaseButton, BaseCard } from '../ui'
 
