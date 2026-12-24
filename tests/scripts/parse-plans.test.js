@@ -138,17 +138,21 @@ test('parsePlans reports missing parts of a plan and stays silent for a complete
   assert.equal(validation.warnings.length, 1)
 })
 
-test('parsePlans drops an invalid link instead of the plan', () => {
-  const { plans, validation } = parseFiles(createFile('001_a.md', { htmlUrl: 'javascript:void 0' }))
+test('parsePlans drops an invalid link or date instead of the plan', () => {
+  const { plans, validation } = parseFiles(
+    createFile('001_a.md', { htmlUrl: 'javascript:void 0', updatedAt: 'yesterday' })
+  )
 
   assert.equal(plans.length, 1)
   assert.ok(!('sourceUrl' in plans[0]))
-  assert.match(validation.warnings[0], /not a valid http\(s\) URL/)
+  assert.ok(!('updatedAt' in plans[0]))
+  assert.deepEqual(validation.errors, [])
+  assert.match(validation.warnings[0], /not a valid http\(s\) URL; Update date is not an ISO 8601/)
 })
 
 test('parsePlans leaves out a plan that breaks the contract and keeps the others', () => {
   const { plans, validation } = parseFiles(
-    createFile('001_a.md', { updatedAt: 'yesterday' }),
+    createFile('.md', { content: 'No title, and no file name to use instead' }),
     createFile('002_b.md')
   )
 
@@ -157,7 +161,7 @@ test('parsePlans leaves out a plan that breaks the contract and keeps the others
     [2]
   )
   assert.equal(validation.errors.length, 1)
-  assert.match(validation.errors[0], /^implementation-plans\/001_a\.md: updatedAt must be /)
+  assert.match(validation.errors[0], /^implementation-plans\/\.md: title must be /)
 })
 
 test('parsePlans passes on what fetch-plans.js reported', () => {

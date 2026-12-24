@@ -107,6 +107,32 @@ describe('parsePhases', () => {
     ])
   })
 
+  it.each([
+    ['nested steps', '1. [ ] **Phase 1: Prepare**\n   - [x] a\n2. [x] **Paint**\n   - [ ] b'],
+    ['steps without indentation', '1. [ ] Phase 1: Prepare\n- [x] a\n2. [x] **Paint**\n- [ ] b'],
+  ])('understands phases with a checkbox of their own and %s', (_name, content) => {
+    expect(toShortForm(content)).toEqual([
+      [1, 'Prepare', ['x a']],
+      [2, 'Paint', ['o b']],
+    ])
+  })
+
+  it('does not take a step with details or smaller steps for a phase', () => {
+    expect(toShortForm('- [x] **Buy paint**\n  - red\n- [ ] Paint\n  - [ ] wall')).toEqual([
+      [1, 'Implementation', ['x **Buy paint**\n- red', 'o Paint', 'o wall']],
+    ])
+  })
+
+  it.each([
+    ['### 1.1 Storage', 1, '1.1 Storage'],
+    ['### Phase 1.1: Storage', 1, 'Phase 1.1: Storage'],
+    ['### Phase 2-3: Storage', 1, 'Phase 2-3: Storage'],
+    ['### Phase 2 - 3 rooms', 2, '3 rooms'],
+    ['### Phase 99999999999999999999: Storage', 1, 'Phase 99999999999999999999: Storage'],
+  ])('keeps numbers that belong to the name of %s', (heading, number, name) => {
+    expect(toShortForm(`${heading}\n- [ ] a`)).toEqual([[number, name, ['o a']]])
+  })
+
   it('uses one phase for a flat list', () => {
     expect(toShortForm('- [x] a\n- [ ] b')).toEqual([[1, 'Implementation', ['x a', 'o b']]])
     expect(toShortForm('1. [x] a\n2. [ ] b')).toEqual([[1, 'Implementation', ['x a', 'o b']]])

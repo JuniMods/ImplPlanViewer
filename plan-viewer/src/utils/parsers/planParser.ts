@@ -1,8 +1,9 @@
 import type { PlanMetadata } from '../../types'
 import { isHttpUrl } from '../formatters/urls.ts'
+import { isValid, timestamp } from '../validators/checks.ts'
 import { parseChecklist, parsePhases, summarizeChecklist } from './checklist.ts'
 import { parseFrontmatter } from './frontmatter.ts'
-import { toExcerpt, toLines, toPlainText } from './markdownText.ts'
+import { matchHeading, toExcerpt, toLines, toPlainText } from './markdownText.ts'
 import { parseProposedChanges } from './proposedChanges.ts'
 import { parseScopeAreas } from './scopeAreas.ts'
 import { parseSections, type SectionName } from './sections.ts'
@@ -40,7 +41,7 @@ const parsePlanNumber = (fileName: string): number => {
 
 const parseTitle = (content: string, planNumber: number): string | null => {
   const headings = toLines(content).flatMap(({ text, inCode }) =>
-    inCode ? [] : (text.match(/^ {0,3}#(?!#)\s*(.+?)\s*$/u)?.[1] ?? [])
+    inCode ? [] : (matchHeading(text, 1) ?? [])
   )
   const marked = headings
     .map((heading) => heading.match(/^Implementation Plan:\s*(.+)$/iu)?.[1])
@@ -49,9 +50,9 @@ const parseTitle = (content: string, planNumber: number): string | null => {
     return marked
   }
 
-  // "# 7 — Name" repeats the number, which is shown next to the title anyway.
+  // "# 7 — Name" repeats the number, which is shown next to the title anyway. "# 7.1 Name" does not.
   const heading = headings[0] ?? ''
-  const [, number, title = ''] = heading.match(/^#?(\d+)\s*[.:–—-]\s*(.+)$/u) ?? []
+  const [, number, title = ''] = heading.match(/^#?(\d+)\s*[.:–—-](?!\d)\s*(.+)$/u) ?? []
   return (planNumber > 0 && Number(number) === planNumber ? title : heading) || null
 }
 
@@ -65,7 +66,10 @@ export const parsePlan = (file: PlanFile): PlanMetadata => {
   const phases = parsePhases(sections.implementationSteps)
   const steps = phases.flatMap((phase) => phase.steps)
   const successCriteria = parseChecklist(sections.successCriteria)
-  const hasInvalidLink = Boolean(file.htmlUrl) && !isHttpUrl(file.htmlUrl)
+  // These values come from GitHub. The plan is worth more than one of them, so only drop the value.
+  const sourceUrl = isHttpUrl(file.htmlUrl) ? file.htmlUrl : undefined
+  const createdAt = isValid(timestamp, file.createdAt) ? file.createdAt : undefined
+  const updatedAt = isValid(timestamp, file.updatedAt) ? file.updatedAt : undefined
 
   const validationIssues = [
     ...frontmatter.issues,
@@ -79,7 +83,9 @@ export const parsePlan = (file: PlanFile): PlanMetadata => {
     ...(sections.implementationSteps && summarizeChecklist(steps).total === 0
       ? ['No checkboxes recognized in Implementation Steps']
       : []),
-    ...(hasInvalidLink ? ['Link to the source file is not a valid http(s) URL'] : []),
+    ...(file.htmlUrl && !sourceUrl ? ['Link to the source file is not a valid http(s) URL'] : []),
+    ...(file.createdAt && !createdAt ? ['Creation date is not an ISO 8601 timestamp'] : []),
+    ...(file.updatedAt && !updatedAt ? ['Update date is not an ISO 8601 timestamp'] : []),
   ]
 
   return {
@@ -102,9 +108,9 @@ export const parsePlan = (file: PlanFile): PlanMetadata => {
     successCriteria,
     notes: sections.notes,
     scopeAreas: parseScopeAreas(content, frontmatter.scope, changes),
-    ...(isHttpUrl(file.htmlUrl) ? { sourceUrl: file.htmlUrl } : {}),
-    ...(file.createdAt ? { createdAt: file.createdAt } : {}),
-    ...(file.updatedAt ? { updatedAt: file.updatedAt } : {}),
+    ...(sourceUrl ? { sourceUrl } : {}),
+    ...(createdAt ? { createdAt } : {}),
+    ...(updatedAt ? { updatedAt } : {}),
     validationIssues,
   }
 }

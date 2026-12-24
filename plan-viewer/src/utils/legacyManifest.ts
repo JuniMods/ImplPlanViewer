@@ -2,16 +2,20 @@ import type { PlanMetadata } from '../types'
 
 /** Fields that version 1 did not have. Their real values are unknown. */
 const FIELDS_SINCE_VERSION_2 = {
-  completionPercentage: null,
   objective: '',
   objectiveExcerpt: '',
   currentState: '',
-  proposedChanges: [],
-  implementationSteps: [],
   testingStrategy: '',
   rollout: '',
-  successCriteria: [],
   notes: '',
+} satisfies Partial<PlanMetadata>
+
+/** Fields that some manifests of version 1 lack. */
+const OPTIONAL_IN_VERSION_1 = {
+  completionPercentage: null,
+  proposedChanges: [],
+  implementationSteps: [],
+  successCriteria: [],
   scopeAreas: [],
   validationIssues: [],
 } satisfies Partial<PlanMetadata>
@@ -22,7 +26,8 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 const isPhase = (value: unknown): boolean => isObject(value) && 'steps' in value
 
 const upgradePlan = (plan: unknown): unknown => {
-  if (!isObject(plan)) {
+  // The manifest does not name its version. A gap in a current plan must stay an error.
+  if (!isObject(plan) || Object.keys(FIELDS_SINCE_VERSION_2).some((field) => field in plan)) {
     return plan
   }
 
@@ -30,6 +35,7 @@ const upgradePlan = (plan: unknown): unknown => {
   const { implementationSteps: steps } = plan
   return {
     ...FIELDS_SINCE_VERSION_2,
+    ...OPTIONAL_IN_VERSION_1,
     ...plan,
     ...(Array.isArray(steps) && steps.length > 0 && !steps.some(isPhase)
       ? { implementationSteps: [{ number: 1, name: 'Implementation', steps }] }

@@ -66,6 +66,8 @@ describe('parsePlan', () => {
     ['# 7 — Paint', 'Paint'],
     ['# 7 colours', '7 colours'],
     ['# 8 — Paint', '8 — Paint'],
+    ['# 7.1 Paint', '7.1 Paint'],
+    ['#  \n# Paint', 'Paint'],
     ['```\n# Fake\n```\n# Paint', 'Paint'],
   ])('finds the title in %j', (content, title) => {
     expect(parse(content, '7-shed.md').title).toBe(title)
@@ -104,7 +106,17 @@ describe('parsePlan', () => {
     )
   })
 
-  it('takes over dates and link, but drops an invalid link', () => {
+  it('ignores steps and sections in comments', () => {
+    const plan = parse(
+      '## Implementation Steps\n- [x] Paint\n<!--\n- [ ] Dry\n## Notes\nOld\n-->\n- [x] Look'
+    )
+
+    expect(plan.implementationSteps[0]?.steps.map((step) => step.text)).toEqual(['Paint', 'Look'])
+    expect(plan.completionPercentage).toBe(100)
+    expect(plan.notes).toBe('')
+  })
+
+  it('takes over dates and link, but drops invalid ones', () => {
     const file = {
       htmlUrl: 'https://github.com/acme/garden/blob/main/implementation-plans/001_shed.md',
       createdAt: '2026-01-01T00:00:00Z',
@@ -116,10 +128,20 @@ describe('parsePlan', () => {
       updatedAt: file.updatedAt,
     })
 
-    const plan = parse('', undefined, { htmlUrl: 'javascript:void 0' })
-    expect(plan).not.toHaveProperty('sourceUrl')
-    expect(plan).not.toHaveProperty('createdAt')
-    expect(plan.validationIssues).toContain('Link to the source file is not a valid http(s) URL')
+    const plan = parse('', undefined, {
+      htmlUrl: 'javascript:void 0',
+      createdAt: 'yesterday',
+      updatedAt: '2026-13-01T00:00:00Z',
+    })
+    for (const field of ['sourceUrl', 'createdAt', 'updatedAt']) {
+      expect(plan).not.toHaveProperty(field)
+    }
+    expect(plan.validationIssues.slice(-3)).toEqual([
+      'Link to the source file is not a valid http(s) URL',
+      'Creation date is not an ISO 8601 timestamp',
+      'Update date is not an ISO 8601 timestamp',
+    ])
     expect(checkPlan(plan)).toEqual([])
+    expect(parse('').validationIssues.join()).not.toMatch(/date|Link/u)
   })
 })

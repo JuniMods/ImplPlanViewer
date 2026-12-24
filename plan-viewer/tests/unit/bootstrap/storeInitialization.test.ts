@@ -152,6 +152,18 @@ describe('store initialization from bundled manifests', () => {
     ])
   })
 
+  it('does not hide a gap in a current plan', () => {
+    const plan = { ...createPlan({ repository: 'JuniMods/Alpha' }), currentState: undefined }
+    const { repoPlansManifests, planIssues } = extractBundledManifests([
+      repositoriesManifest,
+      { ...alphaPlansManifest, plans: [plan] },
+      betaPlansManifest,
+    ])
+
+    expect(repoPlansManifests).toEqual([betaPlansManifest])
+    expect(planIssues).toEqual(['Invalid repository plans manifest payload found in bundled data'])
+  })
+
   it('does not report missing plan manifests when no repositories are discovered', () => {
     const pinia = createPinia()
     const result = initializeStoresFromBundledManifests(pinia, [emptyRepositoriesManifest])

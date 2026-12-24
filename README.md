@@ -401,7 +401,8 @@ Plans must follow the template structure:
 The pipeline and the app share one parser, `plan-viewer/src/utils/parsers/`. It is more tolerant than the template:
 
 - Sections are recognized regardless of case, leading numbers and trailing emojis, plus a few common variants such as `## Testing` or `## Problem/Objective`. Other `##` headings are not shown.
-- Phases can be numbered items, `###` headings or bold lines. A flat list becomes one phase.
+- Phases can be numbered items, `###` headings or bold lines. A flat list becomes one phase. A phase may have a checkbox itself, but only those of its steps count.
+- Comments (`<!-- … -->`) that start at the beginning of a line are ignored.
 - Progress is the share of ticked checkboxes in Implementation Steps and Success Criteria. Steps without a checkbox are shown without a status. A plan without any checkbox has no progress instead of 0 %.
 - Every part of the scope becomes a node in the scope map, so use short names that are the same in all plans. Text in brackets is not split.
 

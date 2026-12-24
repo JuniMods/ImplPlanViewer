@@ -7,37 +7,81 @@ const FENCE_PATTERN = /^\s*(?:(?:[-*+]|\d+[.)])\s+)?(`{3,}|~{3,})(.*)$/u
 const THEMATIC_BREAK_PATTERN = /^\s*(?:(?:-\s*){3,}|(?:\*\s*){3,}|(?:_\s*){3,})$/u
 // A character for private use, so it does not appear in plans
 const CODE_PLACEHOLDER = '\uE000'
-const INLINE_CODE_PATTERN = /(`+)(.+?)\1/gsu
+// As in Markdown, only a run of the same length closes the code.
+const INLINE_CODE_PATTERN = /(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)/gsu
+const COMMENT_START = '<!--'
+const COMMENT_END = '-->'
 
-// Returns -1 if no code block starts here. An unclosed block counts as text, so that one missing
-// fence does not hide the rest of the plan.
-const findFenceEnd = (texts: string[], start: number): number => {
+// One slow plan would stop the job for its whole repository. Careful with patterns in this parser:
+// if neighbouring parts match the same characters, as in `(.+?)\s*$`, a long run of them tries
+// every split. parser-runtime.test.js checks this.
+
+const isClosingFence = (text: string, fence: string): boolean => {
+  const candidate = text.trim()
+  return candidate.length >= fence.length && candidate === fence.charAt(0).repeat(candidate.length)
+}
+
+/**
+ * Returns -1 if no code block starts here. An unclosed block counts as text, so that one missing
+ * fence does not hide the rest of the plan. `unclosed` remembers the shortest fence of each kind
+ * that nothing closes, so many of them do not search the rest of the plan again and again.
+ */
+const findFenceEnd = (texts: string[], start: number, unclosed: Map<string, number>): number => {
   const [, fence = '', info = ''] = texts[start]?.match(FENCE_PATTERN) ?? []
-  if (!fence || (fence.startsWith('`') && info.includes('`'))) {
+  const kind = fence.charAt(0)
+  if (
+    !fence ||
+    (kind === '`' && info.includes('`')) ||
+    fence.length >= (unclosed.get(kind) ?? Infinity)
+  ) {
     return -1
   }
 
-  return texts.findIndex((text, index) => {
-    const candidate = text.trim()
-    return (
-      index > start &&
-      candidate.length >= fence.length &&
-      candidate === fence.charAt(0).repeat(candidate.length)
-    )
+  for (let index = start + 1; index < texts.length; index += 1) {
+    if (isClosingFence(texts[index] ?? '', fence)) {
+      return index
+    }
+  }
+  unclosed.set(kind, fence.length)
+  return -1
+}
+
+/**
+ * Splits text into lines and marks code blocks, whose content must not be read as plan structure.
+ * Comments that start at the beginning of a line become empty lines, unless nothing closes them.
+ */
+export const toLines = (content: string): Line[] => {
+  const texts = content
+    .replace(/^\uFEFF/u, '')
+    // Not a line ending in Markdown, but `.` in a pattern stops there.
+    .replace(/[\u2028\u2029]/gu, ' ')
+    .split(/\r\n|\r|\n/u)
+  const lastCommentEnd = texts.map((text) => text.includes(COMMENT_END)).lastIndexOf(true)
+  const unclosed = new Map<string, number>()
+  let codeEnd = -1
+  let inComment = false
+
+  return texts.map((text, index) => {
+    if (index <= codeEnd) {
+      return { text, inCode: true }
+    }
+
+    inComment ||= index <= lastCommentEnd && text.trimStart().startsWith(COMMENT_START)
+    if (inComment) {
+      const end = text.indexOf(COMMENT_END)
+      inComment = end < 0
+      return { text: inComment ? '' : text.slice(end + COMMENT_END.length), inCode: false }
+    }
+
+    codeEnd = findFenceEnd(texts, index, unclosed)
+    return { text, inCode: index <= codeEnd }
   })
 }
 
-/** Splits text into lines and marks code blocks, whose content must not be read as plan structure. */
-export const toLines = (content: string): Line[] => {
-  const texts = content.replace(/^\uFEFF/u, '').split(/\r\n|\r|\n/u)
-  let codeEnd = -1
-
-  return texts.map((text, index) => {
-    if (index > codeEnd) {
-      codeEnd = findFenceEnd(texts, index)
-    }
-    return { text, inCode: index <= codeEnd }
-  })
+/** Returns the text of a heading of exactly this level. */
+export const matchHeading = (text: string, level: number): string | undefined => {
+  const [, marks = '', heading = ''] = text.match(/^ {0,3}(#+)(.*)$/u) ?? []
+  return marks.length === level ? heading.trim() || undefined : undefined
 }
 
 export const isThematicBreak = (text: string): boolean => THEMATIC_BREAK_PATTERN.test(text)
@@ -59,16 +103,18 @@ export const joinBlock = (lines: string[]): string => {
 
 /** Removes the common indentation, which Markdown would otherwise read as a code block. */
 export const dedent = (lines: string[]): string[] => {
-  const indents = lines.filter((line) => line.trim()).map((line) => line.search(/\S/u))
-  const common = Math.min(...indents)
+  const common = lines
+    .filter((line) => line.trim())
+    .reduce((smallest, line) => Math.min(smallest, line.search(/\S/u)), Infinity)
   return lines.map((line) => line.slice(common))
 }
 
+// The limits keep many unclosed links or asterisks from searching the whole text each time.
 const stripEmphasis = (text: string): string =>
   text
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/gu, '$1')
+    .replace(/!?\[([^\]]{0,1000})\]\([^)]{0,1000}\)/gu, '$1')
     .replace(/(\*\*|__)(?=\S)(.+?)\1/gsu, '$2')
-    .replace(/(?<![\w*])([*_])(?=\S)(.+?)(?<=\S)\1(?![\w*])/gsu, '$2')
+    .replace(/(?<![\w*])([*_])(?=\S)(.{1,1000}?)(?<=\S)\1(?![\w*])/gsu, '$2')
 
 /** Removes inline Markdown for places that show plain text. */
 export const toPlainText = (markdown: string): string => {

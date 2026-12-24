@@ -27,6 +27,25 @@ describe('toLines', () => {
   it('treats an unclosed fence and inline code as text', () => {
     expect(getCodeLines('```js\n## Notes')).toEqual([])
     expect(getCodeLines('```a``` b\n```')).toEqual([])
+    expect(getCodeLines('````\n```\na\n```')).toEqual(['```', 'a', '```'])
+    expect(getCodeLines('```\n~~~\na\n~~~')).toEqual(['~~~', 'a', '~~~'])
+  })
+
+  it('drops comments, but not from code and not without an end', () => {
+    const getTexts = (content: string): string[] => toLines(content).map((line) => line.text)
+
+    expect(getTexts('a\n<!-- b -->\n  <!--\n- [ ] c\n```\n--> d\ne')).toEqual([
+      'a',
+      '',
+      '',
+      '',
+      '',
+      ' d',
+      'e',
+    ])
+    expect(getTexts('<!-- a\n- [ ] b')).toEqual(['<!-- a', '- [ ] b'])
+    expect(getTexts('```\n<!-- a -->\n```')).toEqual(['```', '<!-- a -->', '```'])
+    expect(getTexts('Write `<!--` and `-->`')).toEqual(['Write `<!--` and `-->`'])
   })
 })
 
@@ -49,6 +68,7 @@ describe('toPlainText', () => {
     ['See [the *docs*](https://example.com) now', 'See the docs now'],
     ['snake_case_name, 2 * 3 * 4', 'snake_case_name, 2 * 3 * 4'],
     ['`**not bold**`\n  next', '**not bold** next'],
+    ['``a `b` c`` and ``` d', 'a `b` c and ``` d'],
   ])('%s', (markdown, expected) => {
     expect(toPlainText(markdown)).toBe(expected)
   })

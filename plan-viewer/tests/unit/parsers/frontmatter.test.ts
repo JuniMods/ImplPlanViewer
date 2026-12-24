@@ -45,6 +45,9 @@ describe('parseFrontmatter', () => {
     ['`Roof` upload path', '`Roof` upload path'],
     ['`Roof` and `Door`', '`Roof` and `Door`'],
     ['"Garden"', 'Garden'],
+    ['``shed `roof` ``', 'shed `roof`'],
+    ['`', '`'],
+    ['``', null],
   ])('removes quotes only around the whole value: %s', (scope, expected) => {
     expect(parseFrontmatter(`> **Scope:** ${scope}`).scope).toBe(expected)
   })

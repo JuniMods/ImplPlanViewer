@@ -145,4 +145,15 @@ Brush
       ['🧪', undefined],
     ])
   })
+
+  it.each([
+    ['1. Storage', 'Storage'],
+    ['2) Storage', 'Storage'],
+    ['1.1 Storage', '1.1 Storage'],
+    ['2. 2.0 migration', '2.0 migration'],
+    ['2.0 migration', '2.0 migration'],
+    ['3.', '3.'],
+  ])('removes only a list number from the heading %s', (heading, expected) => {
+    expect(parseProposedChanges(`### ${heading}`).changes[0]?.heading).toBe(expected)
+  })
 })

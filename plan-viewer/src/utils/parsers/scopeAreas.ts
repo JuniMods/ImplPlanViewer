@@ -52,11 +52,22 @@ const detectChangeType = ({
   return match ? CHANGE_TYPES.find((_type, index) => match[index + 1]) : undefined
 }
 
+const toComparable = (text: string): string => text.replace(/\s+/gu, ' ').toLowerCase()
+
+// `\b` only knows ASCII letters.
+const isWordCharacter = (character = ''): boolean => /[\p{L}\p{N}]/u.test(character)
+
+/** Counts whole words. A pattern per name would be slow for many names and fail for long ones. */
 const countMentions = (text: string, name: string): number => {
-  const words = name.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&').replace(/\s+/gu, '\\s+')
-  // `\b` only knows ASCII letters.
-  const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${words}(?![\\p{L}\\p{N}])`, 'giu')
-  return text.match(pattern)?.length ?? 0
+  let count = 0
+  let start = text.indexOf(name)
+  while (start >= 0) {
+    const end = start + name.length
+    const isWholeWord = !isWordCharacter(text[start - 1]) && !isWordCharacter(text[end])
+    count += isWholeWord ? 1 : 0
+    start = text.indexOf(name, isWholeWord ? end : start + 1)
+  }
+  return count
 }
 
 export const parseScopeAreas = (
@@ -82,9 +93,9 @@ export const parseScopeAreas = (
     areas.set(name.toLowerCase(), { ...area, ...(changeType ? { changeType } : {}) })
   }
 
-  const text = content.replaceAll('`', '')
+  const text = toComparable(content.replaceAll('`', ''))
   return [...areas.values()].map((area) => ({
     ...area,
-    mentions: Math.max(1, countMentions(text, area.name)),
+    mentions: Math.max(1, countMentions(text, toComparable(area.name))),
   }))
 }

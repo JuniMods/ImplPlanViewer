@@ -48,6 +48,15 @@ garden. Watershed is another word.
     ])
   })
 
+  it('counts names with special characters, line breaks and any length', () => {
+    const longName = 'long name '.repeat(5000).trim()
+    const text = `C++ (new)\nc++, xC++\nBig\n  shed ${longName}`
+
+    expect(parseScopeAreas(text, `C++, big shed, ${longName}`, []).map((a) => a.mentions)).toEqual([
+      2, 1, 1,
+    ])
+  })
+
   it('takes the first verb as the kind of change', () => {
     expect(getChangeType(createChange('Button', 'Add delete button'))).toBe('add')
     expect(getChangeType(createChange('Button', 'Remove the add button'))).toBe('remove')

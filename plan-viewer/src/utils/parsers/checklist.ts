@@ -6,6 +6,10 @@ const ITEM_PATTERN = /^\s*([-*+]|\d+[.)])(?:\s+|(?=\[))(.*)$/u
 const CHECKBOX_PATTERN = /^\[([^\]]*)\](?![([:])\s*(.*)$/u
 // `### Phase 1: Name`, `**Name**` or `Phase 1: Name` on a line of its own
 const HEADING_PATTERN = /^\s*(?:#{3,6}\s*(.+)|(\*\*[^*]+\*\*:?)|(phase\s+\d+\s*[:.–—-].*))\s*$/iu
+// "Phase 1.1" and "Phase 1-2" are part of the name, and so is a number too long to count with.
+const PHASE_TITLE_PATTERN =
+  /^(?:phase\s+(\d{1,6})(?![.–—-]?\d)\s*[:.–—-]?|\d+[.)](?=\s|$))?\s*(.*?):?$/iu
+const PHASE_NAME_PATTERN = /^\s*(?:\*\*\s*)?phase\s+\d|^\s*\*\*[^*]+\*\*:?\s*$/iu
 const TAG_PATTERN = /^<\/?[a-z][^>]*>$/iu
 const DEFAULT_PHASE_NAME = 'Implementation'
 
@@ -73,7 +77,8 @@ const parseNodes = (content: string): ListNode[] => {
       roots.push(createNode({ text: heading, indent, isHeading: true }))
       path = []
     } else if (isNested || (last && !afterBlankLine && !TAG_PATTERN.test(text))) {
-      last.text = `${last.text}${inCode ? '\n' : ' '}${text.trim()}`.trim()
+      const separator = last.text === '' ? '' : inCode ? '\n' : ' '
+      last.text += `${separator}${text.trim()}`
     } else {
       path = []
     }
@@ -105,8 +110,7 @@ export const parsePhases = (content: string): Phase[] => {
   const nodes = parseNodes(content)
 
   const startPhase = (title: string): Phase => {
-    const [, number, name] =
-      toPlainText(title).match(/^(?:phase\s+(\d+)\s*[:.–—-]?|\d+[.)])?\s*(.*?):?$/iu) ?? []
+    const [, number, name] = toPlainText(title).match(PHASE_TITLE_PATTERN) ?? []
     const phaseNumber = number === undefined ? (phases.at(-1)?.number ?? 0) + 1 : Number(number)
     const phase = { number: phaseNumber, name: name || `Phase ${phaseNumber}`, steps: [] }
     phases.push(phase)
@@ -127,13 +131,20 @@ export const parsePhases = (content: string): Phase[] => {
     // "1. **Name**" followed by "- [ ] Step" without indentation
     const next = nodes[index + 1]
     const namesNextItems =
-      node.ordered && next !== undefined && !next.ordered && next.completed !== null
+      node.ordered &&
+      (node.completed === null || PHASE_NAME_PATTERN.test(node.text)) &&
+      next !== undefined &&
+      !next.ordered &&
+      next.completed !== null
 
-    if (
-      !isUnderHeading &&
-      node.completed === null &&
-      (node.children.length > 0 || namesNextItems)
-    ) {
+    // "1. [ ] **Phase 1: Name**" is a phase if the steps below have checkboxes of their own. They
+    // replace its checkbox, which would otherwise count the same work twice.
+    const hasSteps =
+      node.completed === null
+        ? node.children.length > 0
+        : PHASE_NAME_PATTERN.test(node.text) && node.children.some(hasCheckbox)
+
+    if (!isUnderHeading && (hasSteps || namesNextItems)) {
       const phase = startPhase(node.text)
       phase.steps.push(...node.children.flatMap(toItems))
       current = namesNextItems ? phase : null

@@ -9,13 +9,19 @@ export interface FrontmatterData {
   issues: string[]
 }
 
-const FIELD_PATTERN = /^\s*>\s*\*\*\s*(type|scope|priority)\s*(?::\s*\*\*|\*\*\s*:)\s*(.*?)\s*$/iu
-const QUOTED_PATTERN = /^(`+|["'])(.*)\1$/u
+const FIELD_PATTERN = /^\s*>\s*\*\*\s*(type|scope|priority)\s*(?::\s*\*\*|\*\*\s*:)(.*)$/iu
 
 /** Removes quotes or backticks around the whole value, but not from `` `A` and `B` ``. */
 const unquote = (value: string): string => {
-  const [, quote = '', content = ''] = value.match(QUOTED_PATTERN) ?? []
-  return quote && !content.includes(quote) ? content.trim() : value
+  if (value === '``') {
+    return ''
+  }
+
+  const quote = value.match(/^(?:`+|["'])/u)?.[0] ?? ''
+  const content = value.slice(quote.length, -quote.length)
+  return quote && value === `${quote}${content}${quote}` && !content.includes(quote)
+    ? content.trim()
+    : value
 }
 
 const toComparable = (value: string): string => value.toLowerCase().replace(/[\s_-]+/gu, '')
@@ -38,7 +44,7 @@ export const parseFrontmatter = (content: string): FrontmatterData => {
 
     const [, name = '', value = ''] = text.match(FIELD_PATTERN) ?? []
     if (name && !fields.has(name.toLowerCase())) {
-      fields.set(name.toLowerCase(), unquote(value))
+      fields.set(name.toLowerCase(), unquote(value.trim()))
     }
   }
 

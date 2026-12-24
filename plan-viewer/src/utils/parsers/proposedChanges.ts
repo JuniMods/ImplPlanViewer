@@ -1,10 +1,8 @@
 import type { ProposedChange } from '../../types'
-import { dedent, getIndent, joinBlock, toLines, type Line } from './markdownText.ts'
+import { dedent, getIndent, joinBlock, matchHeading, toLines, type Line } from './markdownText.ts'
 
-const HEADING_PATTERN = /^ {0,3}###(?!#)\s*(?:\d+[.)]\s*)?(.+?)\s*$/u
-const TRAILING_EMOJI_PATTERN = /^(.*?)\s+((?:\p{Extended_Pictographic}|\uFE0F|\u200D|\s)+)$/u
-// `- **What:** text`, also without the bullet or with the colon outside
-const FIELD_PATTERN = /^\s*(?:[-*+]\s+)?\*\*\s*([^*]+?)\s*(?::\s*\*\*|\*\*\s*:)\s*(.*)$/u
+const EMOJI_PATTERN = /^(?:\p{Extended_Pictographic}|\uFE0F|\u200D)+$/u
+const BOLD_START_PATTERN = /^\s*(?:[-*+]\s+)?\*\*([^*]+)\*\*(.*)$/u
 const ITEM_PATTERN = /^\s*(?:[-*+]|\d+[.)])\s+/u
 
 type Field = 'what' | 'why' | 'how' | 'details'
@@ -14,11 +12,31 @@ interface Block {
   indent: number
   firstLine: string
   lines: string[]
+  /** Whether the field has a value, on its line or nested below. */
+  hasContent: boolean
 }
 
 const parseHeading = (rawHeading: string): Pick<ProposedChange, 'heading' | 'emoji'> => {
-  const [, heading = '', emoji = ''] = rawHeading.match(TRAILING_EMOJI_PATTERN) ?? []
-  return heading ? { heading, emoji } : { heading: rawHeading }
+  // The space after the number keeps "1.1 Storage" and "2.0 migration" complete.
+  const words = rawHeading.replace(/^\d+[.)]\s+/u, '').split(/\s+/u)
+  let emojiStart = words.length
+  while (emojiStart > 1 && EMOJI_PATTERN.test(words[emojiStart - 1] ?? '')) {
+    emojiStart -= 1
+  }
+  const emoji = words.slice(emojiStart).join(' ')
+  return { heading: words.slice(0, emojiStart).join(' '), ...(emoji ? { emoji } : {}) }
+}
+
+/** Reads `- **What:** text`, also without the bullet or with the colon outside. */
+const parseField = (text: string): { label: string; value: string } | null => {
+  const [, bold = '', rest = ''] = text.match(BOLD_START_PATTERN) ?? []
+  const name = bold.trim()
+  const value = rest.trimStart()
+
+  if (name.endsWith(':')) {
+    return { label: name.slice(0, -1).trimEnd(), value }
+  }
+  return name && value.startsWith(':') ? { label: name, value: value.slice(1).trimStart() } : null
 }
 
 const toField = (label: string): Field => {
@@ -26,22 +44,22 @@ const toField = (label: string): Field => {
   return name === 'what' || name === 'why' || name === 'how' ? name : 'details'
 }
 
-const hasOwnContent = ({ firstLine, indent, lines }: Block): boolean =>
-  firstLine !== '' || lines.some((line) => line.trim() !== '' && getIndent(line) > indent)
-
 /** Text that is not under What, Why or How ends up in `details`, so nothing gets lost. */
 const parseFields = (lines: Line[]): Omit<ProposedChange, 'heading' | 'emoji'> => {
   const blocks: Block[] = []
+  const startBlock = (field: Field, indent: number, firstLine: string): void => {
+    blocks.push({ field, indent, firstLine, lines: [], hasContent: firstLine !== '' })
+  }
 
   for (const { text, inCode } of lines) {
     const current = blocks.at(-1)
     const indent = getIndent(text)
     const isNested = current !== undefined && indent > current.indent
-    const [, label, value = ''] = (inCode || isNested ? null : text.match(FIELD_PATTERN)) ?? []
+    const labelled = inCode || isNested ? null : parseField(text)
 
-    if (label !== undefined) {
-      const field = toField(label)
-      blocks.push({ field, indent, firstLine: field === 'details' ? text : value, lines: [] })
+    if (labelled) {
+      const field = toField(labelled.label)
+      startBlock(field, indent, field === 'details' ? text : labelled.value)
       continue
     }
 
@@ -53,12 +71,13 @@ const parseFields = (lines: Line[]): Omit<ProposedChange, 'heading' | 'emoji'> =
           !isNested &&
           current.field !== 'details' &&
           ITEM_PATTERN.test(text) &&
-          hasOwnContent(current)
+          current.hasContent
 
     if (startsDetails) {
-      blocks.push({ field: 'details', indent, firstLine: text, lines: [] })
-    } else {
-      current?.lines.push(text)
+      startBlock('details', indent, text)
+    } else if (current) {
+      current.lines.push(text)
+      current.hasContent ||= isNested && text.trim() !== ''
     }
   }
 
@@ -91,7 +110,7 @@ export const parseProposedChanges = (content: string): ProposedChangesResult => 
   const blocks: { heading: string; lines: Line[] }[] = []
 
   for (const line of toLines(content)) {
-    const heading = line.inCode ? undefined : line.text.match(HEADING_PATTERN)?.[1]
+    const heading = line.inCode ? undefined : matchHeading(line.text, 3)
     if (heading !== undefined) {
       blocks.push({ heading, lines: [] })
     } else {

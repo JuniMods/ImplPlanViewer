@@ -1,4 +1,4 @@
-import { joinBlock, toLines } from './markdownText.ts'
+import { joinBlock, matchHeading, toLines } from './markdownText.ts'
 
 const SECTION_ALIASES = {
   objective: ['problem objective', 'problem goal', 'problem', 'objective', 'goal'],
@@ -19,8 +19,6 @@ const SECTION_NAMES = Object.keys(SECTION_ALIASES) as SectionName[]
 const SECTION_BY_HEADING = new Map<string, SectionName>(
   SECTION_NAMES.flatMap((name) => SECTION_ALIASES[name].map((alias) => [alias, name] as const))
 )
-
-const HEADING_PATTERN = /^ {0,3}##(?!#)\s*(.+?)\s*$/u
 
 /** `## 7. Success criteria:` and `## Success Criteria ✅` name the same section. */
 const normalizeHeading = (heading: string): string =>
@@ -45,7 +43,7 @@ export const parseSections = (content: string): SectionParseResult => {
   let current: string[] | null = null
 
   for (const { text, inCode } of toLines(content)) {
-    const heading = inCode ? undefined : text.match(HEADING_PATTERN)?.[1]
+    const heading = inCode ? undefined : matchHeading(text, 2)
 
     if (heading === undefined) {
       current?.push(text)
