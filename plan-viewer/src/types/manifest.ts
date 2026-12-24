@@ -42,7 +42,9 @@ export const isRepositoriesManifest = (value: unknown): value is RepositoriesMan
   )
 }
 
-export const assertRepositoriesManifest = (value: unknown): asserts value is RepositoriesManifest => {
+export const assertRepositoriesManifest = (
+  value: unknown
+): asserts value is RepositoriesManifest => {
   if (!isRepositoriesManifest(value)) {
     throw new TypeError('Invalid repositories manifest payload')
   }

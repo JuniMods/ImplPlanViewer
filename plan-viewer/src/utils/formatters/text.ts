@@ -11,7 +11,7 @@ const appendEllipsis = (value: string, ellipsis: string): string =>
 
 export const truncateText = (
   value: string | null | undefined,
-  options: TruncateTextOptions = {},
+  options: TruncateTextOptions = {}
 ): string => {
   if (value == null) {
     return ''

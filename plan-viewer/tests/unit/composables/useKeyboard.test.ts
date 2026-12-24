@@ -59,7 +59,7 @@ describe('useKeyboard composable', () => {
         onPreviousPlan,
         onNextPlan,
         onBackToIndex,
-      }),
+      })
     )
 
     keyboardTarget.dispatch({ key: '/' })
@@ -88,7 +88,7 @@ describe('useKeyboard composable', () => {
         keyboardTarget,
         onFocusSearch,
         onPreviousPlan,
-      }),
+      })
     )
 
     keyboardTarget.dispatch({ key: '/', target: { tagName: 'INPUT' } as EventTarget })
@@ -112,7 +112,7 @@ describe('useKeyboard composable', () => {
       useKeyboard({
         keyboardTarget,
         onNextPlan,
-      }),
+      })
     )
 
     keyboardTarget.dispatch({ key: 'ArrowRight' })

@@ -24,11 +24,15 @@ export const useRepositoriesStore = defineStore('repositories', {
   getters: {
     currentId: (state): Repository['id'] | null => state.current?.id ?? null,
 
-    repoById: (state) => (id: Repository['id']): Repository | undefined =>
-      state.all.find((repository) => repository.id === id),
+    repoById:
+      (state) =>
+      (id: Repository['id']): Repository | undefined =>
+        state.all.find((repository) => repository.id === id),
 
     sortedByPlanCount: (state): Repository[] =>
-      [...state.all].sort((left, right) => right.planCount - left.planCount || left.name.localeCompare(right.name)),
+      [...state.all].sort(
+        (left, right) => right.planCount - left.planCount || left.name.localeCompare(right.name)
+      ),
 
     privateRepos: (state): Repository[] => state.all.filter((repository) => repository.private),
 
@@ -47,7 +51,8 @@ export const useRepositoriesStore = defineStore('repositories', {
         this.all = [...manifest.repositories]
 
         if (previousRepositoryId !== undefined) {
-          this.current = this.all.find((repository) => repository.id === previousRepositoryId) ?? null
+          this.current =
+            this.all.find((repository) => repository.id === previousRepositoryId) ?? null
         } else {
           this.current = this.all[0] ?? null
         }

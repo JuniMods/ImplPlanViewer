@@ -22,10 +22,34 @@ test('fetchPlans returns markdown plans and metadata', async () => {
         ok: true,
         status: 200,
         json: async () => [
-          { type: 'file', name: '001_test.md', path: 'implementation-plans/001_test.md', sha: 'a1', size: 12 },
-          { type: 'file', name: 'auth_plan.md', path: 'implementation-plans/auth_plan.md', sha: 'a3', size: 10 },
-          { type: 'file', name: 'TEMPLATE.md', path: 'implementation-plans/TEMPLATE.md', sha: 'a4', size: 8 },
-          { type: 'file', name: 'notes.txt', path: 'implementation-plans/notes.txt', sha: 'a2', size: 4 },
+          {
+            type: 'file',
+            name: '001_test.md',
+            path: 'implementation-plans/001_test.md',
+            sha: 'a1',
+            size: 12,
+          },
+          {
+            type: 'file',
+            name: 'auth_plan.md',
+            path: 'implementation-plans/auth_plan.md',
+            sha: 'a3',
+            size: 10,
+          },
+          {
+            type: 'file',
+            name: 'TEMPLATE.md',
+            path: 'implementation-plans/TEMPLATE.md',
+            sha: 'a4',
+            size: 8,
+          },
+          {
+            type: 'file',
+            name: 'notes.txt',
+            path: 'implementation-plans/notes.txt',
+            sha: 'a2',
+            size: 4,
+          },
         ],
         text: async () => '',
       }
@@ -35,7 +59,10 @@ test('fetchPlans returns markdown plans and metadata', async () => {
       return {
         ok: true,
         status: 200,
-        json: async () => ({ content, html_url: 'https://github.com/JuniMods/Repo/blob/main/implementation-plans/001_test.md' }),
+        json: async () => ({
+          content,
+          html_url: 'https://github.com/JuniMods/Repo/blob/main/implementation-plans/001_test.md',
+        }),
         text: async () => '',
       }
     }
@@ -44,7 +71,10 @@ test('fetchPlans returns markdown plans and metadata', async () => {
       return {
         ok: true,
         status: 200,
-        json: async () => ({ content, html_url: 'https://github.com/JuniMods/Repo/blob/main/implementation-plans/auth_plan.md' }),
+        json: async () => ({
+          content,
+          html_url: 'https://github.com/JuniMods/Repo/blob/main/implementation-plans/auth_plan.md',
+        }),
         text: async () => '',
       }
     }
@@ -78,7 +108,15 @@ test('fetchPlans skips binary content and returns empty array for missing direct
       return {
         ok: true,
         status: 200,
-        json: async () => [{ type: 'file', name: '001_binary.md', path: 'implementation-plans/001_binary.md', sha: 'b1', size: 3 }],
+        json: async () => [
+          {
+            type: 'file',
+            name: '001_binary.md',
+            path: 'implementation-plans/001_binary.md',
+            sha: 'b1',
+            size: 3,
+          },
+        ],
         text: async () => '',
       }
     }

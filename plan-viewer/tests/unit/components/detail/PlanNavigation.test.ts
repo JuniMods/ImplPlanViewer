@@ -36,14 +36,15 @@ const plans: PlanNavigationTestPlan[] = [
 
 const renderNavigation = async (
   currentPlanId: string,
-  basePath = '/JuniMods/ImplPlanViewer',
+  basePath = '/JuniMods/ImplPlanViewer'
 ): Promise<string> => {
   const root = defineComponent({
     components: { PlanNavigation },
     setup() {
       return { plans, currentPlanId, basePath }
     },
-    template: '<PlanNavigation :plans="plans" :current-plan-id="currentPlanId" :base-path="basePath" />',
+    template:
+      '<PlanNavigation :plans="plans" :current-plan-id="currentPlanId" :base-path="basePath" />',
   })
 
   return renderToString(createSSRApp(root))

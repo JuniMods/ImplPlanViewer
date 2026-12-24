@@ -16,7 +16,10 @@ const cleanOutput = () => {
 }
 
 test('repositoryToFilename creates deterministic file names', () => {
-  assert.equal(repositoryToFilename('JuniMods/ImplPlanViewer'), 'junimods-implplanviewer-plans.json')
+  assert.equal(
+    repositoryToFilename('JuniMods/ImplPlanViewer'),
+    'junimods-implplanviewer-plans.json'
+  )
 })
 
 test('generateManifests writes repository and per-repository manifest files', () => {
@@ -43,7 +46,15 @@ test('generateManifests writes repository and per-repository manifest files', ()
     parsedResults: [
       {
         repository: 'JuniMods/ImplPlanViewer',
-        plans: [{ id: 'JuniMods/ImplPlanViewer-001_test', number: 1, type: 'chore', scope: 'CI', priority: 'high' }],
+        plans: [
+          {
+            id: 'JuniMods/ImplPlanViewer-001_test',
+            number: 1,
+            type: 'chore',
+            scope: 'CI',
+            priority: 'high',
+          },
+        ],
       },
     ],
   })
@@ -67,7 +78,7 @@ test('assertNoDuplicatePlanIds throws on duplicate ids', () => {
       new Map([
         ['JuniMods/A', [{ id: 'same' }]],
         ['JuniMods/B', [{ id: 'same' }]],
-      ]),
+      ])
     )
   }, /Duplicate plan id/)
 })

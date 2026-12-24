@@ -85,7 +85,7 @@ const fetchTopicRepositories = async ({ token, topic }) => {
     const query = encodeURIComponent(`topic:${topic} archived:false`)
     const data = await requestJson(
       `${API_BASE_URL}/search/repositories?q=${query}&per_page=100&page=${page}`,
-      token,
+      token
     )
 
     const items = data?.items ?? []
@@ -110,7 +110,7 @@ const fetchOrgRepositories = async ({ token, org }) => {
   while (true) {
     const data = await requestJson(
       `${API_BASE_URL}/orgs/${encodeURIComponent(org)}/repos?type=all&per_page=100&page=${page}`,
-      token,
+      token
     )
 
     if (!Array.isArray(data) || data.length === 0) {
@@ -153,7 +153,11 @@ const applyRepositoryFilters = ({ repositories, includeRepos, excludeRepos }) =>
 
 const discoverRepositories = async (options = {}) => {
   const token = options.token ?? process.env.GITHUB_TOKEN ?? ''
-  const discoveryMode = (options.discoveryMode ?? process.env.DISCOVERY_MODE ?? 'topic').toLowerCase()
+  const discoveryMode = (
+    options.discoveryMode ??
+    process.env.DISCOVERY_MODE ??
+    'topic'
+  ).toLowerCase()
   const org = options.org ?? process.env.GITHUB_ORG ?? ''
   const topic = options.topic ?? process.env.GITHUB_TOPIC ?? ''
   const includeRepos = options.includeRepos ?? parseCsv(process.env.INCLUDE_REPOS)

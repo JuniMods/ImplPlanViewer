@@ -32,12 +32,7 @@ const buttonClasses = computed(() => [
 </script>
 
 <template>
-  <button
-    :type="type"
-    :disabled="disabled || loading"
-    :class="buttonClasses"
-    :aria-busy="loading"
-  >
+  <button :type="type" :disabled="disabled || loading" :class="buttonClasses" :aria-busy="loading">
     <span v-if="loading" class="base-button__spinner" aria-hidden="true"></span>
     <span :class="{ 'base-button__content--hidden': loading }">
       <slot />

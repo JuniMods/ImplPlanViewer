@@ -77,7 +77,9 @@ const resolveRepository = (repoId: string) => {
     repositoriesStore.all.find((repository) => repository.id.toString() === repoId) ??
     repositoriesStore.all.find((repository) => repository.name.toLowerCase() === lowered) ??
     repositoriesStore.all.find((repository) => repository.fullName.toLowerCase() === lowered) ??
-    repositoriesStore.all.find((repository) => repository.fullName.toLowerCase().endsWith(`/${lowered}`)) ??
+    repositoriesStore.all.find((repository) =>
+      repository.fullName.toLowerCase().endsWith(`/${lowered}`)
+    ) ??
     null
   )
 }
@@ -104,7 +106,11 @@ const resolvePlan = (plans: PlanMetadata[], planId: string): PlanMetadata | null
         return plan
       }
 
-      if (numericTarget !== null && /^\d+$/u.test(normalized) && Number(normalized) === numericTarget) {
+      if (
+        numericTarget !== null &&
+        /^\d+$/u.test(normalized) &&
+        Number(normalized) === numericTarget
+      ) {
         return plan
       }
     }

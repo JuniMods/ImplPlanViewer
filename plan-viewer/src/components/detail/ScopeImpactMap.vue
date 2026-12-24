@@ -27,7 +27,7 @@ const props = withDefaults(
   {
     scopeAreas: () => [],
     planLabel: 'Implementation Plan',
-  },
+  }
 )
 
 const svgRef = ref<SVGSVGElement | null>(null)
@@ -73,7 +73,7 @@ const normalizedAreas = computed<ScopeArea[]>(() => {
 })
 
 const totalMentions = computed(() =>
-  normalizedAreas.value.reduce((total, area) => total + area.mentions, 0),
+  normalizedAreas.value.reduce((total, area) => total + area.mentions, 0)
 )
 
 const topArea = computed(() => {
@@ -152,7 +152,10 @@ const renderGraph = (): void => {
     const width = Math.max(640, Math.round(svgRef.value.clientWidth || 0))
     const height = 360
 
-    svg.attr('viewBox', `0 0 ${width} ${height}`).attr('role', 'img').attr('aria-label', 'Scope impact map')
+    svg
+      .attr('viewBox', `0 0 ${width} ${height}`)
+      .attr('role', 'img')
+      .attr('aria-label', 'Scope impact map')
     const viewport = svg.append('g').attr('class', 'scope-impact-map__viewport')
     const tooltipContainer = rootRef.value ?? svgRef.value.parentElement
     const tooltip = tooltipContainer
@@ -170,7 +173,11 @@ const renderGraph = (): void => {
       tooltipRef.value = tooltip.node()
     }
 
-    const { simulation: scopeSimulation, links, nodes } = createForceSimulation({
+    const {
+      simulation: scopeSimulation,
+      links,
+      nodes,
+    } = createForceSimulation({
       width,
       height,
       nodes: scaleNodeRadii(graphData.value.nodes),
@@ -193,7 +200,9 @@ const renderGraph = (): void => {
 
     const nodeSelection = renderNodes({ container: viewport, nodes })
 
-    nodeSelection.append('title').text((node: GraphNode) => `${node.label}: ${node.mentions} mention(s)`)
+    nodeSelection
+      .append('title')
+      .text((node: GraphNode) => `${node.label}: ${node.mentions} mention(s)`)
 
     const connectedNodeIdsById = new Map<string, Set<string>>()
     for (const link of links) {
@@ -254,7 +263,9 @@ const renderGraph = (): void => {
           const connected = connectedNodeIdsById.get(activeNodeId)
           return node.id === activeNodeId || connected?.has(node.id) ? 1 : 0.35
         })
-        .attr('stroke-width', (node: GraphNode) => (activeNodeId && node.id === activeNodeId ? 3 : 1.5))
+        .attr('stroke-width', (node: GraphNode) =>
+          activeNodeId && node.id === activeNodeId ? 3 : 1.5
+        )
 
       labelSelection.attr('opacity', (node: GraphNode) => {
         if (!activeNodeId) {
@@ -314,20 +325,20 @@ const renderGraph = (): void => {
     applyHighlightState()
 
     simulation.value = scopeSimulation.on('tick', () => {
-        linkSelection
-          .attr('x1', (link: ScopeSimulationLink) => getLinkCoordinates(link).x1)
-          .attr('y1', (link: ScopeSimulationLink) => getLinkCoordinates(link).y1)
-          .attr('x2', (link: ScopeSimulationLink) => getLinkCoordinates(link).x2)
-          .attr('y2', (link: ScopeSimulationLink) => getLinkCoordinates(link).y2)
+      linkSelection
+        .attr('x1', (link: ScopeSimulationLink) => getLinkCoordinates(link).x1)
+        .attr('y1', (link: ScopeSimulationLink) => getLinkCoordinates(link).y1)
+        .attr('x2', (link: ScopeSimulationLink) => getLinkCoordinates(link).x2)
+        .attr('y2', (link: ScopeSimulationLink) => getLinkCoordinates(link).y2)
 
-        nodeSelection
-          .attr('cx', (node: GraphNode) => node.x ?? 0)
-          .attr('cy', (node: GraphNode) => node.y ?? 0)
+      nodeSelection
+        .attr('cx', (node: GraphNode) => node.x ?? 0)
+        .attr('cy', (node: GraphNode) => node.y ?? 0)
 
-        labelSelection
-          .attr('x', (node: GraphNode) => node.x ?? 0)
-          .attr('y', (node: GraphNode) => node.y ?? 0)
-      })
+      labelSelection
+        .attr('x', (node: GraphNode) => node.x ?? 0)
+        .attr('y', (node: GraphNode) => node.y ?? 0)
+    })
   } catch {
     renderError.value = 'Unable to render scope impact map.'
   }
@@ -364,7 +375,8 @@ onBeforeUnmount(() => {
       <h2 class="scope-impact-map__title">Scope Impact Map</h2>
       <p class="scope-impact-map__summary" data-testid="scope-impact-map-summary">
         <template v-if="normalizedAreas.length > 0">
-          {{ normalizedAreas.length }} areas · {{ totalMentions }} mentions · Highest impact: {{ topArea?.name }}
+          {{ normalizedAreas.length }} areas · {{ totalMentions }} mentions · Highest impact:
+          {{ topArea?.name }}
         </template>
         <template v-else>No scope areas detected yet.</template>
       </p>
@@ -382,7 +394,10 @@ onBeforeUnmount(() => {
         class="scope-impact-map__legend-item"
         role="listitem"
       >
-        <i class="scope-impact-map__swatch" :class="`scope-impact-map__swatch--${item.swatchModifier}`" />
+        <i
+          class="scope-impact-map__swatch"
+          :class="`scope-impact-map__swatch--${item.swatchModifier}`"
+        />
         {{ item.label }}
       </span>
     </div>
@@ -390,9 +405,15 @@ onBeforeUnmount(() => {
       Controls: {{ controlHints.join(' · ') }}
     </p>
 
-    <p v-if="renderError" class="scope-impact-map__error" data-testid="scope-impact-map-error">{{ renderError }}</p>
+    <p v-if="renderError" class="scope-impact-map__error" data-testid="scope-impact-map-error">
+      {{ renderError }}
+    </p>
 
-    <p v-if="normalizedAreas.length === 0" class="scope-impact-map__empty" data-testid="scope-impact-map-empty">
+    <p
+      v-if="normalizedAreas.length === 0"
+      class="scope-impact-map__empty"
+      data-testid="scope-impact-map-empty"
+    >
       Add scope frontmatter or proposed change headings to populate this graph.
     </p>
 

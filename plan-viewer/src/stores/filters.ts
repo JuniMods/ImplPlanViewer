@@ -29,7 +29,10 @@ const normalizePriorities = (values: Priority[]): Priority[] => {
 const normalizeScopes = (values: string[]): string[] =>
   unique(values.map((scope) => scope.trim()).filter((scope) => scope.length > 0))
 
-const normalizeRange = (min: number, max: number): Pick<FilterState, 'completionMin' | 'completionMax'> => {
+const normalizeRange = (
+  min: number,
+  max: number
+): Pick<FilterState, 'completionMin' | 'completionMax'> => {
   const normalizedMin = clampCompletion(min)
   const normalizedMax = clampCompletion(max)
 
@@ -74,36 +77,41 @@ export const useFiltersStore = defineStore('filters', {
       (state.completionMax < DEFAULT_FILTER_STATE.completionMax ? 1 : 0) +
       (state.searchQuery.length > 0 ? 1 : 0),
 
-    filterFunction: (state) => (plan: PlanMetadata): boolean => {
-      if (state.types.length > 0 && !state.types.includes(plan.type)) {
-        return false
-      }
+    filterFunction:
+      (state) =>
+      (plan: PlanMetadata): boolean => {
+        if (state.types.length > 0 && !state.types.includes(plan.type)) {
+          return false
+        }
 
-      if (state.priorities.length > 0 && !state.priorities.includes(plan.priority)) {
-        return false
-      }
+        if (state.priorities.length > 0 && !state.priorities.includes(plan.priority)) {
+          return false
+        }
 
-      const normalizedPlanScope = plan.scope.toLowerCase()
-      if (
-        state.scopes.length > 0 &&
-        !state.scopes.some((scope) => normalizedPlanScope.includes(scope.toLowerCase()))
-      ) {
-        return false
-      }
+        const normalizedPlanScope = plan.scope.toLowerCase()
+        if (
+          state.scopes.length > 0 &&
+          !state.scopes.some((scope) => normalizedPlanScope.includes(scope.toLowerCase()))
+        ) {
+          return false
+        }
 
-      const completion = extractCompletion(plan)
-      if (completion !== null && (completion < state.completionMin || completion > state.completionMax)) {
-        return false
-      }
+        const completion = extractCompletion(plan)
+        if (
+          completion !== null &&
+          (completion < state.completionMin || completion > state.completionMax)
+        ) {
+          return false
+        }
 
-      const normalizedQuery = state.searchQuery.trim().toLowerCase()
-      if (!normalizedQuery) {
-        return true
-      }
+        const normalizedQuery = state.searchQuery.trim().toLowerCase()
+        if (!normalizedQuery) {
+          return true
+        }
 
-      const searchableContent = [plan.type, plan.priority, plan.scope].join(' ').toLowerCase()
-      return searchableContent.includes(normalizedQuery)
-    },
+        const searchableContent = [plan.type, plan.priority, plan.scope].join(' ').toLowerCase()
+        return searchableContent.includes(normalizedQuery)
+      },
   },
 
   actions: {
@@ -123,7 +131,7 @@ export const useFiltersStore = defineStore('filters', {
       if (update.completionMin !== undefined || update.completionMax !== undefined) {
         const nextRange = normalizeRange(
           update.completionMin ?? this.completionMin,
-          update.completionMax ?? this.completionMax,
+          update.completionMax ?? this.completionMax
         )
         this.completionMin = nextRange.completionMin
         this.completionMax = nextRange.completionMax

@@ -9,7 +9,8 @@ const FRONTMATTER_SCOPE_PATTERN = /^\s*>\s*\*\*scope:\*\*\s*(.+?)\s*$/im
 
 const CHANGE_TYPE_PATTERNS: Record<ScopeAreaChangeType, RegExp> = {
   [ScopeAreaChangeType.ADD]: /\b(add|create|introduce|implement|build)\b/i,
-  [ScopeAreaChangeType.MODIFY]: /\b(modify|update|change|refactor|improve|enhance|replace|migrate)\b/i,
+  [ScopeAreaChangeType.MODIFY]:
+    /\b(modify|update|change|refactor|improve|enhance|replace|migrate)\b/i,
   [ScopeAreaChangeType.REMOVE]: /\b(remove|delete|deprecate|drop)\b/i,
 }
 
@@ -79,7 +80,7 @@ export const parseScopeAreas = (content: string): ScopeArea[] => {
   const addCandidate = (
     name: string,
     source: ScopeAreaSource,
-    changeType?: ScopeAreaChangeType,
+    changeType?: ScopeAreaChangeType
   ): void => {
     const normalizedName = normalizeAreaName(name)
 

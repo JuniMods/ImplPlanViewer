@@ -37,10 +37,7 @@ const { current: currentRepository } = storeToRefs(repositoriesStore)
 const normalizeString = (value: unknown): string =>
   typeof value === 'string' || typeof value === 'number' ? String(value).trim() : ''
 
-const normalizePlanId = (value: unknown): string =>
-  normalizeString(value)
-    .replace(/^#/u, '')
-    .trim()
+const normalizePlanId = (value: unknown): string => normalizeString(value).replace(/^#/u, '').trim()
 
 const toPlanRecord = (plan: PlanMetadata): PlanRecord => plan as PlanRecord
 
@@ -56,7 +53,9 @@ const resolveRepository = (repoId: string | undefined) => {
     repositoriesStore.all.find((repository) => repository.id.toString() === normalized) ??
     repositoriesStore.all.find((repository) => repository.name.toLowerCase() === lowered) ??
     repositoriesStore.all.find((repository) => repository.fullName.toLowerCase() === lowered) ??
-    repositoriesStore.all.find((repository) => repository.fullName.toLowerCase().endsWith(`/${lowered}`)) ??
+    repositoriesStore.all.find((repository) =>
+      repository.fullName.toLowerCase().endsWith(`/${lowered}`)
+    ) ??
     null
   )
 }
@@ -84,7 +83,11 @@ const resolvePlan = (plans: PlanMetadata[], planId: string | undefined): PlanMet
         return plan
       }
 
-      if (targetAsNumber !== null && /^\d+$/u.test(normalized) && Number(normalized) === targetAsNumber) {
+      if (
+        targetAsNumber !== null &&
+        /^\d+$/u.test(normalized) &&
+        Number(normalized) === targetAsNumber
+      ) {
         return plan
       }
     }
@@ -96,7 +99,7 @@ const resolvePlan = (plans: PlanMetadata[], planId: string | undefined): PlanMet
 const resolveArrayField = <T,>(
   record: PlanRecord,
   keys: string[],
-  guard: (value: unknown) => value is T,
+  guard: (value: unknown) => value is T
 ): T[] | null => {
   for (const key of keys) {
     const value = record[key]
@@ -186,7 +189,9 @@ const repositoryPlans = computed<PlanMetadata[]>(() => {
   return plansStore.byRepository[repo.fullName] ?? []
 })
 
-const plan = computed(() => resolvePlan(repositoryPlans.value, route.params.planId as string | undefined))
+const plan = computed(() =>
+  resolvePlan(repositoryPlans.value, route.params.planId as string | undefined)
+)
 const planRecord = computed<PlanRecord | null>(() => (plan.value ? toPlanRecord(plan.value) : null))
 
 const planContent = computed(() => {
@@ -208,10 +213,10 @@ const planContent = computed(() => {
 const parsedSections = computed(() => (planContent.value ? parseSections(planContent.value) : null))
 
 const objective = computed(
-  () => normalizeString(planRecord.value?.objective) || parsedSections.value?.objective || '',
+  () => normalizeString(planRecord.value?.objective) || parsedSections.value?.objective || ''
 )
 const currentStateSection = computed(
-  () => normalizeString(planRecord.value?.currentState) || parsedSections.value?.currentState || '',
+  () => normalizeString(planRecord.value?.currentState) || parsedSections.value?.currentState || ''
 )
 const proposedChanges = computed<ProposedChange[]>(() => {
   if (!planRecord.value) {
@@ -238,14 +243,14 @@ const testingStrategy = computed(
     normalizeString(planRecord.value?.testingStrategy) ||
     normalizeString(planRecord.value?.testing) ||
     parsedSections.value?.testingStrategy ||
-    '',
+    ''
 )
 const rolloutPlan = computed(
   () =>
     normalizeString(planRecord.value?.rolloutPlan) ||
     normalizeString(planRecord.value?.rollout) ||
     parsedSections.value?.rollout ||
-    '',
+    ''
 )
 const successCriteria = computed<Criterion[]>(() => {
   if (!planRecord.value) {
@@ -257,7 +262,9 @@ const successCriteria = computed<Criterion[]>(() => {
     parseCheckboxes(parsedSections.value?.successCriteria ?? '').items
   )
 })
-const notes = computed(() => normalizeString(planRecord.value?.notes) || parsedSections.value?.notes || '')
+const notes = computed(
+  () => normalizeString(planRecord.value?.notes) || parsedSections.value?.notes || ''
+)
 const scopeAreas = computed<ScopeArea[]>(() => {
   if (!planRecord.value) {
     return []
@@ -282,7 +289,11 @@ const currentPlanIndex = computed(() => {
     return -1
   }
 
-  const currentId = normalizePlanId(toPlanRecord(currentPlan).id ?? toPlanRecord(currentPlan).planId ?? toPlanRecord(currentPlan).number)
+  const currentId = normalizePlanId(
+    toPlanRecord(currentPlan).id ??
+      toPlanRecord(currentPlan).planId ??
+      toPlanRecord(currentPlan).number
+  )
 
   return navigationPlans.value.findIndex((entry) => {
     const record = toPlanRecord(entry)
@@ -297,7 +308,9 @@ const navigateToPlan = (targetPlan: PlanMetadata | undefined): void => {
   }
 
   const targetRecord = toPlanRecord(targetPlan)
-  const targetPlanId = normalizePlanId(targetRecord.id ?? targetRecord.planId ?? targetRecord.number)
+  const targetPlanId = normalizePlanId(
+    targetRecord.id ?? targetRecord.planId ?? targetRecord.number
+  )
   const repoSegment = repositoryParam.value || normalizeString(repository.value?.id)
 
   if (!targetPlanId || !repoSegment) {
@@ -341,7 +354,11 @@ const generatedAt = computed(() => normalizeString(planRecord.value?.generatedAt
 
 <template>
   <section class="plan-detail-view" data-testid="plan-detail-view">
-    <article v-if="isNotFound" class="plan-detail-view__not-found" data-testid="plan-detail-not-found">
+    <article
+      v-if="isNotFound"
+      class="plan-detail-view__not-found"
+      data-testid="plan-detail-not-found"
+    >
       <h1 class="plan-detail-view__not-found-title">Plan not found</h1>
       <p class="plan-detail-view__not-found-copy">
         The requested repository or plan could not be resolved from the loaded manifests.
@@ -373,10 +390,20 @@ const generatedAt = computed(() => normalizeString(planRecord.value?.generatedAt
       <section id="plan-intent" class="plan-detail-view__split-grid">
         <article class="plan-detail-view__intent-cards" data-testid="plan-detail-intent-cards">
           <h2>AI Intent Cards</h2>
-          <p v-if="proposedChanges.length === 0" class="plan-detail-view__empty">No proposed changes available.</p>
-          <AIIntentCard v-for="(change, index) in proposedChanges" :key="`${change.heading}-${index}`" :change="change" :index="index" />
+          <p v-if="proposedChanges.length === 0" class="plan-detail-view__empty">
+            No proposed changes available.
+          </p>
+          <AIIntentCard
+            v-for="(change, index) in proposedChanges"
+            :key="`${change.heading}-${index}`"
+            :change="change"
+            :index="index"
+          />
         </article>
-        <ScopeImpactMap :scope-areas="scopeAreas" :plan-label="normalizeString(planRecord?.title) || 'Implementation Plan'" />
+        <ScopeImpactMap
+          :scope-areas="scopeAreas"
+          :plan-label="normalizeString(planRecord?.title) || 'Implementation Plan'"
+        />
       </section>
 
       <section id="plan-timeline">
@@ -397,7 +424,11 @@ const generatedAt = computed(() => normalizeString(planRecord.value?.generatedAt
       </section>
 
       <MetadataFooter :plan="plan" :repository="repository" :generated-at="generatedAt" />
-      <PlanNavigation :plans="navigationPlans" :current-plan-id="planParam" :base-path="navigationBasePath" />
+      <PlanNavigation
+        :plans="navigationPlans"
+        :current-plan-id="planParam"
+        :base-path="navigationBasePath"
+      />
     </ErrorBoundary>
   </section>
 </template>

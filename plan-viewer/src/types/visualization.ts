@@ -80,7 +80,9 @@ export const isGraphLink = (value: unknown): value is GraphLink => {
   const sourceIsValid = typeof value.source === 'string' || isGraphNode(value.source)
   const targetIsValid = typeof value.target === 'string' || isGraphNode(value.target)
 
-  return sourceIsValid && targetIsValid && hasFiniteNumber(value, 'value') && (value.value as number) > 0
+  return (
+    sourceIsValid && targetIsValid && hasFiniteNumber(value, 'value') && (value.value as number) > 0
+  )
 }
 
 export const assertGraphNode = (value: unknown): asserts value is GraphNode => {

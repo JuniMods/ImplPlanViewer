@@ -41,7 +41,7 @@ export const registerPageViewTracking = (router: Router, config: AnalyticsConfig
     const pageTitle =
       typeof document !== 'undefined' && document.title.trim().length > 0
         ? document.title
-        : to.name?.toString() ?? 'Unknown'
+        : (to.name?.toString() ?? 'Unknown')
 
     tracker('event', 'page_view', {
       send_to: config.measurementId,

@@ -1,4 +1,9 @@
-import { PlanType, Priority, type PlanType as PlanTypeValue, type Priority as PriorityValue } from '../../types'
+import {
+  PlanType,
+  Priority,
+  type PlanType as PlanTypeValue,
+  type Priority as PriorityValue,
+} from '../../types'
 
 export type BadgeVariant = 'tonal' | 'outlined'
 
@@ -29,11 +34,12 @@ const PRIORITY_BADGE_STYLES: Record<PriorityValue, BadgeStyle> = {
   [Priority.LOW]: { label: 'Low', color: 'priority-low', variant: 'tonal' },
 }
 
-const normalizeBadgeValue = (value: string | null | undefined): string => value?.trim().toLowerCase() ?? ''
+const normalizeBadgeValue = (value: string | null | undefined): string =>
+  value?.trim().toLowerCase() ?? ''
 
 const getBadgeStyle = <T extends string>(
   value: string | null | undefined,
-  styles: Record<T, BadgeStyle>,
+  styles: Record<T, BadgeStyle>
 ): BadgeStyle => {
   const normalized = normalizeBadgeValue(value) as T
   return styles[normalized] ?? DEFAULT_BADGE_STYLE
@@ -43,5 +49,5 @@ export const getTypeBadgeStyle = (value: PlanTypeValue | string | null | undefin
   getBadgeStyle(value, TYPE_BADGE_STYLES)
 
 export const getPriorityBadgeStyle = (
-  value: PriorityValue | string | null | undefined,
+  value: PriorityValue | string | null | undefined
 ): BadgeStyle => getBadgeStyle(value, PRIORITY_BADGE_STYLES)

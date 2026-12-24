@@ -52,7 +52,7 @@ describe('parseFrontmatter', () => {
 > **Scope:** "   "
 > **Priority:** \`CRITICAL\`
 `,
-      { scope: 'data layer' },
+      { scope: 'data layer' }
     )
 
     expect(result).toEqual({

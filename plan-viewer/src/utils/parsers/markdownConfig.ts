@@ -40,7 +40,7 @@ const assertMarkdownInput = (content: unknown): string => {
 }
 
 export const createMarkdownRenderer = async (
-  options: MarkdownRendererOptions = {},
+  options: MarkdownRendererOptions = {}
 ): Promise<MarkdownRenderer> => {
   const theme = options.theme ?? DEFAULT_MARKDOWN_THEME
   const linkTarget = options.linkTarget ?? '_blank'
@@ -52,7 +52,9 @@ export const createMarkdownRenderer = async (
     langs: languages,
   })
 
-  const loadedLanguages = new Set(highlighter.getLoadedLanguages().map((entry) => entry.toLowerCase()))
+  const loadedLanguages = new Set(
+    highlighter.getLoadedLanguages().map((entry) => entry.toLowerCase())
+  )
 
   const markdown = new MarkdownIt({
     html: false,

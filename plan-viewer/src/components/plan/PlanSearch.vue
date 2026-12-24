@@ -14,11 +14,14 @@ const filtersStore = useFiltersStore()
 const { query, searchQuery, clearQuery, flush } = useSearch({ debounceMs: 300 })
 const searchInput = ref<HTMLInputElement | null>(null)
 
-const filteredResultCount = computed(() =>
-  plansStore.currentPlans.filter((plan: PlanMetadata) => filtersStore.filterFunction(plan)).length,
+const filteredResultCount = computed(
+  () =>
+    plansStore.currentPlans.filter((plan: PlanMetadata) => filtersStore.filterFunction(plan)).length
 )
 
-const resultLabel = computed(() => `${filteredResultCount.value} result${filteredResultCount.value === 1 ? '' : 's'}`)
+const resultLabel = computed(
+  () => `${filteredResultCount.value} result${filteredResultCount.value === 1 ? '' : 's'}`
+)
 
 const focusSearchInput = (): void => {
   searchInput.value?.focus()
@@ -43,7 +46,13 @@ const shouldIgnoreShortcutTarget = (target: EventTarget | null): boolean => {
 }
 
 const onGlobalKeydown = (event: KeyboardEvent): void => {
-  if (event.defaultPrevented || event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) {
+  if (
+    event.defaultPrevented ||
+    event.key !== '/' ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.altKey
+  ) {
     return
   }
 
@@ -60,7 +69,7 @@ watch(
   (nextQuery) => {
     emit('update:query', nextQuery)
   },
-  { immediate: true },
+  { immediate: true }
 )
 
 onMounted(() => {
@@ -101,7 +110,9 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="plan-search__meta">
-      <span class="plan-search__count" data-testid="plan-search-count" aria-live="polite">{{ resultLabel }}</span>
+      <span class="plan-search__count" data-testid="plan-search-count" aria-live="polite">{{
+        resultLabel
+      }}</span>
       <kbd class="plan-search__shortcut" aria-label="Keyboard shortcut">/</kbd>
     </div>
   </section>

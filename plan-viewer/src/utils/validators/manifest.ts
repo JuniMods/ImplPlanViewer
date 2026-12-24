@@ -26,7 +26,7 @@ const isNonNegativeInteger = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0
 
 export const validateRepositoriesManifest = (
-  value: unknown,
+  value: unknown
 ): ManifestValidationResult<RepositoriesManifestField> => {
   const issues: ManifestValidationIssue<RepositoriesManifestField>[] = []
 
@@ -35,12 +35,18 @@ export const validateRepositoriesManifest = (
       valid: false,
       issues: [
         { field: 'version', message: 'Version is required and must be a non-empty string' },
-        { field: 'generatedAt', message: 'Generated timestamp is required and must be a non-empty string' },
+        {
+          field: 'generatedAt',
+          message: 'Generated timestamp is required and must be a non-empty string',
+        },
         {
           field: 'totalRepositories',
           message: 'Total repositories is required and must be a non-negative integer',
         },
-        { field: 'repositories', message: 'Repositories is required and must be a valid repository list' },
+        {
+          field: 'repositories',
+          message: 'Repositories is required and must be a valid repository list',
+        },
       ],
     }
   }
@@ -70,7 +76,10 @@ export const validateRepositoriesManifest = (
       field: 'repositories',
       message: 'Repositories is required and must be a valid repository list',
     })
-  } else if (isValidRepositoryList(value.repositories) && value.totalRepositories !== value.repositories.length) {
+  } else if (
+    isValidRepositoryList(value.repositories) &&
+    value.totalRepositories !== value.repositories.length
+  ) {
     issues.push({
       field: 'totalRepositories',
       message: 'Total repositories must match repositories length',
@@ -87,20 +96,20 @@ export const isValidRepositoriesManifest = (value: unknown): value is Repositori
   validateRepositoriesManifest(value).valid
 
 export function assertValidRepositoriesManifest(
-  value: unknown,
+  value: unknown
 ): asserts value is RepositoriesManifest {
   const validationResult = validateRepositoriesManifest(value)
   if (!validationResult.valid) {
     throw new TypeError(
       `Invalid repositories manifest payload: ${validationResult.issues
         .map((issue) => `${issue.field} (${issue.message})`)
-        .join(', ')}`,
+        .join(', ')}`
     )
   }
 }
 
 export const validateRepoPlansManifest = (
-  value: unknown,
+  value: unknown
 ): ManifestValidationResult<RepoPlansManifestField> => {
   const issues: ManifestValidationIssue<RepoPlansManifestField>[] = []
 
@@ -109,18 +118,27 @@ export const validateRepoPlansManifest = (
       valid: false,
       issues: [
         { field: 'repository', message: 'Repository is required and must be a non-empty string' },
-        { field: 'generatedAt', message: 'Generated timestamp is required and must be a non-empty string' },
+        {
+          field: 'generatedAt',
+          message: 'Generated timestamp is required and must be a non-empty string',
+        },
         {
           field: 'totalPlans',
           message: 'Total plans is required and must be a non-negative integer',
         },
-        { field: 'plans', message: 'Plans is required and must contain valid plan metadata entries' },
+        {
+          field: 'plans',
+          message: 'Plans is required and must contain valid plan metadata entries',
+        },
       ],
     }
   }
 
   if (!isNonEmptyString(value.repository)) {
-    issues.push({ field: 'repository', message: 'Repository is required and must be a non-empty string' })
+    issues.push({
+      field: 'repository',
+      message: 'Repository is required and must be a non-empty string',
+    })
   }
 
   if (!isNonEmptyString(value.generatedAt)) {
@@ -161,7 +179,7 @@ export function assertValidRepoPlansManifest(value: unknown): asserts value is R
     throw new TypeError(
       `Invalid repository plans manifest payload: ${validationResult.issues
         .map((issue) => `${issue.field} (${issue.message})`)
-        .join(', ')}`,
+        .join(', ')}`
     )
   }
 }

@@ -5,13 +5,13 @@ import { buildPlanUrl, buildRepositoryUrl } from '../../../../src/utils/formatte
 describe('buildRepositoryUrl', () => {
   it('builds a GitHub repository URL from owner/repo id', () => {
     expect(buildRepositoryUrl('JuniMods/ImplPlanViewer')).toBe(
-      'https://github.com/JuniMods/ImplPlanViewer',
+      'https://github.com/JuniMods/ImplPlanViewer'
     )
   })
 
   it('normalizes whitespace and surrounding slashes', () => {
     expect(buildRepositoryUrl('  /JuniMods/ImplPlanViewer/  ')).toBe(
-      'https://github.com/JuniMods/ImplPlanViewer',
+      'https://github.com/JuniMods/ImplPlanViewer'
     )
   })
 
@@ -23,7 +23,7 @@ describe('buildRepositoryUrl', () => {
 
   it('supports custom base URLs and URL-encodes path segments', () => {
     expect(buildRepositoryUrl('My Org/Repo Name', 'https://example.com/')).toBe(
-      'https://example.com/My%20Org/Repo%20Name',
+      'https://example.com/My%20Org/Repo%20Name'
     )
   })
 })
@@ -31,7 +31,7 @@ describe('buildRepositoryUrl', () => {
 describe('buildPlanUrl', () => {
   it('builds a plan file URL with default branch and directory', () => {
     expect(buildPlanUrl('JuniMods/ImplPlanViewer', '001_add_authentication')).toBe(
-      'https://github.com/JuniMods/ImplPlanViewer/blob/main/implementation-plans/001_add_authentication.md',
+      'https://github.com/JuniMods/ImplPlanViewer/blob/main/implementation-plans/001_add_authentication.md'
     )
   })
 
@@ -40,9 +40,9 @@ describe('buildPlanUrl', () => {
       buildPlanUrl('JuniMods/ImplPlanViewer', 'plans/042_refactor_api.md', {
         branch: 'develop',
         plansDirectory: '/implementation-plans/',
-      }),
+      })
     ).toBe(
-      'https://github.com/JuniMods/ImplPlanViewer/blob/develop/implementation-plans/plans/042_refactor_api.md',
+      'https://github.com/JuniMods/ImplPlanViewer/blob/develop/implementation-plans/plans/042_refactor_api.md'
     )
   })
 
@@ -57,9 +57,9 @@ describe('buildPlanUrl', () => {
       buildPlanUrl('My Org/Repo Name', 'Plan 1', {
         branch: 'release/v1',
         plansDirectory: 'implementation plans',
-      }),
+      })
     ).toBe(
-      'https://github.com/My%20Org/Repo%20Name/blob/release/v1/implementation%20plans/Plan%201.md',
+      'https://github.com/My%20Org/Repo%20Name/blob/release/v1/implementation%20plans/Plan%201.md'
     )
   })
 })

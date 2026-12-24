@@ -82,7 +82,10 @@ const parseCheckboxes = (content) => {
 }
 
 const parseProposedChanges = (content) => {
-  const chunks = content.split(/^###\s+/gm).map((entry) => entry.trim()).filter(Boolean)
+  const chunks = content
+    .split(/^###\s+/gm)
+    .map((entry) => entry.trim())
+    .filter(Boolean)
   return chunks.map((chunk) => {
     const lines = chunk.split('\n')
     const heading = lines[0]?.replace(/^\d+\.\s*/, '').trim() ?? ''

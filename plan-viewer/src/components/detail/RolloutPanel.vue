@@ -9,7 +9,7 @@ const props = withDefaults(
   }>(),
   {
     plan: '',
-  },
+  }
 )
 
 const { render } = useMarkdown()
@@ -21,7 +21,7 @@ const normalizedPlan = computed(() => props.plan.trim())
 const hasPlan = computed(() => normalizedPlan.value.length > 0)
 
 const fallbackMessage = computed(() =>
-  hasPlan.value ? normalizedPlan.value : 'No rollout plan provided yet.',
+  hasPlan.value ? normalizedPlan.value : 'No rollout plan provided yet.'
 )
 
 const renderPlan = async (): Promise<void> => {
@@ -39,9 +39,13 @@ const renderPlan = async (): Promise<void> => {
   }
 }
 
-watch(normalizedPlan, () => {
-  void renderPlan()
-}, { immediate: true })
+watch(
+  normalizedPlan,
+  () => {
+    void renderPlan()
+  },
+  { immediate: true }
+)
 
 onServerPrefetch(renderPlan)
 </script>
@@ -50,7 +54,9 @@ onServerPrefetch(renderPlan)
   <section class="rollout-panel" data-testid="rollout-panel">
     <header class="rollout-panel__header">
       <h2 class="rollout-panel__title">Rollout</h2>
-      <p class="rollout-panel__subtitle">Deployment and release safeguards for this implementation.</p>
+      <p class="rollout-panel__subtitle">
+        Deployment and release safeguards for this implementation.
+      </p>
     </header>
 
     <!-- eslint-disable vue/no-v-html -->
@@ -61,7 +67,11 @@ onServerPrefetch(renderPlan)
       v-html="rolloutHtml"
     />
     <!-- eslint-enable vue/no-v-html -->
-    <p v-else class="rollout-panel__content rollout-panel__fallback" data-testid="rollout-panel-fallback">
+    <p
+      v-else
+      class="rollout-panel__content rollout-panel__fallback"
+      data-testid="rollout-panel-fallback"
+    >
       {{ fallbackMessage }}
     </p>
   </section>

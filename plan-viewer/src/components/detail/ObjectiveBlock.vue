@@ -19,7 +19,9 @@ const normalizedCurrentState = computed(() => (props.currentState ?? '').trim())
 
 const hasCurrentState = computed(() => normalizedCurrentState.value.length > 0)
 
-const objectiveFallback = computed(() => normalizedObjective.value || 'No problem/objective details available.')
+const objectiveFallback = computed(
+  () => normalizedObjective.value || 'No problem/objective details available.'
+)
 
 const renderSections = async (): Promise<void> => {
   objectiveHtml.value = ''
@@ -39,11 +41,15 @@ const renderSections = async (): Promise<void> => {
   }
 }
 
-watch([normalizedObjective, normalizedCurrentState], () => {
-  void renderSections()
-}, {
-  immediate: true,
-})
+watch(
+  [normalizedObjective, normalizedCurrentState],
+  () => {
+    void renderSections()
+  },
+  {
+    immediate: true,
+  }
+)
 
 onServerPrefetch(renderSections)
 </script>
@@ -59,11 +65,19 @@ onServerPrefetch(renderSections)
       data-testid="objective-content"
       v-html="objectiveHtml"
     />
-    <p v-else class="objective-block__panel objective-block__fallback" data-testid="objective-content-fallback">
+    <p
+      v-else
+      class="objective-block__panel objective-block__fallback"
+      data-testid="objective-content-fallback"
+    >
       {{ objectiveFallback }}
     </p>
 
-    <section v-if="hasCurrentState" class="objective-block__current-state" data-testid="current-state-block">
+    <section
+      v-if="hasCurrentState"
+      class="objective-block__current-state"
+      data-testid="current-state-block"
+    >
       <h3 class="objective-block__subtitle">Current State</h3>
 
       <div
@@ -73,7 +87,11 @@ onServerPrefetch(renderSections)
         v-html="currentStateHtml"
       />
       <!-- eslint-enable vue/no-v-html -->
-      <p v-else class="objective-block__panel objective-block__fallback" data-testid="current-state-content-fallback">
+      <p
+        v-else
+        class="objective-block__panel objective-block__fallback"
+        data-testid="current-state-content-fallback"
+      >
         {{ normalizedCurrentState }}
       </p>
     </section>

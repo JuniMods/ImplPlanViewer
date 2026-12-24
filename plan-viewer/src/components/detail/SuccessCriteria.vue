@@ -9,23 +9,23 @@ const props = withDefaults(
   }>(),
   {
     criteria: () => [],
-  },
+  }
 )
 
 const totalCriteria = computed(() => props.criteria.length)
 
 const completedCriteria = computed(
-  () => props.criteria.filter((criterion) => criterion.completed).length,
+  () => props.criteria.filter((criterion) => criterion.completed).length
 )
 
 const completionPercentage = computed(() =>
-  totalCriteria.value === 0 ? 0 : Math.round((completedCriteria.value / totalCriteria.value) * 100),
+  totalCriteria.value === 0 ? 0 : Math.round((completedCriteria.value / totalCriteria.value) * 100)
 )
 
 const progressLabel = computed(() =>
   totalCriteria.value === 0
     ? 'No success criteria available yet.'
-    : `${completedCriteria.value}/${totalCriteria.value} criteria complete (${completionPercentage.value}%)`,
+    : `${completedCriteria.value}/${totalCriteria.value} criteria complete (${completionPercentage.value}%)`
 )
 </script>
 
@@ -33,7 +33,9 @@ const progressLabel = computed(() =>
   <section class="success-criteria" data-testid="success-criteria">
     <header class="success-criteria__header">
       <h2 class="success-criteria__title">Success Criteria</h2>
-      <p class="success-criteria__progress" data-testid="success-criteria-progress">{{ progressLabel }}</p>
+      <p class="success-criteria__progress" data-testid="success-criteria-progress">
+        {{ progressLabel }}
+      </p>
     </header>
 
     <div

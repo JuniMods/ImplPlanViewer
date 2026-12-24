@@ -24,7 +24,7 @@ describe('RolloutPanel', () => {
         '- Roll out incrementally to 10%, 50%, then 100%',
         '',
         'Track metrics in [release dashboard](https://example.com/release) and keep `rollback` ready.',
-      ].join('\n'),
+      ].join('\n')
     )
 
     expect(html).toContain('data-testid="rollout-panel"')

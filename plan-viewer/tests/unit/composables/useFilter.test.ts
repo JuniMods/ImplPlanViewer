@@ -31,7 +31,7 @@ describe('useFilter composable', () => {
           replacedQueries.push(query)
           routeQuery.value = query as LocationQuery
         },
-      }),
+      })
     )
 
     await nextTick()
@@ -68,7 +68,7 @@ describe('useFilter composable', () => {
         replaceRouteQuery: (query) => {
           routeQuery.value = query as LocationQuery
         },
-      }),
+      })
     )
 
     routeQuery.value = {
@@ -97,7 +97,7 @@ describe('useFilter composable', () => {
       useFilter({
         syncWithUrl: false,
         replaceRouteQuery,
-      }),
+      })
     )
 
     filters?.applyFilters({ types: [PlanType.REFACTOR], searchQuery: 'parser' })

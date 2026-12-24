@@ -59,13 +59,17 @@ const summarizeRun = ({ run, jobs, maxDurationMinutes }) => {
     })(),
   }))
   const failedJobs = jobSummaries.filter(
-    (job) => !SUCCESS_CONCLUSIONS.has(String(job.conclusion ?? '').toLowerCase()),
+    (job) => !SUCCESS_CONCLUSIONS.has(String(job.conclusion ?? '').toLowerCase())
   )
 
   const warnings = []
-  if (durationMinutes !== null && Number.isFinite(maxDurationMinutes) && durationMinutes > maxDurationMinutes) {
+  if (
+    durationMinutes !== null &&
+    Number.isFinite(maxDurationMinutes) &&
+    durationMinutes > maxDurationMinutes
+  ) {
     warnings.push(
-      `Deployment duration ${durationMinutes} min exceeded threshold ${maxDurationMinutes} min.`,
+      `Deployment duration ${durationMinutes} min exceeded threshold ${maxDurationMinutes} min.`
     )
   }
 
@@ -92,9 +96,13 @@ const summarizeRun = ({ run, jobs, maxDurationMinutes }) => {
 
 const monitorLatestDeployment = async (options = {}) => {
   const token = options.token ?? process.env.GITHUB_TOKEN ?? ''
-  const repository = options.repository ?? process.env.GITHUB_REPOSITORY ?? process.env.REPOSITORY ?? ''
-  const workflowName = options.workflowName ?? process.env.MONITOR_WORKFLOW_NAME ?? 'Build and Deploy'
-  const maxDurationMinutes = Number(options.maxDurationMinutes ?? process.env.MAX_DEPLOY_DURATION_MINUTES ?? 15)
+  const repository =
+    options.repository ?? process.env.GITHUB_REPOSITORY ?? process.env.REPOSITORY ?? ''
+  const workflowName =
+    options.workflowName ?? process.env.MONITOR_WORKFLOW_NAME ?? 'Build and Deploy'
+  const maxDurationMinutes = Number(
+    options.maxDurationMinutes ?? process.env.MAX_DEPLOY_DURATION_MINUTES ?? 15
+  )
   const fetchImpl = options.fetchImpl ?? fetch
 
   const { owner, repo } = parseRepository(repository)

@@ -3,7 +3,10 @@ import { effectScope, nextTick, ref } from 'vue'
 
 import { useRouteSync } from '../../../src/composables/useRouteSync'
 
-const serializeState = (state: { params: Record<string, string>; query: Record<string, string> }): string => {
+const serializeState = (state: {
+  params: Record<string, string>
+  query: Record<string, string>
+}): string => {
   const params = Object.entries(state.params)
     .sort(([left], [right]) => left.localeCompare(right))
     .map(([key, value]) => `${key}:${value}`)
@@ -33,12 +36,14 @@ describe('useRouteSync composable', () => {
       query: { q: '' },
     })
 
-    const applyStoreStateToRoute = vi.fn((state: { params: Record<string, string>; query: Record<string, string> }) => {
-      routeState.value = {
-        params: { ...state.params },
-        query: { ...state.query },
+    const applyStoreStateToRoute = vi.fn(
+      (state: { params: Record<string, string>; query: Record<string, string> }) => {
+        routeState.value = {
+          params: { ...state.params },
+          query: { ...state.query },
+        }
       }
-    })
+    )
 
     const scope = effectScope()
     const sync = scope.run(() =>
@@ -56,7 +61,7 @@ describe('useRouteSync composable', () => {
         watchStore: storeState,
         serializeRouteState: serializeState,
         serializeStoreState: serializeState,
-      }),
+      })
     )
 
     await nextTick()
@@ -113,7 +118,7 @@ describe('useRouteSync composable', () => {
         watchStore: storeState,
         serializeRouteState: serializeState,
         serializeStoreState: serializeState,
-      }),
+      })
     )
 
     storeState.value = {

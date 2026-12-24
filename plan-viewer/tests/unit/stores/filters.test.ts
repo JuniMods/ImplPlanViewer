@@ -53,9 +53,9 @@ describe('filters store', () => {
     expect(store.completionMax).toBe(90)
 
     const withCompletion = plans.map((plan, index) => ({ ...plan, completion: index * 50 }))
-    expect(withCompletion.filter((plan) => store.filterFunction(plan)).map((plan) => plan.scope)).toEqual([
-      'ui',
-    ])
+    expect(
+      withCompletion.filter((plan) => store.filterFunction(plan)).map((plan) => plan.scope)
+    ).toEqual(['ui'])
   })
 
   it('applies URL query values and serializes back to URL query', () => {
@@ -63,8 +63,8 @@ describe('filters store', () => {
 
     store.applyFromUrlQuery(
       new URLSearchParams(
-        'type=feature&type=invalid&priority=high&scope=stores&completionMin=30&completionMax=80&q=auth',
-      ),
+        'type=feature&type=invalid&priority=high&scope=stores&completionMin=30&completionMax=80&q=auth'
+      )
     )
 
     expect(store.types).toEqual([PlanType.FEATURE])

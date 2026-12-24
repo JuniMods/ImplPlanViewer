@@ -43,7 +43,10 @@ const parseChangeBlock = (lines: string[]): Pick<ProposedChange, 'what' | 'why' 
 
     if (fieldMatch) {
       flush()
-      currentField = fieldMatch[1].toLowerCase() as keyof Pick<ProposedChange, 'what' | 'why' | 'how'>
+      currentField = fieldMatch[1].toLowerCase() as keyof Pick<
+        ProposedChange,
+        'what' | 'why' | 'how'
+      >
       buffer = [fieldMatch[2]]
       continue
     }

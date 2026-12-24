@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import { getPriorityBadgeStyle, getTypeBadgeStyle, type BadgeStyle } from '../../utils/formatters/badge'
+import {
+  getPriorityBadgeStyle,
+  getTypeBadgeStyle,
+  type BadgeStyle,
+} from '../../utils/formatters/badge'
 
 type PlanBadgeKind = 'type' | 'priority' | 'scope'
 

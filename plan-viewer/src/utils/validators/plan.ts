@@ -60,7 +60,7 @@ export function assertValidPlanMetadata(value: unknown): asserts value is PlanMe
     throw new TypeError(
       `Invalid plan metadata payload: ${validationResult.issues
         .map((issue) => `${issue.field} (${issue.message})`)
-        .join(', ')}`,
+        .join(', ')}`
     )
   }
 }

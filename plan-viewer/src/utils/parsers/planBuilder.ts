@@ -20,7 +20,7 @@ const hasExplicitScopeField = (content: string): boolean => {
 const inferScope = (
   content: string,
   frontmatterScope: string,
-  fallbackScope: string | undefined,
+  fallbackScope: string | undefined
 ): string => {
   if (hasExplicitScopeField(content)) {
     return frontmatterScope
@@ -38,9 +38,9 @@ const inferScope = (
   parseCheckboxes(sections.implementationSteps)
   parseCheckboxes(sections.successCriteria)
 
-  const inferredFromScopeAreas = [...scopeAreas]
-    .sort((a, b) => b.mentions - a.mentions || a.name.localeCompare(b.name))[0]
-    ?.name
+  const inferredFromScopeAreas = [...scopeAreas].sort(
+    (a, b) => b.mentions - a.mentions || a.name.localeCompare(b.name)
+  )[0]?.name
 
   if (inferredFromScopeAreas) {
     return inferredFromScopeAreas
@@ -56,7 +56,7 @@ const inferScope = (
 
 export const buildPlanMetadata = (
   content: string,
-  options: PlanBuilderOptions = {},
+  options: PlanBuilderOptions = {}
 ): PlanMetadata => {
   if (typeof content !== 'string') {
     throw new TypeError('Plan content must be a string')

@@ -78,7 +78,7 @@ const setupFiltersIntegration = async (path: string) => {
     useFilter({
       routeQuery: computed(() => router.currentRoute.value.query),
       replaceRouteQuery: (query) => router.replace({ query }),
-    }),
+    })
   )
 
   if (!filters) {
@@ -99,7 +99,9 @@ describe('filters integration', () => {
   })
 
   it('hydrates filters from URL query and applies them to plan data', async () => {
-    const { filters, plansStore } = await setupFiltersIntegration('/alpha?type=feature&scope=frontend&q=front')
+    const { filters, plansStore } = await setupFiltersIntegration(
+      '/alpha?type=feature&scope=frontend&q=front'
+    )
 
     const filtersStore = useFiltersStore()
     expect(filters.types.value).toEqual([PlanType.FEATURE])

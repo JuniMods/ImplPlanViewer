@@ -16,7 +16,7 @@ const props = withDefaults(
     compact: false,
     emptyMessage: '',
     showClearFilters: false,
-  },
+  }
 )
 
 const emit = defineEmits<{
@@ -58,7 +58,12 @@ const onClearFilters = (): void => {
         <PlanCard :plan="plan" :compact="compact" @click="onPlanClick(plan)" />
       </li>
     </ul>
-    <EmptyState v-else :filtered="showClearFilters" :message="emptyMessage" @clear="onClearFilters" />
+    <EmptyState
+      v-else
+      :filtered="showClearFilters"
+      :message="emptyMessage"
+      @clear="onClearFilters"
+    />
   </section>
 </template>
 

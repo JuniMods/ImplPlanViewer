@@ -18,24 +18,30 @@ const validateRepository = (repository, index, errors) => {
   const prefix = `repositories[${index}]`
   if (!Number.isFinite(repository.id)) errors.push(`${prefix}.id must be a number`)
   if (!isNonEmptyString(repository.name)) errors.push(`${prefix}.name must be a non-empty string`)
-  if (!isNonEmptyString(repository.fullName)) errors.push(`${prefix}.fullName must be a non-empty string`)
+  if (!isNonEmptyString(repository.fullName))
+    errors.push(`${prefix}.fullName must be a non-empty string`)
   if (!(repository.description === null || typeof repository.description === 'string')) {
     errors.push(`${prefix}.description must be null or string`)
   }
-  if (!isNonEmptyString(repository.htmlUrl)) errors.push(`${prefix}.htmlUrl must be a non-empty string`)
+  if (!isNonEmptyString(repository.htmlUrl))
+    errors.push(`${prefix}.htmlUrl must be a non-empty string`)
   if (!isNonEmptyString(repository.defaultBranch)) {
     errors.push(`${prefix}.defaultBranch must be a non-empty string`)
   }
   if (!isBoolean(repository.private)) errors.push(`${prefix}.private must be boolean`)
   if (!isBoolean(repository.archived)) errors.push(`${prefix}.archived must be boolean`)
   if (!isBoolean(repository.disabled)) errors.push(`${prefix}.disabled must be boolean`)
-  if (!Array.isArray(repository.topics) || !repository.topics.every((topic) => typeof topic === 'string')) {
+  if (
+    !Array.isArray(repository.topics) ||
+    !repository.topics.every((topic) => typeof topic === 'string')
+  ) {
     errors.push(`${prefix}.topics must be an array of strings`)
   }
   if (!isNonNegativeInteger(repository.planCount)) {
     errors.push(`${prefix}.planCount must be a non-negative integer`)
   }
-  if (!isNonEmptyString(repository.updatedAt)) errors.push(`${prefix}.updatedAt must be a non-empty string`)
+  if (!isNonEmptyString(repository.updatedAt))
+    errors.push(`${prefix}.updatedAt must be a non-empty string`)
 }
 
 const validatePlanMetadata = (plan, index, repository, errors) => {
@@ -59,7 +65,8 @@ const validateManifests = ({ dataDir = 'plan-viewer/src/data' } = {}) => {
   }
 
   const repositoriesManifest = readJson(repositoriesPath)
-  if (!isNonEmptyString(repositoriesManifest.version)) errors.push('repositories.version must be a non-empty string')
+  if (!isNonEmptyString(repositoriesManifest.version))
+    errors.push('repositories.version must be a non-empty string')
   if (!isNonEmptyString(repositoriesManifest.generatedAt)) {
     errors.push('repositories.generatedAt must be a non-empty string')
   }
@@ -121,7 +128,7 @@ const validateManifests = ({ dataDir = 'plan-viewer/src/data' } = {}) => {
     }
 
     repoManifest.plans.forEach((plan, planIndex) =>
-      validatePlanMetadata(plan, planIndex, repository.fullName, errors),
+      validatePlanMetadata(plan, planIndex, repository.fullName, errors)
     )
   }
 

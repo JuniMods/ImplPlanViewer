@@ -80,7 +80,7 @@ export const useSearch = (options: UseSearchOptions = {}): UseSearchResult => {
   stopHandles.push(
     watch(query, (nextQuery) => {
       scheduleQuery(nextQuery)
-    }),
+    })
   )
 
   stopHandles.push(
@@ -92,7 +92,7 @@ export const useSearch = (options: UseSearchOptions = {}): UseSearchResult => {
       if (pendingQuery !== null && pendingQuery !== nextQuery) {
         clearDebounce()
       }
-    }),
+    })
   )
 
   const cleanup = (): void => {

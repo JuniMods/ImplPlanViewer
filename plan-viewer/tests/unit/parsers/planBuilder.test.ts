@@ -56,7 +56,9 @@ describe('buildPlanMetadata', () => {
   })
 
   it('uses fallback values and validates input type', () => {
-    expect(() => buildPlanMetadata(42 as unknown as string)).toThrow('Plan content must be a string')
+    expect(() => buildPlanMetadata(42 as unknown as string)).toThrow(
+      'Plan content must be a string'
+    )
 
     const result = buildPlanMetadata('# Implementation Plan: Demo', {
       fallback: {
@@ -86,7 +88,7 @@ describe('buildPlanMetadata', () => {
         fallback: {
           scope: 'Design System',
         },
-      },
+      }
     )
 
     expect(result.scope).toBe('Design System')

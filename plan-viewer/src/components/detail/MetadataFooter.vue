@@ -12,11 +12,11 @@ const props = withDefaults(
   }>(),
   {
     generatedAt: '',
-  },
+  }
 )
 
 const planRecord = computed<Record<string, unknown>>(
-  () => props.plan as unknown as Record<string, unknown>,
+  () => props.plan as unknown as Record<string, unknown>
 )
 
 const getStringField = (keys: string[]): string => {
@@ -58,8 +58,8 @@ const sourceUrl = computed(() => {
   return props.repository.htmlUrl
 })
 
-const createdDate = computed(() =>
-  formatDate(getStringField(['createdAt', 'created', 'firstCommitAt'])) || 'Unknown',
+const createdDate = computed(
+  () => formatDate(getStringField(['createdAt', 'created', 'firstCommitAt'])) || 'Unknown'
 )
 
 const updatedDate = computed(() => {
@@ -67,8 +67,10 @@ const updatedDate = computed(() => {
   return explicit || formatDate(props.repository.updatedAt) || 'Unknown'
 })
 
-const generatedDate = computed(() =>
-  formatDate(props.generatedAt || getStringField(['generatedAt', 'manifestGeneratedAt'])) || 'Unknown',
+const generatedDate = computed(
+  () =>
+    formatDate(props.generatedAt || getStringField(['generatedAt', 'manifestGeneratedAt'])) ||
+    'Unknown'
 )
 </script>
 

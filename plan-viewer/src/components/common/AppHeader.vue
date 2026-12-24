@@ -95,7 +95,7 @@ watch(
   (nextRepository) => {
     selectedRepository.value = nextRepository?.fullName ?? ''
   },
-  { immediate: true },
+  { immediate: true }
 )
 
 watch(query, () => {

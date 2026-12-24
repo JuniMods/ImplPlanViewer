@@ -13,7 +13,10 @@ const readJson = (filename: string): unknown => {
 }
 
 const repositoryToMockFilename = (repository: string): string =>
-  `${repository.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}-plans.mock.json`
+  `${repository
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')}-plans.mock.json`
 
 describe('mock manifests in public/data', () => {
   it('contains a valid repositories mock manifest', () => {

@@ -16,7 +16,9 @@ const detailMessage = computed(() => {
     <p class="error-view__copy">
       The viewer could not load required data or encountered an unexpected application error.
     </p>
-    <p v-if="detailMessage" class="error-view__details" data-testid="error-view-details">{{ detailMessage }}</p>
+    <p v-if="detailMessage" class="error-view__details" data-testid="error-view-details">
+      {{ detailMessage }}
+    </p>
     <a href="/" class="error-view__link" data-testid="error-view-home-link">← Back to plans</a>
   </section>
 </template>

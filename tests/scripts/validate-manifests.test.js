@@ -71,8 +71,17 @@ test('validateManifests warns about orphan manifest files', () => {
   fs.mkdirSync(outputDir, { recursive: true })
   fs.writeFileSync(
     path.join(outputDir, 'repositories.json'),
-    JSON.stringify({ version: '1.0.0', generatedAt: '2026-01-01T00:00:00.000Z', totalRepositories: 0, repositories: [] }, null, 2),
-    'utf8',
+    JSON.stringify(
+      {
+        version: '1.0.0',
+        generatedAt: '2026-01-01T00:00:00.000Z',
+        totalRepositories: 0,
+        repositories: [],
+      },
+      null,
+      2
+    ),
+    'utf8'
   )
   fs.writeFileSync(path.join(outputDir, 'orphan-plans.json'), '{}', 'utf8')
 

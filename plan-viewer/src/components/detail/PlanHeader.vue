@@ -9,7 +9,9 @@ const props = defineProps<{
   repository: Repository
 }>()
 
-const planRecord = computed<Record<string, unknown>>(() => props.plan as unknown as Record<string, unknown>)
+const planRecord = computed<Record<string, unknown>>(
+  () => props.plan as unknown as Record<string, unknown>
+)
 
 const getStringField = (keys: string[]): string => {
   for (const key of keys) {
@@ -58,7 +60,14 @@ const scopeValues = computed(() => {
 const sourcePath = computed(() => getStringField(['path', 'sourcePath', 'filePath']))
 
 const sourceUrl = computed(() => {
-  const direct = getStringField(['sourceUrl', 'sourceFileUrl', 'fileUrl', 'githubUrl', 'url', 'htmlUrl'])
+  const direct = getStringField([
+    'sourceUrl',
+    'sourceFileUrl',
+    'fileUrl',
+    'githubUrl',
+    'url',
+    'htmlUrl',
+  ])
   if (direct) {
     return direct
   }
@@ -95,7 +104,12 @@ const copyLink = async (): Promise<void> => {
       <a class="plan-header__back-link" href="/" data-testid="plan-header-back">← Back to Index</a>
 
       <div class="plan-header__actions">
-        <button type="button" class="plan-header__copy-button" data-testid="plan-header-copy" @click="copyLink">
+        <button
+          type="button"
+          class="plan-header__copy-button"
+          data-testid="plan-header-copy"
+          @click="copyLink"
+        >
           Copy Link
         </button>
         <a
@@ -133,7 +147,13 @@ const copyLink = async (): Promise<void> => {
     </div>
 
     <p class="plan-header__copy-status" aria-live="polite">
-      {{ copyState === 'copied' ? 'Link copied.' : copyState === 'failed' ? 'Unable to copy link.' : '' }}
+      {{
+        copyState === 'copied'
+          ? 'Link copied.'
+          : copyState === 'failed'
+            ? 'Unable to copy link.'
+            : ''
+      }}
     </p>
   </header>
 </template>

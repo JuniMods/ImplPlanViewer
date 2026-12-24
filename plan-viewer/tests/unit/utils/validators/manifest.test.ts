@@ -112,7 +112,9 @@ describe('manifest validator', () => {
   })
 
   it('throws in assert mode when repositories manifest is invalid', () => {
-    expect(() => assertValidRepositoriesManifest(null)).toThrow('Invalid repositories manifest payload')
+    expect(() => assertValidRepositoriesManifest(null)).toThrow(
+      'Invalid repositories manifest payload'
+    )
   })
 
   it('accepts valid repository plans manifest', () => {
@@ -164,7 +166,7 @@ describe('manifest validator', () => {
 
   it('throws in assert mode when repository plans manifest is invalid', () => {
     expect(() => assertValidRepoPlansManifest(undefined)).toThrow(
-      'Invalid repository plans manifest payload',
+      'Invalid repository plans manifest payload'
     )
   })
 

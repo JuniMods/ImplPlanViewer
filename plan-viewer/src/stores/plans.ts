@@ -25,13 +25,15 @@ export const usePlansStore = defineStore('plans', {
     repositories: (state): string[] => Object.keys(state.byRepository).sort(),
 
     currentPlans: (state): PlanMetadata[] =>
-      state.currentRepository ? state.byRepository[state.currentRepository] ?? [] : [],
+      state.currentRepository ? (state.byRepository[state.currentRepository] ?? []) : [],
 
     totalPlans: (state): number =>
       Object.values(state.byRepository).reduce((total, plans) => total + plans.length, 0),
 
-    plansByRepository: (state) => (repository: string): PlanMetadata[] =>
-      state.byRepository[repository] ?? [],
+    plansByRepository:
+      (state) =>
+      (repository: string): PlanMetadata[] =>
+        state.byRepository[repository] ?? [],
   },
 
   actions: {

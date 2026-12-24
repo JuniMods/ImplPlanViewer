@@ -18,7 +18,7 @@ const props = withDefaults(defineProps<LoadingSpinnerProps>(), {
 })
 
 const normalizedSkeletonLines = computed(() =>
-  Math.max(1, Math.floor(Number.isFinite(props.skeletonLines) ? props.skeletonLines : 1)),
+  Math.max(1, Math.floor(Number.isFinite(props.skeletonLines) ? props.skeletonLines : 1))
 )
 </script>
 

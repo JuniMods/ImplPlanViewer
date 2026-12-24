@@ -4,14 +4,16 @@ import { describe, expect, it } from 'vitest'
 
 import ErrorBoundary from '../../../src/components/common/ErrorBoundary.vue'
 
-const renderBoundary = async (template = '<ErrorBoundary><div data-testid="safe-content">Safe</div></ErrorBoundary>') =>
+const renderBoundary = async (
+  template = '<ErrorBoundary><div data-testid="safe-content">Safe</div></ErrorBoundary>'
+) =>
   renderToString(
     createSSRApp(
       defineComponent({
         components: { ErrorBoundary },
         template,
-      }),
-    ),
+      })
+    )
   )
 
 describe('ErrorBoundary', () => {

@@ -9,14 +9,17 @@ describe('analytics utilities', () => {
   })
 
   it('enables analytics only when explicitly configured', () => {
-    expect(getAnalyticsConfig({ VITE_ANALYTICS_ENABLED: 'true', VITE_ANALYTICS_MEASUREMENT_ID: 'G-123' })).toEqual({
+    expect(
+      getAnalyticsConfig({ VITE_ANALYTICS_ENABLED: 'true', VITE_ANALYTICS_MEASUREMENT_ID: 'G-123' })
+    ).toEqual({
       enabled: true,
       measurementId: 'G-123',
     })
 
-    expect(getAnalyticsConfig({ VITE_ANALYTICS_ENABLED: 'true', VITE_ANALYTICS_MEASUREMENT_ID: '' }).enabled).toBe(
-      false,
-    )
+    expect(
+      getAnalyticsConfig({ VITE_ANALYTICS_ENABLED: 'true', VITE_ANALYTICS_MEASUREMENT_ID: '' })
+        .enabled
+    ).toBe(false)
   })
 
   it('registers page-view tracking when gtag is available', () => {

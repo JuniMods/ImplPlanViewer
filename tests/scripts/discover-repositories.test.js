@@ -1,10 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 
-const {
-  discoverRepositories,
-  parseCsv,
-} = require('../../scripts/discover-repositories.js')
+const { discoverRepositories, parseCsv } = require('../../scripts/discover-repositories.js')
 
 test('parseCsv trims and removes empty values', () => {
   assert.deepEqual(parseCsv('a, b ,,c'), ['a', 'b', 'c'])
@@ -46,7 +43,10 @@ test('discovers repositories in topic mode and keeps only repos with plans', asy
         ],
       },
     ],
-    ['https://api.github.com/repos/JuniMods/Alpha/contents/implementation-plans', [{ type: 'file' }]],
+    [
+      'https://api.github.com/repos/JuniMods/Alpha/contents/implementation-plans',
+      [{ type: 'file' }],
+    ],
     ['https://api.github.com/repos/JuniMods/Beta/contents/implementation-plans', null],
   ])
 
@@ -148,10 +148,7 @@ test('applies include and exclude filters before checking plans directory', asyn
 
     assert.equal(result.count, 1)
     assert.equal(result.repositories[0].fullName, 'JuniMods/Alpha')
-    assert.equal(
-      calls.filter((url) => url.includes('/contents/implementation-plans')).length,
-      1,
-    )
+    assert.equal(calls.filter((url) => url.includes('/contents/implementation-plans')).length, 1)
   } finally {
     global.fetch = originalFetch
   }

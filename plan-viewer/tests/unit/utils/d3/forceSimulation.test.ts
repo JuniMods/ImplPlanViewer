@@ -57,7 +57,7 @@ describe('createForceSimulation', () => {
         height: 360,
         nodes,
         links,
-      }),
+      })
     ).toThrow('Force simulation width must be a finite number greater than zero')
   })
 
@@ -68,7 +68,7 @@ describe('createForceSimulation', () => {
         height: 360,
         nodes: [{ ...nodes[0], radius: 0 }, nodes[1]],
         links,
-      }),
+      })
     ).toThrow('Invalid graph node payload')
   })
 })

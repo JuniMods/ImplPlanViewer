@@ -32,7 +32,10 @@ export interface StoreInitializationResult {
 
 export const loadBundledManifestPayloads = (): unknown[] => {
   const srcData = import.meta.glob<unknown>('../data/**/*.json', { eager: true, import: 'default' })
-  const rootData = import.meta.glob<unknown>('../../data/**/*.json', { eager: true, import: 'default' })
+  const rootData = import.meta.glob<unknown>('../../data/**/*.json', {
+    eager: true,
+    import: 'default',
+  })
 
   return [...Object.values(srcData), ...Object.values(rootData)]
 }
@@ -46,7 +49,9 @@ export const extractBundledManifests = (payloads: unknown[]): BundledManifestExt
   for (const payload of payloads) {
     if (isValidRepositoriesManifest(payload)) {
       if (repositoriesManifest !== null) {
-        repositoryIssues.push('Multiple repositories manifests detected; using the first valid manifest')
+        repositoryIssues.push(
+          'Multiple repositories manifests detected; using the first valid manifest'
+        )
         continue
       }
 
@@ -92,7 +97,7 @@ export const extractBundledManifests = (payloads: unknown[]): BundledManifestExt
 
 export const initializeStoresFromBundledManifests = (
   pinia: Pinia,
-  payloads: unknown[] = loadBundledManifestPayloads(),
+  payloads: unknown[] = loadBundledManifestPayloads()
 ): StoreInitializationResult => {
   const repositoriesStore = useRepositoriesStore(pinia)
   const plansStore = usePlansStore(pinia)
