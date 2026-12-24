@@ -1,0 +1,57 @@
+name: Checks
+
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    # Required status check for main. Update the branch protection when renaming.
+    name: Quality checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: plan-viewer/package-lock.json
+
+      - name: Install dependencies
+        id: install
+        run: npm ci
+        working-directory: plan-viewer
+
+      # Run every check even if an earlier one failed, so one run reports all problems.
+      - name: Lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run lint
+
+      - name: Check formatting
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run format
+
+      - name: Test pipeline scripts
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run test:pipeline
+
+      - name: Test app
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run test:app
+
+      - name: Build app
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run build

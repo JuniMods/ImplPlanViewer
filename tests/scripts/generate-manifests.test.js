@@ -1,6 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
+const os = require('node:os')
 const path = require('node:path')
 
 const {
@@ -9,10 +10,10 @@ const {
   repositoryToFilename,
 } = require('../../scripts/generate-manifests.js')
 
-const outputDir = path.join(process.cwd(), 'tests', 'scripts', 'output-manifests')
-
-const cleanOutput = () => {
-  fs.rmSync(outputDir, { recursive: true, force: true })
+const createOutputDir = (t) => {
+  const outputDir = fs.mkdtempSync(path.join(os.tmpdir(), 'generate-manifests-'))
+  t.after(() => fs.rmSync(outputDir, { recursive: true, force: true }))
+  return outputDir
 }
 
 test('repositoryToFilename creates deterministic file names', () => {
@@ -22,8 +23,8 @@ test('repositoryToFilename creates deterministic file names', () => {
   )
 })
 
-test('generateManifests writes repository and per-repository manifest files', () => {
-  cleanOutput()
+test('generateManifests writes repository and per-repository manifest files', (t) => {
+  const outputDir = createOutputDir(t)
 
   const result = generateManifests({
     outputDir,
