@@ -48,13 +48,20 @@ const renderSections = async (): Promise<void> => {
   }
 }
 
-watch([normalizedWhat, normalizedWhy, normalizedHow], () => {
-  void renderSections()
-}, { immediate: true })
+watch(
+  [normalizedWhat, normalizedWhy, normalizedHow],
+  () => {
+    void renderSections()
+  },
+  { immediate: true }
+)
 
-watch(() => props.index, (nextIndex) => {
-  isOpen.value = nextIndex === 0
-})
+watch(
+  () => props.index,
+  (nextIndex) => {
+    isOpen.value = nextIndex === 0
+  }
+)
 
 const onToggle = (event: Event): void => {
   const details = event.currentTarget
@@ -85,7 +92,9 @@ onServerPrefetch(renderSections)
             v-html="whatHtml"
           />
           <!-- eslint-enable vue/no-v-html -->
-          <p v-else class="ai-intent-card__panel-body ai-intent-card__fallback">{{ normalizedWhat || 'No details provided.' }}</p>
+          <p v-else class="ai-intent-card__panel-body ai-intent-card__fallback">
+            {{ normalizedWhat || 'No details provided.' }}
+          </p>
         </section>
 
         <section class="ai-intent-card__section" data-testid="ai-intent-why">
@@ -98,7 +107,9 @@ onServerPrefetch(renderSections)
             v-html="whyHtml"
           />
           <!-- eslint-enable vue/no-v-html -->
-          <p v-else class="ai-intent-card__panel-body ai-intent-card__fallback">{{ normalizedWhy || 'No details provided.' }}</p>
+          <p v-else class="ai-intent-card__panel-body ai-intent-card__fallback">
+            {{ normalizedWhy || 'No details provided.' }}
+          </p>
         </section>
 
         <section class="ai-intent-card__section" data-testid="ai-intent-how">
@@ -111,7 +122,9 @@ onServerPrefetch(renderSections)
             v-html="howHtml"
           />
           <!-- eslint-enable vue/no-v-html -->
-          <p v-else class="ai-intent-card__panel-body ai-intent-card__fallback">{{ normalizedHow || 'No details provided.' }}</p>
+          <p v-else class="ai-intent-card__panel-body ai-intent-card__fallback">
+            {{ normalizedHow || 'No details provided.' }}
+          </p>
         </section>
       </div>
     </details>

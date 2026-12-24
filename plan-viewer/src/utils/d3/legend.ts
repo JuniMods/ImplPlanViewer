@@ -10,10 +10,7 @@ export interface ScopeImpactLegendItem {
   swatchModifier: 'plan' | 'add' | 'modify' | 'remove'
 }
 
-const createLegendNode = (
-  type: GraphNodeType,
-  changeType?: ScopeAreaChangeType,
-): GraphNode => ({
+const createLegendNode = (type: GraphNodeType, changeType?: ScopeAreaChangeType): GraphNode => ({
   id: `${type}-${changeType ?? 'default'}`,
   label: 'Legend item',
   type,
@@ -53,4 +50,8 @@ export const SCOPE_IMPACT_LEGEND_ITEMS: ScopeImpactLegendItem[] = [
   },
 ]
 
-export const SCOPE_IMPACT_MAP_CONTROL_HINTS: string[] = ['Drag nodes', 'Scroll to zoom', 'Drag canvas to pan']
+export const SCOPE_IMPACT_MAP_CONTROL_HINTS: string[] = [
+  'Drag nodes',
+  'Scroll to zoom',
+  'Drag canvas to pan',
+]

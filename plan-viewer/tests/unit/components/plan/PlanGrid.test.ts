@@ -14,13 +14,18 @@ type PlanGridTestPlan = PlanMetadata & {
   completion?: number
 }
 
-const renderGrid = async (plans: PlanGridTestPlan[], emptyMessage = '', showClearFilters = false) => {
+const renderGrid = async (
+  plans: PlanGridTestPlan[],
+  emptyMessage = '',
+  showClearFilters = false
+) => {
   const root = defineComponent({
     components: { PlanGrid },
     setup() {
       return { plans, emptyMessage, showClearFilters }
     },
-    template: '<PlanGrid :plans="plans" :empty-message="emptyMessage" :show-clear-filters="showClearFilters" />',
+    template:
+      '<PlanGrid :plans="plans" :empty-message="emptyMessage" :show-clear-filters="showClearFilters" />',
   })
 
   return renderToString(createSSRApp(root))

@@ -23,7 +23,7 @@ describe('truncateText', () => {
 
   it('applies maxLines and maxChars together', () => {
     expect(truncateText('first line\nsecond line\nthird line', { maxLines: 2, maxChars: 12 })).toBe(
-      'first line…',
+      'first line…'
     )
   })
 

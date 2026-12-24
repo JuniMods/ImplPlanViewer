@@ -25,7 +25,7 @@ describe('LoadingSpinner', () => {
 
   it('renders skeleton mode and guards against invalid skeleton line counts', async () => {
     const html = await renderSpinner(
-      '<LoadingSpinner variant="skeleton" :skeleton-lines="0" label="Fetching plans" />',
+      '<LoadingSpinner variant="skeleton" :skeleton-lines="0" label="Fetching plans" />'
     )
 
     expect(html).toContain('data-testid="loading-skeleton"')

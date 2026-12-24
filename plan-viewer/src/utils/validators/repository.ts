@@ -65,8 +65,14 @@ export const validateRepository = (value: unknown): RepositoryValidationResult =
         { field: 'archived', message: 'Archived flag is required and must be a boolean' },
         { field: 'disabled', message: 'Disabled flag is required and must be a boolean' },
         { field: 'topics', message: 'Topics is required and must be an array of strings' },
-        { field: 'planCount', message: 'Plan count is required and must be a non-negative integer' },
-        { field: 'updatedAt', message: 'Updated timestamp is required and must be a non-empty string' },
+        {
+          field: 'planCount',
+          message: 'Plan count is required and must be a non-negative integer',
+        },
+        {
+          field: 'updatedAt',
+          message: 'Updated timestamp is required and must be a non-empty string',
+        },
       ],
     }
   }
@@ -80,15 +86,24 @@ export const validateRepository = (value: unknown): RepositoryValidationResult =
   }
 
   if (!isNonEmptyString(value.fullName)) {
-    issues.push({ field: 'fullName', message: 'Full name is required and must be a non-empty string' })
+    issues.push({
+      field: 'fullName',
+      message: 'Full name is required and must be a non-empty string',
+    })
   }
 
   if (!(value.description === null || typeof value.description === 'string')) {
-    issues.push({ field: 'description', message: 'Description is required and must be null or a string' })
+    issues.push({
+      field: 'description',
+      message: 'Description is required and must be null or a string',
+    })
   }
 
   if (!isNonEmptyString(value.htmlUrl) || !isValidHttpUrl(value.htmlUrl)) {
-    issues.push({ field: 'htmlUrl', message: 'HTML URL is required and must be a valid http(s) URL' })
+    issues.push({
+      field: 'htmlUrl',
+      message: 'HTML URL is required and must be a valid http(s) URL',
+    })
   }
 
   if (!isNonEmptyString(value.defaultBranch)) {
@@ -134,7 +149,8 @@ export const validateRepository = (value: unknown): RepositoryValidationResult =
   }
 }
 
-export const isValidRepository = (value: unknown): value is Repository => validateRepository(value).valid
+export const isValidRepository = (value: unknown): value is Repository =>
+  validateRepository(value).valid
 
 export function assertValidRepository(value: unknown): asserts value is Repository {
   const validationResult = validateRepository(value)
@@ -142,7 +158,7 @@ export function assertValidRepository(value: unknown): asserts value is Reposito
     throw new TypeError(
       `Invalid repository payload: ${validationResult.issues
         .map((issue) => `${issue.field} (${issue.message})`)
-        .join(', ')}`,
+        .join(', ')}`
     )
   }
 }
@@ -152,7 +168,10 @@ export const validateRepositoryList = (value: unknown): RepositoryListValidation
     return {
       valid: false,
       issues: [
-        { field: 'repositories', message: 'Repositories is required and must be a valid repository list' },
+        {
+          field: 'repositories',
+          message: 'Repositories is required and must be a valid repository list',
+        },
       ],
     }
   }
@@ -195,8 +214,11 @@ export function assertValidRepositoryList(value: unknown): asserts value is Repo
   if (!validationResult.valid) {
     throw new TypeError(
       `Invalid repository list payload: ${validationResult.issues
-        .map((issue) => `${issue.field}${typeof issue.index === 'number' ? `@${issue.index}` : ''} (${issue.message})`)
-        .join(', ')}`,
+        .map(
+          (issue) =>
+            `${issue.field}${typeof issue.index === 'number' ? `@${issue.index}` : ''} (${issue.message})`
+        )
+        .join(', ')}`
     )
   }
 }

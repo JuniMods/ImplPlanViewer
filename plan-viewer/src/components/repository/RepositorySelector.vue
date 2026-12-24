@@ -11,7 +11,7 @@ const props = withDefaults(
   }>(),
   {
     disabled: false,
-  },
+  }
 )
 
 const emit = defineEmits<{
@@ -27,7 +27,7 @@ const inputValue = computed({
 })
 
 const inputPlaceholder = computed(() =>
-  props.repositories.length === 0 ? 'No repositories available' : 'Select repository',
+  props.repositories.length === 0 ? 'No repositories available' : 'Select repository'
 )
 
 const isDisabled = computed(() => props.disabled || props.repositories.length === 0)
@@ -82,7 +82,7 @@ watch(
       emit('update:modelValue', normalized)
     }
   },
-  { immediate: true },
+  { immediate: true }
 )
 </script>
 
@@ -129,5 +129,4 @@ watch(
 .repository-selector__input:hover {
   border-color: var(--border-strong);
 }
-
 </style>

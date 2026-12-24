@@ -4,7 +4,10 @@ import { describe, expect, it } from 'vitest'
 
 import ObjectiveBlock from '../../../../src/components/detail/ObjectiveBlock.vue'
 
-const renderBlock = async (props: { objective: string; currentState?: string }): Promise<string> => {
+const renderBlock = async (props: {
+  objective: string
+  currentState?: string
+}): Promise<string> => {
   const root = defineComponent({
     components: { ObjectiveBlock },
     setup() {

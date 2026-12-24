@@ -5,10 +5,7 @@ const os = require('node:os')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 
-const {
-  discoverRepositories,
-  parseCsv,
-} = require('../../scripts/discover-repositories.js')
+const { discoverRepositories, parseCsv } = require('../../scripts/discover-repositories.js')
 
 const API = 'https://api.github.com'
 const ORG_LIST_URL = `${API}/orgs/JuniMods/repos?type=all&per_page=100&page=1`
@@ -200,7 +197,10 @@ test('including a private repository does not approve it', async (t) => {
 
 test('excluding wins over approving', async (t) => {
   mockGitHub(t, {
-    [ORG_LIST_URL]: [createPrivateRepository('JuniMods/Approved'), createRepository('JuniMods/Alpha')],
+    [ORG_LIST_URL]: [
+      createPrivateRepository('JuniMods/Approved'),
+      createRepository('JuniMods/Alpha'),
+    ],
     [plansUrl('JuniMods/Approved')]: PLANS,
     [plansUrl('JuniMods/Alpha')]: PLANS,
   })
@@ -229,7 +229,7 @@ test('fails when an approved repository is not visible to the token', async (t) 
 
   await assert.rejects(
     discover({ allowPrivateRepos: ['JuniMods/Approved'] }),
-    /JuniMods\/Approved is not accessible/,
+    /JuniMods\/Approved is not accessible/
   )
 })
 
@@ -318,7 +318,7 @@ test('uses the last push as update date', async (t) => {
     [
       ['JuniMods/Beta', '2026-01-03T00:00:00Z'],
       ['JuniMods/Alpha', '2026-01-02T00:00:00Z'],
-    ],
+    ]
   )
 })
 
@@ -343,7 +343,7 @@ globalThis.fetch = async (url) => ({
   status: url in routes ? 200 : 404,
   json: async () => routes[url],
   text: async () => '',
-})`,
+})`
   )
   const outputFile = path.join(directory, 'output')
 
@@ -358,14 +358,14 @@ globalThis.fetch = async (url) => ({
         ALLOW_PRIVATE_REPOS: 'JuniMods/Approved',
         GITHUB_OUTPUT: outputFile,
       },
-    },
+    }
   )
   const outputs = Object.fromEntries(
     fs
       .readFileSync(outputFile, 'utf8')
       .trim()
       .split('\n')
-      .map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]),
+      .map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)])
   )
 
   assert.equal(status, 0)
@@ -380,11 +380,11 @@ globalThis.fetch = async (url) => ({
 test('deploy workflow approves only JuniMods/JuniMods by default', () => {
   const workflow = fs.readFileSync(
     path.join(__dirname, '../../.github/workflows/build-and-deploy.yml'),
-    'utf8',
+    'utf8'
   )
 
   assert.match(
     workflow,
-    /ALLOW_PRIVATE_REPOS: \$\{\{ vars\.IMPLPLAN_ALLOW_PRIVATE_REPOS \|\| 'JuniMods\/JuniMods' \}\}/,
+    /ALLOW_PRIVATE_REPOS: \$\{\{ vars\.IMPLPLAN_ALLOW_PRIVATE_REPOS \|\| 'JuniMods\/JuniMods' \}\}/
   )
 })

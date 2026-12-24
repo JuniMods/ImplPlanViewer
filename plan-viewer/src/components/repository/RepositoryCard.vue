@@ -11,7 +11,7 @@ const props = withDefaults(
   }>(),
   {
     compact: false,
-  },
+  }
 )
 
 const hasRepository = computed(() => props.repository !== null)
@@ -21,7 +21,9 @@ const repositoryDescription = computed(() => {
   return description?.length ? description : 'No description provided.'
 })
 
-const repositoryTopics = computed(() => props.repository?.topics.filter((topic) => topic.trim().length > 0) ?? [])
+const repositoryTopics = computed(
+  () => props.repository?.topics.filter((topic) => topic.trim().length > 0) ?? []
+)
 
 const updatedAt = computed(() => formatDate(props.repository?.updatedAt))
 
@@ -29,7 +31,11 @@ const visibilityLabel = computed(() => (props.repository?.private ? 'Private' : 
 </script>
 
 <template>
-  <article class="repository-card" :class="{ 'repository-card--compact': compact }" data-testid="repository-card">
+  <article
+    class="repository-card"
+    :class="{ 'repository-card--compact': compact }"
+    data-testid="repository-card"
+  >
     <template v-if="hasRepository && repository">
       <header class="repository-card__header">
         <h2 class="repository-card__name">{{ repository.name }}</h2>
@@ -64,7 +70,12 @@ const visibilityLabel = computed(() => (props.repository?.private ? 'Private' : 
         <li v-for="topic in repositoryTopics" :key="topic">{{ topic }}</li>
       </ul>
 
-      <a :href="repository.htmlUrl" target="_blank" rel="noreferrer noopener" class="repository-card__link">
+      <a
+        :href="repository.htmlUrl"
+        target="_blank"
+        rel="noreferrer noopener"
+        class="repository-card__link"
+      >
         Open repository
       </a>
     </template>

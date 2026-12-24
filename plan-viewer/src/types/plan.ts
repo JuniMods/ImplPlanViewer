@@ -60,8 +60,7 @@ export const ScopeAreaChangeType = {
   REMOVE: 'remove',
 } as const
 
-export type ScopeAreaChangeType =
-  (typeof ScopeAreaChangeType)[keyof typeof ScopeAreaChangeType]
+export type ScopeAreaChangeType = (typeof ScopeAreaChangeType)[keyof typeof ScopeAreaChangeType]
 
 export interface ScopeArea {
   name: string

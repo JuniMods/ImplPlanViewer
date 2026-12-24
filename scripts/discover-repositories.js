@@ -92,7 +92,7 @@ const fetchTopicRepositories = async ({ token, org, topic }) => {
     const query = encodeURIComponent(`topic:${topic} org:${org} archived:false`)
     const data = await requestJson(
       `${API_BASE_URL}/search/repositories?q=${query}&per_page=100&page=${page}`,
-      token,
+      token
     )
 
     if (!Array.isArray(data?.items) || data.incomplete_results) {
@@ -116,11 +116,13 @@ const fetchOrgRepositories = async ({ token, org }) => {
   while (true) {
     const data = await requestJson(
       `${API_BASE_URL}/orgs/${encodeURIComponent(org)}/repos?type=all&per_page=100&page=${page}`,
-      token,
+      token
     )
 
     if (!Array.isArray(data)) {
-      throw new Error(`Could not list repositories of organization "${org}". Check GITHUB_ORG and the token.`)
+      throw new Error(
+        `Could not list repositories of organization "${org}". Check GITHUB_ORG and the token.`
+      )
     }
 
     repositories.push(...data)
@@ -145,7 +147,7 @@ const hasPlanDirectory = async ({ token, fullName }) => {
 
 const matchesAny = (repository, entries) =>
   entries.some(
-    (entry) => isSameName(entry, repository.full_name) || isSameName(entry, repository.name),
+    (entry) => isSameName(entry, repository.full_name) || isSameName(entry, repository.name)
   )
 
 const isApproved = (repository, allowPrivateRepos) =>
@@ -163,10 +165,10 @@ const applyRepositoryFilters = ({
     (repository) =>
       isSameName(repository.full_name.split('/')[0], org) &&
       !repository.archived &&
-      !matchesAny(repository, excludeRepos),
+      !matchesAny(repository, excludeRepos)
   )
   const publishable = candidates.filter(
-    (repository) => isPublic(repository) || isApproved(repository, allowPrivateRepos),
+    (repository) => isPublic(repository) || isApproved(repository, allowPrivateRepos)
   )
 
   if (publishable.length < candidates.length) {
@@ -174,10 +176,12 @@ const applyRepositoryFilters = ({
   }
 
   const unmatched = includeRepos.filter(
-    (entry) => !publishable.some((repository) => matchesAny(repository, [entry])),
+    (entry) => !publishable.some((repository) => matchesAny(repository, [entry]))
   )
   if (unmatched.length > 0) {
-    throw new Error(`INCLUDE_REPOS entries match no publishable repository: ${unmatched.join(', ')}`)
+    throw new Error(
+      `INCLUDE_REPOS entries match no publishable repository: ${unmatched.join(', ')}`
+    )
   }
 
   return includeRepos.length > 0
@@ -207,7 +211,7 @@ const assertApprovedRepositoriesVisible = async ({
     const repository = await requestJson(`${API_BASE_URL}/repos/${fullName}`, token)
     if (repository === null || !isSameName(repository.full_name, fullName)) {
       throw new Error(
-        `Approved repository ${fullName} is not accessible. Check the token, or update ALLOW_PRIVATE_REPOS if it was renamed or deleted.`,
+        `Approved repository ${fullName} is not accessible. Check the token, or update ALLOW_PRIVATE_REPOS if it was renamed or deleted.`
       )
     }
   }
@@ -220,8 +224,7 @@ const discoverRepositories = async (options = {}) => {
   const topic = options.topic ?? process.env.GITHUB_TOPIC ?? ''
   const includeRepos = options.includeRepos ?? parseCsv(process.env.INCLUDE_REPOS)
   const excludeRepos = options.excludeRepos ?? parseCsv(process.env.EXCLUDE_REPOS)
-  const allowPrivateRepos =
-    options.allowPrivateRepos ?? parseCsv(process.env.ALLOW_PRIVATE_REPOS)
+  const allowPrivateRepos = options.allowPrivateRepos ?? parseCsv(process.env.ALLOW_PRIVATE_REPOS)
 
   if (!DISCOVERY_MODES.has(discoveryMode)) {
     throw new Error(`Unsupported discovery mode "${discoveryMode}". Use "topic" or "org".`)

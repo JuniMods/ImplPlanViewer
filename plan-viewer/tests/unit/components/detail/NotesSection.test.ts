@@ -23,7 +23,7 @@ describe('NotesSection', () => {
         'Tradeoff: use parser abstraction over direct regex in UI.',
         '',
         'Track follow-up in [issue #99](https://example.com/issues/99) and keep `notes` synchronized.',
-      ].join('\n'),
+      ].join('\n')
     )
 
     expect(html).toContain('data-testid="notes-section"')

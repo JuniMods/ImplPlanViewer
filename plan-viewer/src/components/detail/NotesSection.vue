@@ -9,7 +9,7 @@ const props = withDefaults(
   }>(),
   {
     notes: '',
-  },
+  }
 )
 
 const { render } = useMarkdown()
@@ -22,7 +22,7 @@ const normalizedNotes = computed(() => props.notes.trim())
 const hasNotes = computed(() => normalizedNotes.value.length > 0)
 
 const fallbackMessage = computed(() =>
-  hasNotes.value ? normalizedNotes.value : 'No additional notes provided yet.',
+  hasNotes.value ? normalizedNotes.value : 'No additional notes provided yet.'
 )
 
 const renderNotes = async (): Promise<void> => {
@@ -40,9 +40,13 @@ const renderNotes = async (): Promise<void> => {
   }
 }
 
-watch(normalizedNotes, () => {
-  void renderNotes()
-}, { immediate: true })
+watch(
+  normalizedNotes,
+  () => {
+    void renderNotes()
+  },
+  { immediate: true }
+)
 
 const onToggle = (event: Event): void => {
   const details = event.currentTarget
@@ -67,7 +71,11 @@ onServerPrefetch(renderNotes)
         v-html="notesHtml"
       />
       <!-- eslint-enable vue/no-v-html -->
-      <p v-else class="notes-section__content notes-section__fallback" data-testid="notes-section-fallback">
+      <p
+        v-else
+        class="notes-section__content notes-section__fallback"
+        data-testid="notes-section-fallback"
+      >
         {{ fallbackMessage }}
       </p>
     </details>

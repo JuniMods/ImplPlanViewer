@@ -33,7 +33,7 @@ describe('useMarkdown composable', () => {
     const markdown = scope.run(() =>
       useMarkdown({
         createRenderer: mocks.createRenderer,
-      }),
+      })
     )
 
     expect(markdown?.isReady.value).toBe(false)
@@ -61,7 +61,7 @@ describe('useMarkdown composable', () => {
       useMarkdown({
         createRenderer: mocks.createRenderer,
         maxCacheEntries: 1,
-      }),
+      })
     )
 
     await markdown!.render('first')
@@ -83,7 +83,7 @@ describe('useMarkdown composable', () => {
     const markdown = scope.run(() =>
       useMarkdown({
         createRenderer,
-      }),
+      })
     )
 
     await expect(markdown!.render('value')).rejects.toThrow('renderer failed')
@@ -108,7 +108,7 @@ describe('useMarkdown composable', () => {
     const secondMarkdown = secondScope.run(() =>
       useMarkdown({
         createRenderer: createRendererWithThrow,
-      }),
+      })
     )
 
     await expect(secondMarkdown!.render('boom')).rejects.toThrow('invalid markdown input')

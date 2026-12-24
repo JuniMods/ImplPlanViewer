@@ -24,7 +24,7 @@ describe('TestingPanel', () => {
         '- Trigger one failure edge case',
         '',
         'Use `vitest` for unit coverage and [CI checks](https://example.com/ci).',
-      ].join('\n'),
+      ].join('\n')
     )
 
     expect(html).toContain('data-testid="testing-panel"')

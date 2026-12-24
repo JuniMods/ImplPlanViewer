@@ -44,7 +44,7 @@ describe('scaleNodeRadii', () => {
 
   it('throws when a node payload is invalid', () => {
     expect(() => scaleNodeRadii([{ ...nodes[0], mentions: 0 }, nodes[1], nodes[2]])).toThrow(
-      'Invalid graph node payload',
+      'Invalid graph node payload'
     )
   })
 })
@@ -58,13 +58,13 @@ describe('getNodeFill', () => {
       getNodeFill({
         ...nodes[2]!,
         changeType: ScopeAreaChangeType.REMOVE,
-      }),
+      })
     ).toBe('#dc2626')
   })
 
   it('falls back to the default area color when change type is absent', () => {
     expect(getNodeFill({ ...nodes[1]!, changeType: undefined })).toBe(
-      'color-mix(in srgb, var(--accent) 55%, var(--bg))',
+      'color-mix(in srgb, var(--accent) 55%, var(--bg))'
     )
   })
 })

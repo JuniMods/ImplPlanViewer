@@ -120,7 +120,7 @@ Rich structured rendering of each plan:
 ## 🚀 Getting Started
 
 ### Prerequisites
-- Node.js 20+ and npm
+- Node.js 26 LTS and npm (`.nvmrc` sets the version for CI and local development)
 - A GitHub token with access to repositories containing plan files
 
 ### 1) Clone and install
@@ -156,11 +156,18 @@ Open `http://localhost:5173`.
 
 ### 4) Validate locally
 
+From the repository root. Every pull request runs the same commands:
+
 ```bash
-cd plan-viewer
 npm run lint
-npm run test
+npm run format # Check formatting, fix with: npm run format:write
+npm run test   # Pipeline tests, then app tests
 npm run build
+```
+
+Optional, from `plan-viewer/`:
+
+```bash
 npm run build:analyze # Optional: generates dist/bundle-analysis.html
 npm run perf:bundle  # Optional: alias for bundle analysis build
 npm run perf:lighthouse # Optional: builds, serves, and runs Lighthouse
@@ -405,7 +412,7 @@ Files in `implementation-plans/` must follow: `NNN_descriptive_name.md`
 2. Create a feature branch: `git checkout -b feature/amazing-feature`
 3. Make changes in `plan-viewer/src/`
 4. Write tests for new functionality
-5. Ensure tests pass: `npm run test`
+5. Ensure all checks pass (see [Validate locally](#4-validate-locally))
 6. Commit: `git commit -m 'Add amazing feature'`
 7. Push: `git push origin feature/amazing-feature`
 8. Open a Pull Request

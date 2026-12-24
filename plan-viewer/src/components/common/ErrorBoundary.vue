@@ -56,7 +56,12 @@ onErrorCaptured((error) => {
 
 <template>
   <section class="error-boundary" data-testid="error-boundary">
-    <div v-if="hasError" class="error-boundary__fallback" data-testid="error-boundary-fallback" role="alert">
+    <div
+      v-if="hasError"
+      class="error-boundary__fallback"
+      data-testid="error-boundary-fallback"
+      role="alert"
+    >
       <slot name="fallback" :error="activeError" :reset="reset">
         <h2 class="error-boundary__title">{{ title }}</h2>
         <p class="error-boundary__description">{{ description }}</p>

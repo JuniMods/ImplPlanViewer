@@ -33,7 +33,8 @@ const renderFooter = async (plan: MetadataFooterTestPlan, generatedAt = ''): Pro
     setup() {
       return { plan, repository, generatedAt }
     },
-    template: '<MetadataFooter :plan="plan" :repository="repository" :generated-at="generatedAt" />',
+    template:
+      '<MetadataFooter :plan="plan" :repository="repository" :generated-at="generatedAt" />',
   })
 
   return renderToString(createSSRApp(root))
@@ -46,11 +47,12 @@ describe('MetadataFooter', () => {
         type: PlanType.FEATURE,
         priority: Priority.HIGH,
         scope: 'Frontend',
-        sourceUrl: 'https://github.com/JuniMods/ImplPlanViewer/blob/main/implementation-plans/063_metadata_footer.md',
+        sourceUrl:
+          'https://github.com/JuniMods/ImplPlanViewer/blob/main/implementation-plans/063_metadata_footer.md',
         createdAt: '2026-01-03T10:00:00.000Z',
         updatedAt: '2026-01-09T12:45:00.000Z',
       },
-      '2026-01-11T08:30:00.000Z',
+      '2026-01-11T08:30:00.000Z'
     )
 
     expect(html).toContain('data-testid="metadata-footer"')
@@ -73,7 +75,7 @@ describe('MetadataFooter', () => {
     })
 
     expect(html).toContain(
-      'href="https://github.com/JuniMods/ImplPlanViewer/blob/main/implementation-plans/099_missing_metadata.md"',
+      'href="https://github.com/JuniMods/ImplPlanViewer/blob/main/implementation-plans/099_missing_metadata.md"'
     )
     expect(html).toContain('data-testid="metadata-footer-created"')
     expect(html).toContain('>Unknown</dd>')

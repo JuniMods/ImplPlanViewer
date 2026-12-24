@@ -19,10 +19,13 @@ export interface BaseSelectProps {
 }
 
 const props = withDefaults(defineProps<BaseSelectProps>(), {
+  modelValue: undefined,
   size: 'default',
   error: false,
   disabled: false,
   placeholder: 'Select an option',
+  id: undefined,
+  name: undefined,
 })
 
 const emit = defineEmits<{

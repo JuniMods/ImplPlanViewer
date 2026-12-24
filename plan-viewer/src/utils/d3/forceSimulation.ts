@@ -67,11 +67,17 @@ export const createForceSimulation = ({
         .forceLink<GraphNode, ScopeSimulationLink>(simulationLinks)
         .id((node: GraphNode) => node.id)
         .distance(110)
-        .strength(0.7),
+        .strength(0.7)
     )
     .force('charge', d3.forceManyBody<GraphNode>().strength(-260))
     .force('center', d3.forceCenter(width / 2, height / 2))
-    .force('collision', d3.forceCollide<GraphNode>().radius((node: GraphNode) => node.radius + 10).strength(0.9))
+    .force(
+      'collision',
+      d3
+        .forceCollide<GraphNode>()
+        .radius((node: GraphNode) => node.radius + 10)
+        .strength(0.9)
+    )
 
   return {
     nodes: simulationNodes,

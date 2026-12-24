@@ -1,10 +1,4 @@
-import {
-  getCurrentScope,
-  onScopeDispose,
-  watch,
-  type WatchSource,
-  type WatchStopHandle,
-} from 'vue'
+import { getCurrentScope, onScopeDispose, watch, type WatchSource, type WatchStopHandle } from 'vue'
 
 export interface UseRouteSyncOptions<TRouteState, TStoreState> {
   enabled?: boolean
@@ -30,7 +24,7 @@ const toWatchSourceList = (source: WatchSource | WatchSource[]): WatchSource[] =
   Array.isArray(source) ? source : [source]
 
 export const useRouteSync = <TRouteState, TStoreState>(
-  options: UseRouteSyncOptions<TRouteState, TStoreState>,
+  options: UseRouteSyncOptions<TRouteState, TStoreState>
 ): UseRouteSyncResult => {
   const stopHandles: WatchStopHandle[] = []
   let synchronizedSignature = ''
@@ -70,8 +64,8 @@ export const useRouteSync = <TRouteState, TStoreState>(
           synchronizedSignature = nextSignature
           options.applyRouteState(routeState)
         },
-        { deep: options.watchRouteDeep ?? true },
-      ),
+        { deep: options.watchRouteDeep ?? true }
+      )
     )
 
     stopHandles.push(
@@ -80,8 +74,8 @@ export const useRouteSync = <TRouteState, TStoreState>(
         () => {
           void syncToRoute()
         },
-        { deep: options.watchStoreDeep ?? false },
-      ),
+        { deep: options.watchStoreDeep ?? false }
+      )
     )
   }
 

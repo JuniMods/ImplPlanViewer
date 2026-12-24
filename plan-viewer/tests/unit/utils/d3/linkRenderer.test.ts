@@ -24,7 +24,9 @@ const areaNode: GraphNode = {
 describe('getLinkStrokeWidth', () => {
   it('maps link value to a bounded stroke width', () => {
     expect(getLinkStrokeWidth({ source: 'plan-root', target: 'scope-area-auth', value: 1 })).toBe(2)
-    expect(getLinkStrokeWidth({ source: 'plan-root', target: 'scope-area-auth', value: 10 })).toBe(6)
+    expect(getLinkStrokeWidth({ source: 'plan-root', target: 'scope-area-auth', value: 10 })).toBe(
+      6
+    )
   })
 })
 

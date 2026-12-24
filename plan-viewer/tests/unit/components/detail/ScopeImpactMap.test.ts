@@ -5,7 +5,10 @@ import { describe, expect, it } from 'vitest'
 import ScopeImpactMap from '../../../../src/components/detail/ScopeImpactMap.vue'
 import { ScopeAreaChangeType, ScopeAreaSource, type ScopeArea } from '../../../../src/types'
 
-const renderMap = async (scopeAreas: ScopeArea[], planLabel = 'Detail View Plan'): Promise<string> => {
+const renderMap = async (
+  scopeAreas: ScopeArea[],
+  planLabel = 'Detail View Plan'
+): Promise<string> => {
   const root = defineComponent({
     components: { ScopeImpactMap },
     setup() {
@@ -52,7 +55,9 @@ describe('ScopeImpactMap', () => {
 
     expect(html).toContain('No scope areas detected yet.')
     expect(html).toContain('data-testid="scope-impact-map-empty"')
-    expect(html).toContain('Add scope frontmatter or proposed change headings to populate this graph.')
+    expect(html).toContain(
+      'Add scope frontmatter or proposed change headings to populate this graph.'
+    )
     expect(html).not.toContain('data-testid="scope-impact-map-canvas"')
   })
 })

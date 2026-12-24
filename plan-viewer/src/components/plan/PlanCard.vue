@@ -12,7 +12,7 @@ const props = withDefaults(
   }>(),
   {
     compact: false,
-  },
+  }
 )
 
 const emit = defineEmits<{
@@ -20,7 +20,7 @@ const emit = defineEmits<{
 }>()
 
 const planRecord = computed<Record<string, unknown>>(
-  () => props.plan as unknown as Record<string, unknown>,
+  () => props.plan as unknown as Record<string, unknown>
 )
 
 const getStringField = (keys: string[]): string => {
@@ -96,7 +96,9 @@ const objective = computed(() => {
   return truncateText(raw, { maxChars: props.compact ? 90 : 130, maxLines: 2 })
 })
 
-const repositoryName = computed(() => getStringField(['repositoryName', 'repository', 'repo']) || 'Unknown repository')
+const repositoryName = computed(
+  () => getStringField(['repositoryName', 'repository', 'repo']) || 'Unknown repository'
+)
 
 const dateLabel = computed(() => {
   const raw = getStringField(['updatedAt', 'date', 'createdAt'])

@@ -1,12 +1,11 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
+const os = require('node:os')
 const path = require('node:path')
 
 const { generateManifests } = require('../../scripts/generate-manifests.js')
 const { validateManifests } = require('../../scripts/validate-manifests.js')
-
-const outputDir = path.join(process.cwd(), 'tests', 'scripts', 'output-validation')
 
 const repository = {
   id: 1,
@@ -23,10 +22,14 @@ const repository = {
   updatedAt: '2026-01-01T00:00:00.000Z',
 }
 
-const resetDir = () => fs.rmSync(outputDir, { recursive: true, force: true })
+const createOutputDir = (t) => {
+  const outputDir = fs.mkdtempSync(path.join(os.tmpdir(), 'validate-manifests-'))
+  t.after(() => fs.rmSync(outputDir, { recursive: true, force: true }))
+  return outputDir
+}
 
-test('validateManifests succeeds for generated manifests', () => {
-  resetDir()
+test('validateManifests succeeds for generated manifests', (t) => {
+  const outputDir = createOutputDir(t)
   generateManifests({
     outputDir,
     repositories: [repository],
@@ -43,8 +46,8 @@ test('validateManifests succeeds for generated manifests', () => {
   assert.equal(result.errors.length, 0)
 })
 
-test('validateManifests reports cross-manifest count mismatch', () => {
-  resetDir()
+test('validateManifests reports cross-manifest count mismatch', (t) => {
+  const outputDir = createOutputDir(t)
   generateManifests({
     outputDir,
     repositories: [repository],
@@ -66,13 +69,21 @@ test('validateManifests reports cross-manifest count mismatch', () => {
   assert.ok(result.errors.some((error) => error.includes('planCount')))
 })
 
-test('validateManifests warns about orphan manifest files', () => {
-  resetDir()
-  fs.mkdirSync(outputDir, { recursive: true })
+test('validateManifests warns about orphan manifest files', (t) => {
+  const outputDir = createOutputDir(t)
   fs.writeFileSync(
     path.join(outputDir, 'repositories.json'),
-    JSON.stringify({ version: '1.0.0', generatedAt: '2026-01-01T00:00:00.000Z', totalRepositories: 0, repositories: [] }, null, 2),
-    'utf8',
+    JSON.stringify(
+      {
+        version: '1.0.0',
+        generatedAt: '2026-01-01T00:00:00.000Z',
+        totalRepositories: 0,
+        repositories: [],
+      },
+      null,
+      2
+    ),
+    'utf8'
   )
   fs.writeFileSync(path.join(outputDir, 'orphan-plans.json'), '{}', 'utf8')
 

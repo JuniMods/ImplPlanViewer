@@ -4,7 +4,14 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { useFilter } from '../../composables'
 import { usePlansStore } from '../../stores'
-import { PlanType, Priority, isFilterState, type FilterState, type PlanType as PlanTypeValue, type Priority as PriorityValue } from '../../types'
+import {
+  PlanType,
+  Priority,
+  isFilterState,
+  type FilterState,
+  type PlanType as PlanTypeValue,
+  type Priority as PriorityValue,
+} from '../../types'
 
 const SESSION_STORAGE_KEY = 'impl-plan-viewer-filters'
 
@@ -25,8 +32,7 @@ const filters = (() => {
 
     return useFilter({
       routeQuery: computed(() => route.query),
-      replaceRouteQuery: (query) =>
-        router.replace({ query }).then(() => undefined),
+      replaceRouteQuery: (query) => router.replace({ query }).then(() => undefined),
     })
   } catch {
     return useFilter({ syncWithUrl: false })
@@ -158,7 +164,7 @@ watch(
     emit('update:filters', nextFilters)
     saveToSessionStorage(nextFilters)
   },
-  { deep: true, immediate: true },
+  { deep: true, immediate: true }
 )
 
 onMounted(() => {
@@ -170,7 +176,9 @@ onMounted(() => {
   <section class="plan-filters" data-testid="plan-filters">
     <header class="plan-filters__header">
       <h3 class="plan-filters__title">Filters</h3>
-      <span class="plan-filters__count" data-testid="plan-filters-count">{{ filters.activeFilterCount.value }}</span>
+      <span class="plan-filters__count" data-testid="plan-filters-count">{{
+        filters.activeFilterCount.value
+      }}</span>
     </header>
 
     <div class="plan-filters__group" data-testid="plan-filters-types">
@@ -220,7 +228,12 @@ onMounted(() => {
           autocomplete="off"
           @keydown.enter.prevent="addScope(scopeInput)"
         />
-        <button type="button" class="plan-filters__action" :disabled="!scopeInput.trim()" @click="addScope(scopeInput)">
+        <button
+          type="button"
+          class="plan-filters__action"
+          :disabled="!scopeInput.trim()"
+          @click="addScope(scopeInput)"
+        >
           Add
         </button>
       </div>

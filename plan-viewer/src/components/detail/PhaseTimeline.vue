@@ -9,28 +9,28 @@ const props = withDefaults(
   }>(),
   {
     phases: () => [],
-  },
+  }
 )
 
 const totalSteps = computed(() =>
-  props.phases.reduce((total, phase) => total + phase.steps.length, 0),
+  props.phases.reduce((total, phase) => total + phase.steps.length, 0)
 )
 
 const completedSteps = computed(() =>
   props.phases.reduce(
     (total, phase) => total + phase.steps.filter((step) => step.completed).length,
-    0,
-  ),
+    0
+  )
 )
 
 const completionPercentage = computed(() =>
-  totalSteps.value === 0 ? 0 : Math.round((completedSteps.value / totalSteps.value) * 100),
+  totalSteps.value === 0 ? 0 : Math.round((completedSteps.value / totalSteps.value) * 100)
 )
 
 const progressLabel = computed(() =>
   totalSteps.value === 0
     ? 'No implementation steps available yet.'
-    : `${completedSteps.value}/${totalSteps.value} steps complete (${completionPercentage.value}%)`,
+    : `${completedSteps.value}/${totalSteps.value} steps complete (${completionPercentage.value}%)`
 )
 </script>
 
@@ -38,7 +38,9 @@ const progressLabel = computed(() =>
   <section class="phase-timeline" data-testid="phase-timeline">
     <header class="phase-timeline__header">
       <h2 class="phase-timeline__title">Phase Timeline</h2>
-      <p class="phase-timeline__progress" data-testid="phase-timeline-progress">{{ progressLabel }}</p>
+      <p class="phase-timeline__progress" data-testid="phase-timeline-progress">
+        {{ progressLabel }}
+      </p>
     </header>
 
     <p v-if="phases.length === 0" class="phase-timeline__empty" data-testid="phase-timeline-empty">
@@ -56,10 +58,13 @@ const progressLabel = computed(() =>
           <p class="phase-timeline__phase-label">Phase {{ phase.number }}</p>
           <h3 class="phase-timeline__phase-name">{{ phase.name || 'Untitled phase' }}</h3>
           <p class="phase-timeline__phase-summary">
-            {{ phase.steps.filter((step) => step.completed).length }}/{{ phase.steps.length }} steps complete
+            {{ phase.steps.filter((step) => step.completed).length }}/{{ phase.steps.length }} steps
+            complete
           </p>
 
-          <p v-if="phase.steps.length === 0" class="phase-timeline__step-empty">No steps defined.</p>
+          <p v-if="phase.steps.length === 0" class="phase-timeline__step-empty">
+            No steps defined.
+          </p>
 
           <ul v-else class="phase-timeline__steps">
             <li
@@ -69,7 +74,9 @@ const progressLabel = computed(() =>
               data-testid="phase-timeline-step"
               :class="{ 'phase-timeline__step--completed': step.completed }"
             >
-              <span class="phase-timeline__step-state" aria-hidden="true">{{ step.completed ? '✓' : '○' }}</span>
+              <span class="phase-timeline__step-state" aria-hidden="true">{{
+                step.completed ? '✓' : '○'
+              }}</span>
               <span>{{ step.text }}</span>
             </li>
           </ul>

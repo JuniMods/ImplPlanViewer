@@ -16,17 +16,23 @@ export const createDragBehavior = ({
   d3
     .drag<SVGCircleElement, GraphNode, GraphNode>()
     .subject((_event: unknown, node: GraphNode) => node)
-    .on('start', (event: d3.D3DragEvent<SVGCircleElement, GraphNode, GraphNode>, node: GraphNode) => {
-      if (!event.active) {
-        getSimulation()?.alphaTarget(alphaTarget).restart()
+    .on(
+      'start',
+      (event: d3.D3DragEvent<SVGCircleElement, GraphNode, GraphNode>, node: GraphNode) => {
+        if (!event.active) {
+          getSimulation()?.alphaTarget(alphaTarget).restart()
+        }
+        node.fx = node.x
+        node.fy = node.y
       }
-      node.fx = node.x
-      node.fy = node.y
-    })
-    .on('drag', (event: d3.D3DragEvent<SVGCircleElement, GraphNode, GraphNode>, node: GraphNode) => {
-      node.fx = event.x
-      node.fy = event.y
-    })
+    )
+    .on(
+      'drag',
+      (event: d3.D3DragEvent<SVGCircleElement, GraphNode, GraphNode>, node: GraphNode) => {
+        node.fx = event.x
+        node.fy = event.y
+      }
+    )
     .on('end', (event: d3.D3DragEvent<SVGCircleElement, GraphNode, GraphNode>, node: GraphNode) => {
       if (!event.active) {
         getSimulation()?.alphaTarget(0)

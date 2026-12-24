@@ -7,7 +7,7 @@ import EmptyState from '../../../../src/components/plan/EmptyState.vue'
 const renderEmptyState = async (
   filtered = false,
   message = '',
-  clearLabel = 'Clear filters',
+  clearLabel = 'Clear filters'
 ): Promise<string> => {
   const root = defineComponent({
     components: { EmptyState },
@@ -26,12 +26,18 @@ describe('EmptyState', () => {
 
     expect(html).toContain('data-testid="plan-empty-state"')
     expect(html).toContain('No plans yet')
-    expect(html).toContain('No plans found in this repository yet. Check back soon for new implementation plans.')
+    expect(html).toContain(
+      'No plans found in this repository yet. Check back soon for new implementation plans.'
+    )
     expect(html).not.toContain('data-testid="plan-empty-state-clear"')
   })
 
   it('renders clear filters action when filtered result is empty', async () => {
-    const html = await renderEmptyState(true, 'No results for the current filters.', 'Reset filters')
+    const html = await renderEmptyState(
+      true,
+      'No results for the current filters.',
+      'Reset filters'
+    )
 
     expect(html).toContain('No results')
     expect(html).toContain('No results for the current filters.')

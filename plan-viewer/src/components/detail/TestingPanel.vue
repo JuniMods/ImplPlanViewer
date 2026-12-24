@@ -9,7 +9,7 @@ const props = withDefaults(
   }>(),
   {
     strategy: '',
-  },
+  }
 )
 
 const { render } = useMarkdown()
@@ -21,7 +21,7 @@ const normalizedStrategy = computed(() => props.strategy.trim())
 const hasStrategy = computed(() => normalizedStrategy.value.length > 0)
 
 const fallbackMessage = computed(() =>
-  hasStrategy.value ? normalizedStrategy.value : 'No testing strategy provided yet.',
+  hasStrategy.value ? normalizedStrategy.value : 'No testing strategy provided yet.'
 )
 
 const renderStrategy = async (): Promise<void> => {
@@ -39,9 +39,13 @@ const renderStrategy = async (): Promise<void> => {
   }
 }
 
-watch(normalizedStrategy, () => {
-  void renderStrategy()
-}, { immediate: true })
+watch(
+  normalizedStrategy,
+  () => {
+    void renderStrategy()
+  },
+  { immediate: true }
+)
 
 onServerPrefetch(renderStrategy)
 </script>
@@ -50,7 +54,9 @@ onServerPrefetch(renderStrategy)
   <section class="testing-panel" data-testid="testing-panel">
     <header class="testing-panel__header">
       <h2 class="testing-panel__title">Testing Strategy</h2>
-      <p class="testing-panel__subtitle">Validation and integration checks for this implementation.</p>
+      <p class="testing-panel__subtitle">
+        Validation and integration checks for this implementation.
+      </p>
     </header>
 
     <!-- eslint-disable vue/no-v-html -->
@@ -61,7 +67,11 @@ onServerPrefetch(renderStrategy)
       v-html="strategyHtml"
     />
     <!-- eslint-enable vue/no-v-html -->
-    <p v-else class="testing-panel__content testing-panel__fallback" data-testid="testing-panel-fallback">
+    <p
+      v-else
+      class="testing-panel__content testing-panel__fallback"
+      data-testid="testing-panel-fallback"
+    >
       {{ fallbackMessage }}
     </p>
   </section>

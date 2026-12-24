@@ -46,19 +46,26 @@ describe('repository validator', () => {
   })
 
   it('reports duplicate IDs in repository list', () => {
-    const result = validateRepositoryList([validRepository, { ...validRepository, name: 'Other repo' }])
+    const result = validateRepositoryList([
+      validRepository,
+      { ...validRepository, name: 'Other repo' },
+    ])
 
     expect(result.valid).toBe(false)
     expect(result.issues).toEqual([
       { field: 'id', index: 1, message: 'Repository ID must be unique within repository list' },
     ])
-    expect(isValidRepositoryList([validRepository, { ...validRepository, name: 'Other repo' }])).toBe(false)
+    expect(
+      isValidRepositoryList([validRepository, { ...validRepository, name: 'Other repo' }])
+    ).toBe(false)
   })
 
   it('throws in assert mode when payloads are invalid', () => {
-    expect(() => assertValidRepository({ ...validRepository, id: 0 })).toThrow('Invalid repository payload')
+    expect(() => assertValidRepository({ ...validRepository, id: 0 })).toThrow(
+      'Invalid repository payload'
+    )
     expect(() => assertValidRepositoryList([validRepository, { ...validRepository }])).toThrow(
-      'Invalid repository list payload',
+      'Invalid repository list payload'
     )
   })
 
@@ -79,7 +86,10 @@ describe('repository validator', () => {
     expect(result).toEqual({
       valid: false,
       issues: [
-        { field: 'repositories', message: 'Repositories is required and must be a valid repository list' },
+        {
+          field: 'repositories',
+          message: 'Repositories is required and must be a valid repository list',
+        },
       ],
     })
   })

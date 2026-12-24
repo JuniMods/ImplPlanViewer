@@ -20,13 +20,13 @@ const joinPath = (...segments: string[]): string =>
       segment
         .split('/')
         .map((part) => encodeURIComponent(part))
-        .join('/'),
+        .join('/')
     )
     .join('/')
 
 export const buildRepositoryUrl = (
   repositoryId: string | null | undefined,
-  baseUrl: string = DEFAULT_BASE_URL,
+  baseUrl: string = DEFAULT_BASE_URL
 ): string => {
   const normalizedRepositoryId = normalizePathSegment(normalizeValue(repositoryId))
   const normalizedBaseUrl = normalizeValue(baseUrl).replace(/\/+$/u, '')
@@ -42,7 +42,7 @@ export const buildRepositoryUrl = (
 export const buildPlanUrl = (
   repositoryId: string | null | undefined,
   planId: string | null | undefined,
-  options: PlanUrlOptions = {},
+  options: PlanUrlOptions = {}
 ): string => {
   const repositoryUrl = buildRepositoryUrl(repositoryId, options.baseUrl)
   const normalizedPlanId = normalizeValue(planId)
@@ -53,7 +53,7 @@ export const buildPlanUrl = (
 
   const branch = normalizePathSegment(normalizeValue(options.branch) || DEFAULT_BRANCH)
   const plansDirectory = normalizePathSegment(
-    normalizeValue(options.plansDirectory) || DEFAULT_PLANS_DIRECTORY,
+    normalizeValue(options.plansDirectory) || DEFAULT_PLANS_DIRECTORY
   )
   const normalizedPlanFile = normalizedPlanId.endsWith('.md')
     ? normalizedPlanId

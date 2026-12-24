@@ -28,18 +28,18 @@ const normalizePriority = (value: string): Priority | null => {
   return isPriority(normalized) ? normalized : null
 }
 
-const parseBlockquoteField = (content: string, field: 'type' | 'scope' | 'priority'): string | null => {
-  const pattern = new RegExp(
-    String.raw`^\s*>\s*\*\*${field}:\*\*\s*(.+?)\s*$`,
-    'im',
-  )
+const parseBlockquoteField = (
+  content: string,
+  field: 'type' | 'scope' | 'priority'
+): string | null => {
+  const pattern = new RegExp(String.raw`^\s*>\s*\*\*${field}:\*\*\s*(.+?)\s*$`, 'im')
   const match = content.match(pattern)
   return match ? normalizeValue(match[1]) : null
 }
 
 export const parseFrontmatter = (
   content: string,
-  fallback: Partial<FrontmatterData> = {},
+  fallback: Partial<FrontmatterData> = {}
 ): FrontmatterData => {
   const defaults: FrontmatterData = {
     type: fallback.type ?? DEFAULT_FRONTMATTER.type,

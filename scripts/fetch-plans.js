@@ -83,7 +83,7 @@ const fetchPlans = async (repositoryInput, options = {}) => {
 
   const listing = await requestJson(
     `${API_BASE_URL}/repos/${repository}/contents/${PLAN_DIRECTORY}`,
-    token,
+    token
   )
 
   if (!Array.isArray(listing)) {
@@ -102,7 +102,7 @@ const fetchPlans = async (repositoryInput, options = {}) => {
     (entry) =>
       entry.type === 'file' &&
       MARKDOWN_FILE_PATTERN.test(entry.name) &&
-      entry.name.toLowerCase() !== TEMPLATE_FILENAME,
+      entry.name.toLowerCase() !== TEMPLATE_FILENAME
   )
 
   const files = []
@@ -129,7 +129,7 @@ const fetchPlans = async (repositoryInput, options = {}) => {
 
     const details = await requestJson(
       `${API_BASE_URL}/repos/${repository}/contents/${encodeURIComponent(file.path)}`,
-      token,
+      token
     )
 
     if (!details || typeof details.content !== 'string') {

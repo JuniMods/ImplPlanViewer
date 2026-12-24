@@ -6,7 +6,10 @@ const path = require('node:path')
 const VERSION = '1.0.0'
 
 const repositoryToFilename = (repository) =>
-  `${repository.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}-plans.json`
+  `${repository
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')}-plans.json`
 
 const ensureDirectory = (directory) => {
   fs.mkdirSync(directory, { recursive: true })
@@ -36,7 +39,9 @@ const buildRepoManifest = ({ repository, plans, generatedAt }) => ({
   plans: [...plans].sort((left, right) => {
     const leftNumber = Number(left.number ?? 0)
     const rightNumber = Number(right.number ?? 0)
-    return leftNumber - rightNumber || String(left.title ?? '').localeCompare(String(right.title ?? ''))
+    return (
+      leftNumber - rightNumber || String(left.title ?? '').localeCompare(String(right.title ?? ''))
+    )
   }),
 })
 
@@ -49,7 +54,9 @@ const assertNoDuplicatePlanIds = (plansByRepository) => {
       }
 
       if (seen.has(plan.id)) {
-        throw new Error(`Duplicate plan id "${plan.id}" found in ${seen.get(plan.id)} and ${repository}`)
+        throw new Error(
+          `Duplicate plan id "${plan.id}" found in ${seen.get(plan.id)} and ${repository}`
+        )
       }
 
       seen.set(plan.id, repository)

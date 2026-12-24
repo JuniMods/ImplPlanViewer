@@ -1,6 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
+const os = require('node:os')
 const path = require('node:path')
 
 const {
@@ -9,18 +10,21 @@ const {
   repositoryToFilename,
 } = require('../../scripts/generate-manifests.js')
 
-const outputDir = path.join(process.cwd(), 'tests', 'scripts', 'output-manifests')
-
-const cleanOutput = () => {
-  fs.rmSync(outputDir, { recursive: true, force: true })
+const createOutputDir = (t) => {
+  const outputDir = fs.mkdtempSync(path.join(os.tmpdir(), 'generate-manifests-'))
+  t.after(() => fs.rmSync(outputDir, { recursive: true, force: true }))
+  return outputDir
 }
 
 test('repositoryToFilename creates deterministic file names', () => {
-  assert.equal(repositoryToFilename('JuniMods/ImplPlanViewer'), 'junimods-implplanviewer-plans.json')
+  assert.equal(
+    repositoryToFilename('JuniMods/ImplPlanViewer'),
+    'junimods-implplanviewer-plans.json'
+  )
 })
 
-test('generateManifests writes repository and per-repository manifest files', () => {
-  cleanOutput()
+test('generateManifests writes repository and per-repository manifest files', (t) => {
+  const outputDir = createOutputDir(t)
 
   const result = generateManifests({
     outputDir,
@@ -43,7 +47,15 @@ test('generateManifests writes repository and per-repository manifest files', ()
     parsedResults: [
       {
         repository: 'JuniMods/ImplPlanViewer',
-        plans: [{ id: 'JuniMods/ImplPlanViewer-001_test', number: 1, type: 'chore', scope: 'CI', priority: 'high' }],
+        plans: [
+          {
+            id: 'JuniMods/ImplPlanViewer-001_test',
+            number: 1,
+            type: 'chore',
+            scope: 'CI',
+            priority: 'high',
+          },
+        ],
       },
     ],
   })
@@ -67,7 +79,7 @@ test('assertNoDuplicatePlanIds throws on duplicate ids', () => {
       new Map([
         ['JuniMods/A', [{ id: 'same' }]],
         ['JuniMods/B', [{ id: 'same' }]],
-      ]),
+      ])
     )
   }, /Duplicate plan id/)
 })

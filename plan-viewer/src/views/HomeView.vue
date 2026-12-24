@@ -14,7 +14,11 @@ const repositoriesStore = useRepositoriesStore()
 const plansStore = usePlansStore()
 const filtersStore = useFiltersStore()
 
-const { sortedByPlanCount, current: currentRepository, error: repositoriesError } = storeToRefs(repositoriesStore)
+const {
+  sortedByPlanCount,
+  current: currentRepository,
+  error: repositoriesError,
+} = storeToRefs(repositoriesStore)
 const { currentPlans, loading: plansLoading, error: plansError } = storeToRefs(plansStore)
 const { hasActiveFilters, searchQuery } = storeToRefs(filtersStore)
 
@@ -80,19 +84,21 @@ const filteredPlans = computed(() =>
 
     const searchableContent = extractSearchableText(plan).join(' ').toLowerCase()
     return searchableContent.includes(normalizedSearchQuery.value)
-  }),
+  })
 )
 
 const isLoading = computed(() => repositoriesStore.loading || plansLoading.value)
 
 const combinedError = computed(() =>
-  [selectionError.value, repositoriesError.value, plansError.value].filter((entry): entry is string => Boolean(entry)).join(' '),
+  [selectionError.value, repositoriesError.value, plansError.value]
+    .filter((entry): entry is string => Boolean(entry))
+    .join(' ')
 )
 
 const emptyMessage = computed(() =>
   currentRepository.value === null
     ? 'Select a repository to view implementation plans.'
-    : 'No plans match the current repository and filters.',
+    : 'No plans match the current repository and filters.'
 )
 
 watch(
@@ -103,7 +109,7 @@ watch(
       plansStore.selectRepository(repository.fullName)
     }
   },
-  { immediate: true },
+  { immediate: true }
 )
 
 watch(
@@ -118,7 +124,7 @@ watch(
       selectRepository(repository.fullName)
     }
   },
-  { immediate: true },
+  { immediate: true }
 )
 </script>
 
@@ -127,7 +133,9 @@ watch(
     <header class="home-view__header">
       <div>
         <h1 class="home-view__title">Plans Overview</h1>
-        <p class="home-view__subtitle">Browse implementation plans by repository, filters, and search.</p>
+        <p class="home-view__subtitle">
+          Browse implementation plans by repository, filters, and search.
+        </p>
       </div>
       <div class="home-view__header-controls">
         <RepositorySelector
@@ -148,8 +156,12 @@ watch(
       <RepositoryCard :repository="currentRepository" compact />
       <PlanSearch />
 
-      <p v-if="combinedError" class="home-view__error" data-testid="home-view-error">{{ combinedError }}</p>
-      <p v-if="isLoading" class="home-view__loading" data-testid="home-view-loading">Loading plans…</p>
+      <p v-if="combinedError" class="home-view__error" data-testid="home-view-error">
+        {{ combinedError }}
+      </p>
+      <p v-if="isLoading" class="home-view__loading" data-testid="home-view-loading">
+        Loading plans…
+      </p>
 
       <div class="home-view__content">
         <aside class="home-view__filters">

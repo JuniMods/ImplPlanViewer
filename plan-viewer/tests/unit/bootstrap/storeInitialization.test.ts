@@ -115,7 +115,9 @@ describe('store initialization from bundled manifests', () => {
 
     expect(extraction.repositoriesManifest).toEqual(repositoriesManifest)
     expect(extraction.repoPlansManifests).toEqual([alphaPlansManifest])
-    expect(extraction.repositoryIssues).toContain('Invalid repositories manifest payload found in bundled data')
+    expect(extraction.repositoryIssues).toContain(
+      'Invalid repositories manifest payload found in bundled data'
+    )
     expect(extraction.planIssues).toContain('Duplicate plans manifest for JuniMods/Alpha ignored')
   })
 

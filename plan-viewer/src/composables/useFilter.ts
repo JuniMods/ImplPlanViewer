@@ -72,7 +72,8 @@ const serializeParams = (params: URLSearchParams): string => {
 
 export const useFilter = (options: UseFilterOptions = {}) => {
   const filtersStore = useFiltersStore()
-  const { types, priorities, scopes, completionMin, completionMax, searchQuery } = storeToRefs(filtersStore)
+  const { types, priorities, scopes, completionMin, completionMax, searchQuery } =
+    storeToRefs(filtersStore)
 
   const shouldSyncWithUrl = options.syncWithUrl !== false
   const route = shouldSyncWithUrl && options.routeQuery === undefined ? useRoute() : null

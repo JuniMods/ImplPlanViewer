@@ -11,7 +11,7 @@ const props = withDefaults(
     filtered: false,
     message: '',
     clearLabel: 'Clear filters',
-  },
+  }
 )
 
 const emit = defineEmits<{
@@ -21,7 +21,7 @@ const emit = defineEmits<{
 const fallbackMessage = computed(() =>
   props.filtered
     ? 'No plans match the current filters.'
-    : 'No plans found in this repository yet. Check back soon for new implementation plans.',
+    : 'No plans found in this repository yet. Check back soon for new implementation plans.'
 )
 
 const resolvedMessage = computed(() => {

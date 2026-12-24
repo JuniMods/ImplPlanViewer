@@ -76,7 +76,11 @@ export default defineConfig({
             return 'markdown-highlighter'
           }
 
-          if (id.includes('/markdown-it') || id.includes('/entities/') || id.includes('/linkify-it/')) {
+          if (
+            id.includes('/markdown-it') ||
+            id.includes('/entities/') ||
+            id.includes('/linkify-it/')
+          ) {
             return 'markdown-runtime'
           }
 

@@ -16,7 +16,7 @@ const props = withDefaults(
   }>(),
   {
     basePath: '',
-  },
+  }
 )
 
 const currentId = computed(() => String(props.currentPlanId).trim())
@@ -56,11 +56,11 @@ const navigationPlans = computed<NavigationPlan[]>(() =>
       const title = getField(plan, ['title', 'name']) || `Plan ${id}`
       return { id, title }
     })
-    .filter((plan): plan is NavigationPlan => plan !== null),
+    .filter((plan): plan is NavigationPlan => plan !== null)
 )
 
 const currentIndex = computed(() =>
-  navigationPlans.value.findIndex((plan) => plan.id === currentId.value),
+  navigationPlans.value.findIndex((plan) => plan.id === currentId.value)
 )
 
 const previousPlan = computed(() => {
@@ -95,7 +95,9 @@ const positionLabel = computed(() => {
 
 const planHref = (plan: NavigationPlan): string => {
   const encodedPlanId = encodeURIComponent(plan.id)
-  return normalizedBasePath.value ? `${normalizedBasePath.value}/${encodedPlanId}` : `/${encodedPlanId}`
+  return normalizedBasePath.value
+    ? `${normalizedBasePath.value}/${encodedPlanId}`
+    : `/${encodedPlanId}`
 }
 </script>
 
@@ -110,14 +112,27 @@ const planHref = (plan: NavigationPlan): string => {
       >
         ← Prev: {{ previousPlan.title }}
       </a>
-      <span v-else class="plan-navigation__button plan-navigation__button--disabled" data-testid="plan-navigation-prev-disabled">
+      <span
+        v-else
+        class="plan-navigation__button plan-navigation__button--disabled"
+        data-testid="plan-navigation-prev-disabled"
+      >
         ← Prev
       </span>
 
-      <a v-if="nextPlan" :href="planHref(nextPlan)" class="plan-navigation__button" data-testid="plan-navigation-next">
+      <a
+        v-if="nextPlan"
+        :href="planHref(nextPlan)"
+        class="plan-navigation__button"
+        data-testid="plan-navigation-next"
+      >
         Next: {{ nextPlan.title }} →
       </a>
-      <span v-else class="plan-navigation__button plan-navigation__button--disabled" data-testid="plan-navigation-next-disabled">
+      <span
+        v-else
+        class="plan-navigation__button plan-navigation__button--disabled"
+        data-testid="plan-navigation-next-disabled"
+      >
         Next →
       </span>
     </div>

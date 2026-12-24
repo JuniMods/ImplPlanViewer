@@ -20,14 +20,17 @@ describe('global base styles', () => {
     expect(css).toContain('prefers-reduced-motion: reduce')
   })
 
-  it('uses variables from STYLE-001 tokens for typography and surfaces', () => {
-    const css = readFileSync(globalCssPath, 'utf-8')
+  it('only uses custom properties defined by the stylesheets the app loads', () => {
+    const entry = readFileSync(resolve(process.cwd(), 'src/main.ts'), 'utf-8')
+    const loadedCss = [...entry.matchAll(/^import '\.\/(assets\/styles\/[^']+\.css)'/gm)]
+      .map(([, file]) => readFileSync(resolve(process.cwd(), 'src', file), 'utf-8'))
+      .join('\n')
+    const defined = new Set([...loadedCss.matchAll(/(--[\w-]+)\s*:/g)].map(([, name]) => name))
+    const used = [...readFileSync(globalCssPath, 'utf-8').matchAll(/var\((--[\w-]+)/g)].map(
+      ([, name]) => name
+    )
 
-    expect(css).toContain('var(--font-family-base)')
-    expect(css).toContain('var(--font-family-mono)')
-    expect(css).toContain('var(--border-radius-sm)')
-    expect(css).toContain('--bg')
-    expect(css).toContain('--border')
-    expect(css).toContain('--text-h')
+    expect(used).not.toEqual([])
+    expect(used.filter((name) => !defined.has(name))).toEqual([])
   })
 })

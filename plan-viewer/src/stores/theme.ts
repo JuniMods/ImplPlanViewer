@@ -1,6 +1,12 @@
 import { defineStore } from 'pinia'
 
-import { ThemeMode, ThemePreference, type ThemeConfig, type ThemeMode as ThemeModeType, type ThemePreference as ThemePreferenceType } from '../types'
+import {
+  ThemeMode,
+  ThemePreference,
+  type ThemeConfig,
+  type ThemeMode as ThemeModeType,
+  type ThemePreference as ThemePreferenceType,
+} from '../types'
 
 const DEFAULT_THEME_CONFIG: ThemeConfig = {
   storageKey: 'impl-viewer-theme',

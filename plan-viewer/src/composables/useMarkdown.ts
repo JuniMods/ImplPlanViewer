@@ -29,8 +29,7 @@ export interface UseMarkdownResult {
 const toError = (error: unknown): Error =>
   error instanceof Error ? error : new Error('Failed to render markdown')
 
-const createCacheKey = (mode: MarkdownRenderMode, content: string): string =>
-  `${mode}::${content}`
+const createCacheKey = (mode: MarkdownRenderMode, content: string): string => `${mode}::${content}`
 
 export const useMarkdown = (options: UseMarkdownOptions = {}): UseMarkdownResult => {
   const createRenderer = options.createRenderer ?? createMarkdownRenderer
