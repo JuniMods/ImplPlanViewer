@@ -6,6 +6,7 @@ const path = require('node:path')
 
 const { generateManifests } = require('../../scripts/generate-manifests.js')
 const { validateManifests } = require('../../scripts/validate-manifests.js')
+const { createPlan } = require('./support/plans.js')
 
 const repository = {
   id: 1,
@@ -36,7 +37,7 @@ test('validateManifests succeeds for generated manifests', (t) => {
     parsedResults: [
       {
         repository: repository.fullName,
-        plans: [{ id: 'p1', number: 1, type: 'feature', scope: 'CI', priority: 'high' }],
+        plans: [createPlan(repository.fullName)],
       },
     ],
   })
@@ -54,7 +55,7 @@ test('validateManifests reports cross-manifest count mismatch', (t) => {
     parsedResults: [
       {
         repository: repository.fullName,
-        plans: [{ id: 'p1', number: 1, type: 'feature', scope: 'CI', priority: 'high' }],
+        plans: [createPlan(repository.fullName)],
       },
     ],
   })
@@ -77,7 +78,7 @@ test('validateManifests reports a failed repository that is marked in one file o
     parsedResults: [
       {
         repository: repository.fullName,
-        plans: [{ id: 'p1', number: 1, type: 'feature', scope: 'CI', priority: 'high' }],
+        plans: [createPlan(repository.fullName)],
       },
     ],
   })
@@ -99,7 +100,7 @@ test('validateManifests warns about orphan manifest files', (t) => {
     path.join(outputDir, 'repositories.json'),
     JSON.stringify(
       {
-        version: '1.0.0',
+        version: '2.0.0',
         generatedAt: '2026-01-01T00:00:00.000Z',
         totalRepositories: 0,
         repositories: [],
@@ -116,28 +117,63 @@ test('validateManifests warns about orphan manifest files', (t) => {
   assert.ok(result.warnings.some((warning) => warning.includes('Orphaned manifest file')))
 })
 
-test('validateManifests accepts only http(s) links', (t) => {
+test('validateManifests names every field that breaks the contract', (t) => {
   const outputDir = createOutputDir(t)
-  const plan = { type: 'feature', scope: 'CI', priority: 'high' }
+  const { scope, ...planWithoutScope } = createPlan(repository.fullName, 3)
   generateManifests({
     outputDir,
-    repositories: [{ ...repository, htmlUrl: 'javascript:void 0' }],
+    repositories: [repository],
     parsedResults: [
       {
         repository: repository.fullName,
         plans: [
-          { ...plan, id: 'p1', number: 1, sourceUrl: 'https://example.com/plan', url: null },
-          { ...plan, id: 'p2', number: 2, sourceUrl: 'javascript:void 0' },
-          { ...plan, id: 'p3', number: 3, rawUrl: '/relative' },
+          createPlan(repository.fullName, 1, { sourceUrl: 'https://example.com/plan' }),
+          createPlan(repository.fullName, 2, {
+            sourceUrl: 'javascript:void 0',
+            implementationSteps: [{ number: 1, name: 'A', steps: [{ text: 'B' }] }],
+          }),
+          planWithoutScope,
         ],
       },
     ],
   })
 
-  const result = validateManifests({ dataDir: outputDir })
-  assert.deepEqual(result.errors, [
-    'repositories[0].htmlUrl must be a valid http(s) URL',
-    'JuniMods/ImplPlanViewer.plans[1].sourceUrl must be a valid http(s) URL',
-    'JuniMods/ImplPlanViewer.plans[2].rawUrl must be a valid http(s) URL',
+  const file = 'junimods-implplanviewer-1-plans.json'
+  const { valid, errors } = validateManifests({ dataDir: outputDir })
+  assert.equal(valid, false)
+  assert.deepEqual(errors.map((error) => error.replace(/ must .*/, '')).sort(), [
+    `${file}: plans[1].implementationSteps[0].steps[0].completed`,
+    `${file}: plans[1].sourceUrl`,
+    `${file}: plans[2].scope`,
+  ])
+})
+
+test('validateManifests accepts only http(s) links of repositories', (t) => {
+  const outputDir = createOutputDir(t)
+  generateManifests({
+    outputDir,
+    repositories: [{ ...repository, htmlUrl: 'javascript:void 0' }],
+    parsedResults: [{ repository: repository.fullName, plans: [createPlan(repository.fullName)] }],
+  })
+
+  const { errors } = validateManifests({ dataDir: outputDir })
+  assert.equal(errors.length, 1)
+  assert.match(errors[0], /^repositories\.json: repositories\[0\]\.htmlUrl must be /)
+})
+
+test('validateManifests rejects an outdated version and plans of another repository', (t) => {
+  const outputDir = createOutputDir(t)
+  generateManifests({
+    outputDir,
+    repositories: [repository],
+    parsedResults: [{ repository: repository.fullName, plans: [createPlan('JuniMods/Other')] }],
+  })
+  const repositoriesPath = path.join(outputDir, 'repositories.json')
+  const manifest = JSON.parse(fs.readFileSync(repositoriesPath, 'utf8'))
+  fs.writeFileSync(repositoriesPath, JSON.stringify({ ...manifest, version: '1.0.0' }), 'utf8')
+
+  assert.deepEqual(validateManifests({ dataDir: outputDir }).errors, [
+    'repositories.json: version must be 2.0.0',
+    'junimods-implplanviewer-1-plans.json: JuniMods/Other-1_plan belongs to JuniMods/Other',
   ])
 })

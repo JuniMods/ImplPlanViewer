@@ -3,12 +3,6 @@ import type { RouteLocationNamedRaw } from 'vue-router'
 
 import type { PlanMetadata, Repository } from '../types'
 
-type PlanRecord = PlanMetadata & {
-  id?: unknown
-  repository?: unknown
-  number?: unknown
-}
-
 /** Returns the only match. An ambiguous key must not silently pick the first entry. */
 const findUnique = <T>(entries: readonly T[], matches: (entry: T) => boolean): T | null => {
   const found = entries.filter(matches)
@@ -19,18 +13,18 @@ const toText = (value: unknown): string =>
   typeof value === 'string' || typeof value === 'number' ? String(value).trim() : ''
 
 /** Full plan ID as written by the pipeline, e.g. `owner/repo-37-implementation-plan-name`. */
-const getPlanId = (plan: PlanMetadata): string => toText((plan as PlanRecord).id)
+const getPlanId = (plan: PlanMetadata): string => toText(plan.id)
 
 /** Plan ID without the repository prefix, e.g. `37-implementation-plan-name`. */
 const getShortPlanId = (plan: PlanMetadata): string => {
   const id = getPlanId(plan)
-  const prefix = `${toText((plan as PlanRecord).repository)}-`
+  const prefix = `${toText(plan.repository)}-`
   return id.startsWith(prefix) ? id.slice(prefix.length) : id
 }
 
 /** The pipeline writes 0 if the file name has no number, so 0 means "no number". */
 const getPlanNumber = (plan: PlanMetadata): number | null => {
-  const text = toText((plan as PlanRecord).number)
+  const text = toText(plan.number)
   return /^\d+$/u.test(text) && Number(text) > 0 ? Number(text) : null
 }
 

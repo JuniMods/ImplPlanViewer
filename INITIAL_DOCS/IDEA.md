@@ -16,7 +16,7 @@ AI-generated implementation plans sit as raw markdown files scattered across mul
 
 - Multiple repositories across the organization contain implementation plans in `implementation-plans/` directories
 - Each plan follows a consistent template structure (Type, Scope, Priority, Problem, Current State, Proposed Changes, Implementation Steps, Testing Strategy, Rollout, Success Criteria, Notes)
-- Plans are named `NNN_descriptive_name.md` (e.g., `001_add_auth.md`)
+- Plans are named `001_add_auth.md` or `1-implementation-plan-add-auth.md`
 - No centralized viewer exists — plans are scattered and hard to discover
 - No cross-repository insights or comparison capabilities
 - No automatic aggregation or synchronization mechanism
@@ -106,7 +106,7 @@ AI-generated implementation plans sit as raw markdown files scattered across mul
 - **What:** Setup required in each source repository to participate in the viewer
 - **Why:** Source repos need to notify the viewer when plans change and be discoverable
 - **How:**
-  - **Directory structure**: Create `implementation-plans/` folder with `NNN_name.md` files
+  - **Directory structure**: Create `implementation-plans/` folder with plan files whose names start with the plan number
   - **Repository topic**: Add `impl-plan-viewer` topic tag for discovery (or ensure repo is in configured org)
   - **Notification workflow**: Add `.github/workflows/notify-plan-viewer.yml` that triggers on push to `implementation-plans/**` and sends repository_dispatch
   - **Secret configuration**: Add `PLAN_VIEWER_TOKEN` secret (PAT with `repo` scope to dispatch to viewer repo)

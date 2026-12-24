@@ -243,7 +243,7 @@ node scripts/discover-repositories.js
 REPOSITORY=owner/repo node scripts/fetch-plans.js
 
 # Parse plans to structured JSON (reads stdin or PARSE_INPUT)
-node scripts/parse-plans.js < parsed-input.json
+node scripts/parse-plans.js < fetched.json
 
 # Combine discovery and parsed results (a folder with one JSON file per repository)
 node scripts/collect-parsed-results.js discovery.json parsed/ > manifest-input.json
@@ -345,7 +345,7 @@ For each source repo in `JuniMods`:
 
 1. Create `implementation-plans/` in the source repository.
 2. Copy this repo's root template file `TEMPLATE.md` into the source repository at `implementation-plans/TEMPLATE.md`.
-3. Add plan files using `NNN_name.md` (example: `001_add_auth.md`).
+3. Add plan files, for example `001_add_auth.md` (see [Naming Convention](#naming-convention)).
    - Keep `implementation-plans/TEMPLATE.md` as a reference template only.
    - The pipeline ignores `TEMPLATE.md` and does not parse it as a plan.
 4. With `topic` discovery, add the topic `impl-plan-viewer`. If the repository is private, [approve it](#public-site-and-private-repositories) first; its plans become public.
@@ -360,7 +360,7 @@ Plans must follow the template structure:
 # Implementation Plan: [Title]
 
 > **Type:** `feature` | `enhancement` | `bug fix` | `refactor` | `chore`
-> **Scope:** [affected area]
+> **Scope:** [short area names, comma-separated, e.g. client, server, ci]
 > **Priority:** `critical` | `high` | `medium` | `low`
 
 ---
@@ -396,12 +396,23 @@ Plans must follow the template structure:
 [Optional: tradeoffs, alternatives, follow-ups]
 ```
 
+### What the parser accepts
+
+The pipeline and the app share one parser, `plan-viewer/src/utils/parsers/`. It is more tolerant than the template:
+
+- Sections are recognized regardless of case, leading numbers and trailing emojis, plus a few common variants such as `## Testing` or `## Problem/Objective`. Other `##` headings are not shown.
+- Phases can be numbered items, `###` headings or bold lines. A flat list becomes one phase.
+- Progress is the share of ticked checkboxes in Implementation Steps and Success Criteria. Steps without a checkbox are shown without a status. A plan without any checkbox has no progress instead of 0 %.
+- Every part of the scope becomes a node in the scope map, so use short names that are the same in all plans. Text in brackets is not split.
+
+Whatever the parser cannot read is listed as a warning in the summary of the workflow run. The plan is published anyway.
+
 ### Naming Convention
-Files in `implementation-plans/` must follow: `NNN_descriptive_name.md`
-- `NNN`: Zero-padded 3-digit number (001, 002, ..., 099)
-- `descriptive_name`: Lowercase, underscores, no spaces
-- Examples: `001_add_authentication.md`, `042_refactor_api_layer.md`
-- `TEMPLATE.md` is allowed in `implementation-plans/` as a helper file and is intentionally ignored by fetch/parse scripts.
+Two forms of file names are allowed in `implementation-plans/`:
+- `001_add_authentication.md`
+- `1-implementation-plan-add-authentication.md`
+
+The number at the start, followed by `_` or `-`, is the plan number, with or without leading zeros. It should be unique in the repository, because it is part of the link. Without a number the plan is still published, with a warning. `TEMPLATE.md` is ignored.
 
 ## 🛠️ Tech Stack
 

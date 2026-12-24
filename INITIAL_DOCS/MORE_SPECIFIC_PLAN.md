@@ -98,15 +98,21 @@ ImplPlanViewer/
 │   │   │
 │   │   ├── utils/                       # Utility functions
 │   │   │   ├── parsers/
+│   │   │   │   ├── planParser.ts        # Entry point, also used by scripts/
+│   │   │   │   ├── markdownText.ts
 │   │   │   │   ├── frontmatter.ts
 │   │   │   │   ├── sections.ts
-│   │   │   │   └── checkboxes.ts
+│   │   │   │   ├── proposedChanges.ts
+│   │   │   │   ├── checklist.ts
+│   │   │   │   └── scopeAreas.ts
 │   │   │   ├── formatters/
 │   │   │   │   ├── date.ts
 │   │   │   │   ├── badge.ts
 │   │   │   │   └── text.ts
 │   │   │   └── validators/
+│   │   │       ├── checks.ts
 │   │   │       ├── plan.ts
+│   │   │       ├── repository.ts
 │   │   │       └── manifest.ts
 │   │   │
 │   │   ├── router/                      # Vue Router configuration
@@ -134,7 +140,7 @@ ImplPlanViewer/
 │   │       └── navigation.test.ts
 │   │
 │   ├── .env.example
-│   ├── .eslintrc.js
+│   ├── .eslintrc.cjs
 │   ├── .prettierrc
 │   ├── index.html
 │   ├── package.json
@@ -186,85 +192,80 @@ Components (presentation)
 
 ### 2.2 Manifest Schema
 
+The TypeScript types in `plan-viewer/src/types/` are the source of truth. The checks in `plan-viewer/src/utils/validators/` cover every field and are used by the pipeline and the app.
+
 #### repositories.json
 ```typescript
 interface RepositoriesManifest {
-  version: string;                    // Schema version
+  version: string;                    // Schema version, see MANIFEST_VERSION
   generatedAt: string;                // ISO timestamp
   totalRepositories: number;
   repositories: Repository[];
 }
 
 interface Repository {
-  id: string;                         // org/repo-name
-  name: string;                       // Display name
-  owner: string;
+  id: number;                         // GitHub repository ID
+  name: string;
   fullName: string;                   // org/repo-name
-  description?: string;
-  url: string;                        // GitHub URL
-  isPrivate: boolean;
-  planCount: number;
-  lastUpdated: string;                // ISO timestamp
-  topics: string[];
+  description: string | null;
+  htmlUrl: string;                    // GitHub URL
   defaultBranch: string;
-  manifestFile: string;               // Path to repo-specific manifest
+  private: boolean;
+  archived: boolean;
+  disabled: boolean;
+  topics: string[];
+  planCount: number;
+  loadStatus?: 'failed';              // Plans could not be loaded
+  updatedAt: string;                  // ISO timestamp
 }
 ```
 
-#### {repo-id}-plans.json
+#### {owner}-{name}-{id}-plans.json
 ```typescript
 interface RepoPlansManifest {
   repository: string;                 // org/repo-name
   generatedAt: string;
+  loadStatus?: 'failed';
+  validation?: { errors: string[]; warnings: string[] };
   totalPlans: number;
   plans: PlanMetadata[];
 }
 
 interface PlanMetadata {
-  id: string;                         // Unique identifier (repo-number)
-  number: number;                     // Plan number (001, 002, etc.)
-  fileName: string;                   // 001_name.md
+  id: string;                         // org/repo-name plus file name without .md
+  repository: string;                 // org/repo-name
+  number: number;                     // From the file name, 0 without a number
+  path: string;                       // implementation-plans/001_name.md
   title: string;                      // Extracted from # header
-  
+
   // Frontmatter
   type: PlanType;
   scope: string;
-  priority: PlanPriority;
-  
-  // Content metadata
-  objectiveExcerpt: string;           // First 200 chars
-  hasCurrentState: boolean;
-  proposedChangesCount: number;       // Number of change areas
-  phasesCount: number;
-  totalSteps: number;
-  completedSteps: number;
-  completionPercentage: number;
-  successCriteriaCount: number;
-  successCriteriaComplete: number;
-  hasNotes: boolean;
-  
-  // Parsed sections
-  objective: string;                  // Full Problem/Objective text
-  currentState?: string;
+  priority: Priority;
+
+  // Sections as Markdown, empty if missing
+  objective: string;
+  objectiveExcerpt: string;           // Beginning as plain text
+  currentState: string;
   proposedChanges: ProposedChange[];
   implementationSteps: Phase[];
-  testingStrategy?: string;
-  rollout?: string;
-  successCriteria: Criterion[];
-  notes?: string;
-  
-  // Metadata
-  sourceUrl: string;                  // GitHub file URL
-  rawUrl: string;                     // Raw content URL
-  createdAt?: string;                 // From git (if available)
-  updatedAt?: string;                 // From git (if available)
-  
-  // Parsed scope data
+  testingStrategy: string;
+  rollout: string;
+  successCriteria: ChecklistItem[];
+  notes: string;
+
+  completionPercentage: number | null; // null = unknown, no checkboxes
   scopeAreas: ScopeArea[];            // For impact map
+
+  // Metadata
+  sourceUrl?: string;                 // GitHub file URL
+  createdAt?: string;                 // First commit of the file
+  updatedAt?: string;                 // Last commit of the file
+  validationIssues: string[];         // What the parser could not read
 }
 
 type PlanType = 'feature' | 'enhancement' | 'bug fix' | 'refactor' | 'chore';
-type PlanPriority = 'critical' | 'high' | 'medium' | 'low';
+type Priority = 'critical' | 'high' | 'medium' | 'low';
 
 interface ProposedChange {
   heading: string;                    // Change area name
@@ -272,54 +273,50 @@ interface ProposedChange {
   what: string;
   why: string;
   how: string;
+  details?: string;                   // Text without a What/Why/How label
 }
 
 interface Phase {
   number: number;
   name: string;
-  steps: Step[];
+  steps: ChecklistItem[];
 }
 
-interface Step {
+interface ChecklistItem {
   text: string;
-  completed: boolean;
-}
-
-interface Criterion {
-  text: string;
-  completed: boolean;
+  completed: boolean | null;          // null = no checkbox
 }
 
 interface ScopeArea {
   name: string;                       // Extracted area name
   source: 'frontmatter' | 'heading';
-  changeType?: 'add' | 'modify' | 'remove';
+  changeType?: 'add' | 'modify' | 'remove'; // Missing if unclear
   mentions: number;                   // Frequency in text
 }
 ```
 
+Counters such as the number of phases or done steps are not part of the manifest, because they follow from the lists. The app fills in fields that are missing in manifests of version 1.
+
 ### 2.3 Data Validation Rules
 
 **Repository Validation:**
-- `id` must be unique across all repositories
-- `url` must be valid GitHub repository URL
-- `planCount` must match actual count in manifest
-- `manifestFile` must exist in build output
+- All fields must have the type from 2.2
+- `htmlUrl` must be a valid http(s) URL
+- `planCount` must match the number of plans in the manifest of the repository
+- The manifest of the repository must exist
 
 **Plan Validation:**
-- `id` must be unique within repository
-- `number` must match filename pattern `NNN_*.md`
-- `type` must be one of allowed values
-- `priority` must be one of allowed values
-- All required frontmatter fields present
-- At least one section must be non-empty
-- Checkboxes parsed correctly (completion % accurate)
+- All fields must have the type from 2.2, links must be http(s) URLs
+- `repository` must be the repository of the manifest
+- `id` must be unique across all repositories
+- `number` comes from the start of the file name, both `001_name.md` and `1-implementation-plan-name.md` are allowed
+- Missing frontmatter, sections or checkboxes do not stop a plan, they are listed in `validationIssues`
 
 **Manifest Integrity:**
 - Schema version must match expected version
 - `generatedAt` must be valid ISO timestamp
 - Cross-references between manifests must be valid
-- No orphaned or missing manifest files
+- Missing manifest files are errors, orphaned ones warnings
 
 ---
 
@@ -450,11 +447,11 @@ jobs:
 **Process:**
 1. Authenticate with GitHub API
 2. Use Git Trees API to list `implementation-plans/` directory
-3. Filter for `*.md` files matching `NNN_*.md` pattern
+3. Filter for `*.md` files except `TEMPLATE.md`
 4. For each file:
    - Fetch raw content
    - Store content with metadata (SHA, size, path)
-5. Fetch git log for files to get created/updated dates (optional)
+5. Read the commits of each file to get created/updated dates (an error only leads to a warning)
 
 **Outputs:**
 - Array of file objects with content
@@ -469,7 +466,7 @@ jobs:
 
 #### parse-plans.js
 
-**Purpose:** Parse markdown files into structured data
+**Purpose:** Parse markdown files into structured data with the parser of the app (`parsePlan`)
 
 **Inputs:**
 - Array of file objects with markdown content
@@ -487,19 +484,19 @@ jobs:
    - Calculate completion percentages
    - Extract scope areas for impact map
    - Detect change types from wording (add/modify/remove)
-2. Validate parsed data against schema
-3. Generate unique IDs (repo-number format)
-4. Create full metadata object
+2. Validate every plan against the contract, a faulty plan is reported and left out
+3. Report plan numbers that are used more than once
 
 **Outputs:**
 - Array of PlanMetadata objects
 - Validation report (errors, warnings)
-- Statistics (total plans, avg completion, etc.)
+- Statistics (files found, files loaded, plans)
 
 **Error Handling:**
 - Missing frontmatter: Use defaults, log warning
 - Invalid markdown structure: Best-effort parse, log errors
 - Malformed checkboxes: Count as unchecked
+- No checkbox at all: Completion is unknown (`null`), not 0 %
 - Parse errors: Skip plan, include in error report
 
 #### generate-manifests.js
@@ -1304,10 +1301,9 @@ router.afterEach(() => {
 **Parser Logic:**
 1. Extract lines starting with `>`
 2. Match pattern: `> **{Key}:** {value}`
-3. Handle backtick-wrapped values: `` `value` ``
-4. Trim whitespace
-5. Validate against allowed values
-6. Default fallbacks if missing
+3. Remove quotes or backticks around the whole value
+4. Validate against allowed values, `bugfix` and `bug-fix` mean `bug fix`
+5. Report missing or invalid values and use defaults
 
 **Allowed Values:**
 ```typescript
@@ -1328,11 +1324,11 @@ const ALLOWED_PRIORITIES = ['critical', 'high', 'medium', 'low'];
 - `## Notes`
 
 **Extraction Algorithm:**
-1. Split markdown by `##` headers
-2. Match header text (case-insensitive, flexible spacing)
-3. Content = text until next `##` or EOF
-4. Trim leading/trailing whitespace
-5. Store in structured object
+1. Split markdown by `##` headers outside of code blocks
+2. Match header text (case-insensitive, ignoring numbers and emojis, with a list of common variants)
+3. Content = text until next `##` or EOF, without separators at its end
+4. Join sections with the same meaning
+5. Report unknown headings
 
 ### 8.3 Proposed Changes Parsing
 
@@ -1352,21 +1348,20 @@ const ALLOWED_PRIORITIES = ['critical', 'high', 'medium', 'low'];
 2. Extract number, name, optional emoji
 3. Extract text between heading and next `###`
 4. Match bullet pattern: `- **{Key}:** {text}`
-5. Group into What/Why/How structure
+5. Group into What/Why/How structure, other text becomes `details`
 6. Support multi-line values
 
 ### 8.4 Checkbox Parsing
 
 **Patterns:**
-- Unchecked: `- [ ]`, `- []`, `* [ ]`
-- Checked: `- [x]`, `- [X]`, `* [x]`
+- Unchecked: `- [ ]`, `- []`, `* [ ]`, `1. [ ]`
+- Checked: `- [x]`, `- [X]`, `* [x]`, `1. [x]`
+- Without a checkbox: status unknown (`completed: null`)
 
 **Parser Logic:**
-1. Match regex: `^[\s]*[-*]\s*\[([ xX])\]\s*(.+)$`
-2. Group 1: checkbox state
-3. Group 2: step text
-4. Track completion count
-5. Calculate percentage
+1. Read list items outside of code blocks, including wrapped lines and nested points
+2. Assign steps to phases (numbered items, headings or bold lines)
+3. Calculate the percentage from all checkboxes in steps and criteria, 100 % only if all are checked
 
 ### 8.5 Rendering Configuration
 
@@ -1730,15 +1725,11 @@ const applyTheme = (theme: 'light' | 'dark') => {
 
 ### 11.4 Test Data
 
-**Mock Manifests:**
-- `repositories.mock.json` - 5 test repositories
-- `repo-a-plans.mock.json` - 10 test plans
-- `repo-b-plans.mock.json` - 5 test plans
+Test data is invented and lives next to the tests:
 
-**Test Utilities:**
-- `createMockRepository(overrides)`
-- `createMockPlan(overrides)`
-- `mockManifestData()`
+- `plan-viewer/tests/support/createPlan.ts` - valid plan with overrides for stores and components
+- `tests/scripts/support/plans.js` - complete Markdown plan for the pipeline tests
+- `plan-viewer/tests/integration/pipelineContract.test.ts` - Markdown plans on their way through the scripts to the rendered page
 
 ### 11.5 Coverage Goals
 

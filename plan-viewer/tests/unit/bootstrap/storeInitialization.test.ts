@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 
 import { usePlansStore, useRepositoriesStore } from '../../../src/stores'
-import { PlanType, Priority } from '../../../src/types'
 import type { RepoPlansManifest, RepositoriesManifest } from '../../../src/types'
+import { createPlan } from '../../support/createPlan'
 import {
   extractBundledManifests,
   initializeStoresFromBundledManifests,
@@ -56,14 +56,14 @@ const alphaPlansManifest: RepoPlansManifest = {
   repository: 'JuniMods/Alpha',
   generatedAt: '2026-01-01T00:00:00.000Z',
   totalPlans: 1,
-  plans: [{ type: PlanType.FEATURE, scope: 'stores', priority: Priority.HIGH }],
+  plans: [createPlan({ repository: 'JuniMods/Alpha' })],
 }
 
 const betaPlansManifest: RepoPlansManifest = {
   repository: 'JuniMods/Beta',
   generatedAt: '2026-01-01T00:00:00.000Z',
   totalPlans: 1,
-  plans: [{ type: PlanType.BUG_FIX, scope: 'ui', priority: Priority.MEDIUM }],
+  plans: [createPlan({ repository: 'JuniMods/Beta' })],
 }
 
 describe('store initialization from bundled manifests', () => {
@@ -119,6 +119,37 @@ describe('store initialization from bundled manifests', () => {
       'Invalid repositories manifest payload found in bundled data'
     )
     expect(extraction.planIssues).toContain('Duplicate plans manifest for JuniMods/Alpha ignored')
+  })
+
+  it('loads manifests of the previous pipeline version and treats new fields as unknown', () => {
+    const pinia = createPinia()
+    const oldPlan = {
+      id: 'JuniMods/Alpha-001_shed',
+      repository: 'JuniMods/Alpha',
+      number: 0,
+      title: 'Paint the shed',
+      path: 'implementation-plans/001_shed.md',
+      type: 'feature',
+      scope: 'Garden',
+      priority: 'low',
+      implementationSteps: [{ completed: true, text: 'Buy paint' }],
+    }
+    const result = initializeStoresFromBundledManifests(pinia, [
+      { ...repositoriesManifest },
+      { ...alphaPlansManifest, plans: [oldPlan] },
+      betaPlansManifest,
+    ])
+
+    expect(result.issues).toEqual([])
+    expect(usePlansStore(pinia).plansByRepository('JuniMods/Alpha')).toEqual([
+      {
+        ...createPlan({ completionPercentage: null }),
+        ...oldPlan,
+        implementationSteps: [
+          { number: 1, name: 'Implementation', steps: [{ completed: true, text: 'Buy paint' }] },
+        ],
+      },
+    ])
   })
 
   it('does not report missing plan manifests when no repositories are discovered', () => {

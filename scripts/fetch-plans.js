@@ -4,10 +4,9 @@ const { requestJson, requestRawFile } = require('./github-api.js')
 const { exitWithError } = require('./workflow-report.js')
 
 const PLAN_DIRECTORY = 'implementation-plans'
-// 001_name.md and 1-implementation-plan-name.md
-const PLAN_FILE_PATTERN = /^\d+[-_].+\.md$/i
 const MARKDOWN_FILE_PATTERN = /\.(md|markdown)$/i
 const TEMPLATE_FILENAME = 'template.md'
+const COMMITS_PER_PAGE = 100
 
 const looksBinary = (value) => /\u0000/.test(value)
 
@@ -38,6 +37,42 @@ const describeMissingPlans = (listing) => {
     `${PLAN_DIRECTORY}: No plan files found`,
     ...(folders.length > 0 ? [`Subfolders are not read: ${folders.join(', ')}`] : []),
   ].join('. ')
+}
+
+// Dates of the first and last commit. The commits API lists the newest first and does not follow
+// renames, so a renamed plan starts again.
+const fetchCommitDates = async (repository, filePath, token) => {
+  let updatedAt
+  let createdAt
+
+  for (let page = 1; ; page += 1) {
+    const commits = await requestJson(
+      `/repos/${repository}/commits?path=${encodeURIComponent(filePath)}&per_page=${COMMITS_PER_PAGE}&page=${page}`,
+      token
+    )
+    if (!Array.isArray(commits)) {
+      throw new Error('GitHub returned no commits')
+    }
+
+    updatedAt ??= commits.at(0)?.commit.committer?.date
+    createdAt = commits.at(-1)?.commit.committer?.date ?? createdAt
+    if (commits.length < COMMITS_PER_PAGE) {
+      return { createdAt, updatedAt }
+    }
+  }
+}
+
+// Runs after all contents are loaded, because a plan without dates is better than no plan. For the
+// same reason the first error ends it: the next request would run into the same rate limit.
+const addCommitDates = async ({ repository, files, warnings, token }) => {
+  for (const file of files) {
+    try {
+      Object.assign(file, await fetchCommitDates(repository, file.path, token))
+    } catch (error) {
+      warnings.push(`${file.path} and later files have no dates: ${error.message}`)
+      return
+    }
+  }
 }
 
 const fetchPlans = async (repositoryInput, options = {}) => {
@@ -76,10 +111,6 @@ const fetchPlans = async (repositoryInput, options = {}) => {
       continue
     }
 
-    if (!PLAN_FILE_PATTERN.test(file.name)) {
-      warnings.push(`${file.path}: File name does not start with a plan number`)
-    }
-
     files.push({
       path: file.path,
       name: file.name,
@@ -89,6 +120,8 @@ const fetchPlans = async (repositoryInput, options = {}) => {
       htmlUrl: file.html_url,
     })
   }
+
+  await addCommitDates({ repository, files, warnings, token })
 
   return {
     repository,

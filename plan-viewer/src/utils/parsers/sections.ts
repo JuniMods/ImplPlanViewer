@@ -1,74 +1,72 @@
-export interface ParsedSections {
-  objective: string
-  currentState: string
-  proposedChanges: string
-  implementationSteps: string
-  testingStrategy: string
-  rollout: string
-  successCriteria: string
-  notes: string
-}
+import { joinBlock, toLines } from './markdownText.ts'
 
-const SECTION_MAP: Readonly<Record<string, keyof ParsedSections>> = {
-  'problem objective': 'objective',
-  'current state': 'currentState',
-  'proposed changes': 'proposedChanges',
-  'implementation steps': 'implementationSteps',
-  'testing strategy': 'testingStrategy',
-  rollout: 'rollout',
-  'success criteria': 'successCriteria',
-  notes: 'notes',
-}
+const SECTION_ALIASES = {
+  objective: ['problem objective', 'problem goal', 'problem', 'objective', 'goal'],
+  currentState: ['current state'],
+  proposedChanges: ['proposed changes', 'approach'],
+  implementationSteps: ['implementation steps'],
+  testingStrategy: ['testing strategy', 'testing', 'test plan'],
+  rollout: ['rollout', 'rollout plan'],
+  successCriteria: ['success criteria', 'acceptance criteria'],
+  notes: ['notes'],
+} as const
 
-const EMPTY_SECTIONS: ParsedSections = {
-  objective: '',
-  currentState: '',
-  proposedChanges: '',
-  implementationSteps: '',
-  testingStrategy: '',
-  rollout: '',
-  successCriteria: '',
-  notes: '',
-}
+export type SectionName = keyof typeof SECTION_ALIASES
 
-const normalizeHeader = (header: string): string =>
-  header
-    .trim()
+export type ParsedSections = Record<SectionName, string>
+
+const SECTION_NAMES = Object.keys(SECTION_ALIASES) as SectionName[]
+const SECTION_BY_HEADING = new Map<string, SectionName>(
+  SECTION_NAMES.flatMap((name) => SECTION_ALIASES[name].map((alias) => [alias, name] as const))
+)
+
+const HEADING_PATTERN = /^ {0,3}##(?!#)\s*(.+?)\s*$/u
+
+/** `## 7. Success criteria:` and `## Success Criteria ✅` name the same section. */
+const normalizeHeading = (heading: string): string =>
+  heading
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/[^a-z0-9]+/gu, ' ')
     .trim()
+    .replace(/^\d+ /u, '')
 
-export const parseSections = (content: string): ParsedSections => {
-  const sections: ParsedSections = { ...EMPTY_SECTIONS }
-  const lines = content.split(/\r?\n/)
-  let currentSection: keyof ParsedSections | null = null
-  let buffer: string[] = []
+export interface SectionParseResult {
+  sections: ParsedSections
+  /** Headings whose content is not part of the plan data. */
+  unknownHeadings: string[]
+}
 
-  const flush = (): void => {
-    if (!currentSection) {
-      buffer = []
-      return
-    }
+export const parseSections = (content: string): SectionParseResult => {
+  const lines = Object.fromEntries(SECTION_NAMES.map((name) => [name, [] as string[]])) as Record<
+    SectionName,
+    string[]
+  >
+  const unknownHeadings: string[] = []
+  let current: string[] | null = null
 
-    sections[currentSection] = buffer.join('\n').trim()
-    buffer = []
-  }
+  for (const { text, inCode } of toLines(content)) {
+    const heading = inCode ? undefined : text.match(HEADING_PATTERN)?.[1]
 
-  for (const line of lines) {
-    const match = line.match(/^##\s+(.+?)\s*$/)
-
-    if (match) {
-      flush()
-      currentSection = SECTION_MAP[normalizeHeader(match[1])] ?? null
+    if (heading === undefined) {
+      current?.push(text)
       continue
     }
 
-    if (currentSection) {
-      buffer.push(line)
+    const name = SECTION_BY_HEADING.get(normalizeHeading(heading))
+    if (name === undefined) {
+      unknownHeadings.push(heading)
+      current = null
+    } else {
+      // A repeated heading continues its section instead of replacing it.
+      current = lines[name]
+      current.push('')
     }
   }
 
-  flush()
-
-  return sections
+  return {
+    sections: Object.fromEntries(
+      SECTION_NAMES.map((name) => [name, joinBlock(lines[name])])
+    ) as ParsedSections,
+    unknownHeadings,
+  }
 }

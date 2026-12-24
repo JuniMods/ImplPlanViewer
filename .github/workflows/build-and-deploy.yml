@@ -99,6 +99,7 @@ jobs:
           REPOSITORY: ${{ toJson(matrix.repository) }}
         run: node scripts/fetch-plans.js > fetched.json
 
+      # Uses the TypeScript parser of the app. It has no dependencies, so `npm ci` is not needed.
       - name: Parse plan files
         run: node scripts/parse-plans.js < fetched.json > "parsed-${{ matrix.repository.id }}.json"
 

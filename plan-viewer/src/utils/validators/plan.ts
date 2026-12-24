@@ -1,66 +1,67 @@
-import type { PlanMetadata } from '../../types'
-import { isPlanType, isPriority } from '../../types'
+import type { ChecklistItem, Phase, PlanMetadata, ProposedChange, ScopeArea } from '../../types'
+import { PlanType, Priority, ScopeAreaChangeType, ScopeAreaSource } from '../../types/plan.ts'
+import {
+  flag,
+  httpUrl,
+  listOf,
+  nonEmptyText,
+  nonNegativeInteger,
+  nullable,
+  objectOf,
+  oneOf,
+  optional,
+  percentage,
+  positiveInteger,
+  text,
+  timestamp,
+} from './checks.ts'
 
-type PlanMetadataField = keyof PlanMetadata
+const checklistItem = objectOf<ChecklistItem>({ text, completed: nullable(flag) })
 
-export interface PlanMetadataValidationIssue {
-  field: PlanMetadataField
-  message: string
-}
-
-export interface PlanMetadataValidationResult {
-  valid: boolean
-  issues: PlanMetadataValidationIssue[]
-}
-
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null
-
-const isNonEmptyString = (value: unknown): value is string =>
-  typeof value === 'string' && value.trim().length > 0
-
-export const validatePlanMetadata = (value: unknown): PlanMetadataValidationResult => {
-  if (!isObject(value)) {
-    return {
-      valid: false,
-      issues: [
-        { field: 'type', message: 'Type is required and must be a valid plan type' },
-        { field: 'scope', message: 'Scope is required and must be a non-empty string' },
-        { field: 'priority', message: 'Priority is required and must be a valid priority' },
-      ],
-    }
-  }
-
-  const issues: PlanMetadataValidationIssue[] = []
-
-  if (!isPlanType(value.type)) {
-    issues.push({ field: 'type', message: 'Type is required and must be a valid plan type' })
-  }
-
-  if (!isNonEmptyString(value.scope)) {
-    issues.push({ field: 'scope', message: 'Scope is required and must be a non-empty string' })
-  }
-
-  if (!isPriority(value.priority)) {
-    issues.push({ field: 'priority', message: 'Priority is required and must be a valid priority' })
-  }
-
-  return {
-    valid: issues.length === 0,
-    issues,
-  }
-}
-
-export const isValidPlanMetadata = (value: unknown): value is PlanMetadata =>
-  validatePlanMetadata(value).valid
-
-export function assertValidPlanMetadata(value: unknown): asserts value is PlanMetadata {
-  const validationResult = validatePlanMetadata(value)
-  if (!validationResult.valid) {
-    throw new TypeError(
-      `Invalid plan metadata payload: ${validationResult.issues
-        .map((issue) => `${issue.field} (${issue.message})`)
-        .join(', ')}`
-    )
-  }
-}
+export const checkPlan = objectOf<PlanMetadata>({
+  id: nonEmptyText,
+  repository: nonEmptyText,
+  number: nonNegativeInteger,
+  path: nonEmptyText,
+  title: nonEmptyText,
+  type: oneOf(Object.values(PlanType)),
+  scope: nonEmptyText,
+  priority: oneOf(Object.values(Priority)),
+  completionPercentage: nullable(percentage),
+  objective: text,
+  objectiveExcerpt: text,
+  currentState: text,
+  proposedChanges: listOf(
+    objectOf<ProposedChange>({
+      heading: text,
+      emoji: optional(text),
+      what: text,
+      why: text,
+      how: text,
+      details: optional(text),
+    })
+  ),
+  implementationSteps: listOf(
+    objectOf<Phase>({
+      number: nonNegativeInteger,
+      name: nonEmptyText,
+      steps: listOf(checklistItem),
+    })
+  ),
+  testingStrategy: text,
+  rollout: text,
+  successCriteria: listOf(checklistItem),
+  notes: text,
+  scopeAreas: listOf(
+    objectOf<ScopeArea>({
+      name: nonEmptyText,
+      source: oneOf(Object.values(ScopeAreaSource)),
+      changeType: optional(oneOf(Object.values(ScopeAreaChangeType))),
+      mentions: positiveInteger,
+    })
+  ),
+  sourceUrl: optional(httpUrl),
+  createdAt: optional(timestamp),
+  updatedAt: optional(timestamp),
+  validationIssues: listOf(text),
+})

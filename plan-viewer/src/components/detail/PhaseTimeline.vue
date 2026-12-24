@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import type { Phase } from '../../types'
+import type { ChecklistItem, Phase } from '../../types'
+import { summarizeChecklist } from '../../utils'
 import { BaseCard } from '../ui'
 import InlineMarkdown from './InlineMarkdown.vue'
 
@@ -14,26 +15,26 @@ const props = withDefaults(
   }
 )
 
-const totalSteps = computed(() =>
-  props.phases.reduce((total, phase) => total + phase.steps.length, 0)
-)
+const progressLabel = computed(() => {
+  const steps = props.phases.flatMap((phase) => phase.steps)
+  const { completed, total, percentage } = summarizeChecklist(steps)
 
-const completedSteps = computed(() =>
-  props.phases.reduce(
-    (total, phase) => total + phase.steps.filter((step) => step.completed).length,
-    0
-  )
-)
+  if (steps.length === 0) {
+    return 'No implementation steps available yet.'
+  }
 
-const completionPercentage = computed(() =>
-  totalSteps.value === 0 ? 0 : Math.round((completedSteps.value / totalSteps.value) * 100)
-)
+  return percentage === null
+    ? `${steps.length} steps, status unknown`
+    : `${completed}/${total} steps complete (${percentage}%)`
+})
 
-const progressLabel = computed(() =>
-  totalSteps.value === 0
-    ? 'No implementation steps available yet.'
-    : `${completedSteps.value}/${totalSteps.value} steps complete (${completionPercentage.value}%)`
-)
+const getPhaseSummary = ({ steps }: Phase): string => {
+  const { completed, total } = summarizeChecklist(steps)
+  return total === 0 ? 'Status unknown' : `${completed}/${total} steps complete`
+}
+
+const getStepState = ({ completed }: ChecklistItem): string =>
+  completed === null ? '–' : completed ? '✓' : '○'
 </script>
 
 <template>
@@ -51,8 +52,8 @@ const progressLabel = computed(() =>
 
     <ol v-else class="phase-timeline__list" data-testid="phase-timeline-list">
       <li
-        v-for="phase in phases"
-        :key="`${phase.number}-${phase.name}`"
+        v-for="(phase, phaseIndex) in phases"
+        :key="phaseIndex"
         class="phase-timeline__item"
         data-testid="phase-timeline-phase"
       >
@@ -60,8 +61,7 @@ const progressLabel = computed(() =>
           <p class="phase-timeline__phase-label">Phase {{ phase.number }}</p>
           <h3>{{ phase.name || 'Untitled phase' }}</h3>
           <p class="phase-timeline__phase-summary">
-            {{ phase.steps.filter((step) => step.completed).length }}/{{ phase.steps.length }} steps
-            complete
+            {{ getPhaseSummary(phase) }}
           </p>
 
           <p v-if="phase.steps.length === 0" class="phase-timeline__step-empty">
@@ -70,14 +70,14 @@ const progressLabel = computed(() =>
 
           <ul v-else class="phase-timeline__steps">
             <li
-              v-for="step in phase.steps"
-              :key="step.text"
+              v-for="(step, stepIndex) in phase.steps"
+              :key="stepIndex"
               class="phase-timeline__step"
               data-testid="phase-timeline-step"
               :class="{ 'phase-timeline__step--completed': step.completed }"
             >
               <span class="phase-timeline__step-state" aria-hidden="true">{{
-                step.completed ? '✓' : '○'
+                getStepState(step)
               }}</span>
               <InlineMarkdown :content="step.text" />
             </li>

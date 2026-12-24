@@ -1,34 +1,36 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import type { Criterion } from '../../types'
+import type { ChecklistItem } from '../../types'
+import { summarizeChecklist } from '../../utils'
 import { BaseCard } from '../ui'
 import InlineMarkdown from './InlineMarkdown.vue'
 
 const props = withDefaults(
   defineProps<{
-    criteria?: Criterion[]
+    criteria?: ChecklistItem[]
   }>(),
   {
     criteria: () => [],
   }
 )
 
-const totalCriteria = computed(() => props.criteria.length)
+const summary = computed(() => summarizeChecklist(props.criteria))
 
-const completedCriteria = computed(
-  () => props.criteria.filter((criterion) => criterion.completed).length
-)
+const progressLabel = computed(() => {
+  const { completed, total, percentage } = summary.value
 
-const completionPercentage = computed(() =>
-  totalCriteria.value === 0 ? 0 : Math.round((completedCriteria.value / totalCriteria.value) * 100)
-)
+  if (props.criteria.length === 0) {
+    return 'No success criteria available yet.'
+  }
 
-const progressLabel = computed(() =>
-  totalCriteria.value === 0
-    ? 'No success criteria available yet.'
-    : `${completedCriteria.value}/${totalCriteria.value} criteria complete (${completionPercentage.value}%)`
-)
+  return percentage === null
+    ? `${props.criteria.length} criteria, status unknown`
+    : `${completed}/${total} criteria complete (${percentage}%)`
+})
+
+const getCriterionState = ({ completed }: ChecklistItem): string =>
+  completed === null ? '–' : completed ? '✓' : '○'
 </script>
 
 <template>
@@ -41,17 +43,18 @@ const progressLabel = computed(() =>
     </header>
 
     <div
+      v-if="summary.percentage !== null"
       class="success-criteria__progressbar"
       role="progressbar"
       :aria-valuemin="0"
       :aria-valuemax="100"
-      :aria-valuenow="completionPercentage"
-      :aria-label="`Success criteria completion ${completionPercentage}%`"
+      :aria-valuenow="summary.percentage"
+      :aria-label="`Success criteria completion ${summary.percentage}%`"
       data-testid="success-criteria-progressbar"
     >
       <span
         class="success-criteria__progressbar-fill"
-        :style="{ width: `${completionPercentage}%` }"
+        :style="{ width: `${summary.percentage}%` }"
       />
     </div>
 
@@ -65,14 +68,14 @@ const progressLabel = computed(() =>
 
     <ul v-else class="success-criteria__list" data-testid="success-criteria-list">
       <li
-        v-for="criterion in criteria"
-        :key="criterion.text"
+        v-for="(criterion, index) in criteria"
+        :key="index"
         class="success-criteria__item"
         :class="{ 'success-criteria__item--completed': criterion.completed }"
         data-testid="success-criteria-item"
       >
         <span class="success-criteria__item-state" aria-hidden="true">
-          {{ criterion.completed ? '✓' : '○' }}
+          {{ getCriterionState(criterion) }}
         </span>
         <InlineMarkdown :content="criterion.text || 'Untitled criterion'" />
       </li>

@@ -1,0 +1,125 @@
+import fs from 'node:fs'
+import path from 'node:path'
+
+import { describe, expect, it } from 'vitest'
+
+import { parsePlan, type PlanFile } from '../../../src/utils/parsers/planParser'
+import { checkPlan } from '../../../src/utils/validators/plan'
+
+const parse = (content: string, name = '001_shed.md', overrides: Partial<PlanFile> = {}) =>
+  parsePlan({
+    repository: 'acme/garden',
+    path: `implementation-plans/${name}`,
+    name,
+    content,
+    ...overrides,
+  })
+
+describe('parsePlan', () => {
+  it('reads TEMPLATE.md completely', () => {
+    const template = fs.readFileSync(path.resolve(__dirname, '../../../../TEMPLATE.md'), 'utf8')
+    const plan = parse(template)
+
+    expect(checkPlan(plan)).toEqual([])
+    expect(plan.title).toBe('[Short Title]')
+    expect(plan.implementationSteps.map(({ name, steps }) => [name, steps.length])).toEqual([
+      ['[Name]', 2],
+      ['[Name]', 2],
+    ])
+    expect(plan.proposedChanges.map(({ what, why, how }) => [what, why, how])).toEqual([
+      ['Describe the change', 'Reason this change is needed', 'Brief technical approach'],
+      ['', '', expect.any(String)],
+    ])
+    expect(plan.successCriteria).toHaveLength(3)
+    expect(plan.completionPercentage).toBe(0)
+    for (const section of [plan.objective, plan.currentState, plan.rollout, plan.notes]) {
+      expect(section).not.toBe('')
+      expect(section).not.toMatch(/---$/u)
+    }
+    // Several values to choose from are no value.
+    expect(plan.validationIssues).toEqual([
+      'Invalid or missing Type frontmatter',
+      'Invalid or missing Priority frontmatter',
+    ])
+  })
+
+  it.each([
+    ['001_shed.md', 1],
+    ['42-implementation-plan-shed.md', 42],
+    ['1000_shed.md', 1000],
+    ['12-a_123_b.md', 12],
+    ['shed_001_.md', 0],
+    ['000_shed.md', 0],
+    ['99999999999999999999_shed.md', 0],
+  ])('reads the number from the start of the file name %s', (name, number) => {
+    const plan = parse('# Shed', name)
+
+    expect(plan.number).toBe(number)
+    expect(plan.validationIssues.includes('File name does not start with a plan number')).toBe(
+      number === 0
+    )
+  })
+
+  it.each([
+    ['# Implementation Plan: Paint `shed`', 'Paint `shed`'],
+    ['# Intro\n# implementation plan: Paint', 'Paint'],
+    ['# 7 — Paint', 'Paint'],
+    ['# 7 colours', '7 colours'],
+    ['# 8 — Paint', '8 — Paint'],
+    ['```\n# Fake\n```\n# Paint', 'Paint'],
+  ])('finds the title in %j', (content, title) => {
+    expect(parse(content, '7-shed.md').title).toBe(title)
+  })
+
+  it('falls back to the file name and reports a missing title', () => {
+    const plan = parse('No heading', '7-paint_the_shed.md')
+
+    expect(plan.title).toBe('7-paint_the_shed')
+    expect(plan.validationIssues).toContain('Title not recognized')
+  })
+
+  it('knows no progress if a plan has no checkboxes', () => {
+    const plan = parse('## Implementation Steps\n1. Paint\n\n## Success Criteria\n- Looks nice')
+
+    expect(plan.completionPercentage).toBeNull()
+    expect(plan.implementationSteps[0]?.steps).toEqual([{ text: 'Paint', completed: null }])
+    expect(plan.validationIssues).toContain('No checkboxes recognized in Implementation Steps')
+  })
+
+  it('counts steps and criteria for the progress', () => {
+    const steps = '1. **Paint**\n   - [x] Buy paint\n   - [ ] Paint'
+    const plan = parse(`## Implementation Steps\n${steps}\n## Success Criteria\n- [x] Red`)
+
+    expect(plan.completionPercentage).toBe(67)
+  })
+
+  it('reports content that will not be shown', () => {
+    const { validationIssues } = parse(
+      '## Proposed Changes\nIntro\n### Shed\n- **What:** Paint\n## Open Questions\nWhich red?'
+    )
+
+    expect(validationIssues).toContain('Section not shown, unknown heading: Open Questions')
+    expect(validationIssues).toContain(
+      'Text above the first change in Proposed Changes is not shown'
+    )
+  })
+
+  it('takes over dates and link, but drops an invalid link', () => {
+    const file = {
+      htmlUrl: 'https://github.com/acme/garden/blob/main/implementation-plans/001_shed.md',
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-02T00:00:00Z',
+    }
+    expect(parse('', undefined, file)).toMatchObject({
+      sourceUrl: file.htmlUrl,
+      createdAt: file.createdAt,
+      updatedAt: file.updatedAt,
+    })
+
+    const plan = parse('', undefined, { htmlUrl: 'javascript:void 0' })
+    expect(plan).not.toHaveProperty('sourceUrl')
+    expect(plan).not.toHaveProperty('createdAt')
+    expect(plan.validationIssues).toContain('Link to the source file is not a valid http(s) URL')
+    expect(checkPlan(plan)).toEqual([])
+  })
+})

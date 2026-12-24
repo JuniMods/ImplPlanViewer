@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
-import { PlanType, Priority } from '../../../../src/types'
 import {
   assertValidRepoPlansManifest,
   assertValidRepositoriesManifest,
   isValidRepoPlansManifest,
   isValidRepositoriesManifest,
-  validateRepoPlansManifest,
-  validateRepositoriesManifest,
+  checkRepoPlansManifest,
+  checkRepositoriesManifest,
 } from '../../../../src/utils/validators/manifest'
+import { createPlan } from '../../../support/createPlan'
 
 describe('manifest validator', () => {
   it('accepts valid repositories manifest', () => {
@@ -34,41 +34,30 @@ describe('manifest validator', () => {
       ],
     }
 
-    const result = validateRepositoriesManifest(manifest)
+    const result = checkRepositoriesManifest(manifest)
 
-    expect(result.valid).toBe(true)
-    expect(result.issues).toHaveLength(0)
+    expect(result).toEqual([])
     expect(isValidRepositoriesManifest(manifest)).toBe(true)
   })
 
   it('reports invalid repositories manifest fields', () => {
-    const result = validateRepositoriesManifest({
+    const result = checkRepositoriesManifest({
       version: ' ',
       generatedAt: 10,
       totalRepositories: -1,
-      repositories: [{}],
+      repositories: 'none',
     })
 
-    expect(result.valid).toBe(false)
-    expect(result.issues).toEqual([
-      { field: 'version', message: 'Version is required and must be a non-empty string' },
-      {
-        field: 'generatedAt',
-        message: 'Generated timestamp is required and must be a non-empty string',
-      },
-      {
-        field: 'totalRepositories',
-        message: 'Total repositories is required and must be a non-negative integer',
-      },
-      {
-        field: 'repositories',
-        message: 'Repositories is required and must be a valid repository list',
-      },
+    expect(result).toEqual([
+      { path: 'version', message: 'must be a non-empty string' },
+      { path: 'generatedAt', message: 'must be an ISO 8601 timestamp' },
+      { path: 'totalRepositories', message: 'must be a non-negative integer' },
+      { path: 'repositories', message: 'must be an array' },
     ])
   })
 
   it('rejects repositories manifest when repository IDs are duplicated', () => {
-    const result = validateRepositoriesManifest({
+    const result = checkRepositoriesManifest({
       version: '1.0.0',
       generatedAt: '2026-01-01T00:00:00.000Z',
       totalRepositories: 2,
@@ -104,16 +93,12 @@ describe('manifest validator', () => {
       ],
     })
 
-    expect(result.valid).toBe(false)
-    expect(result.issues).toContainEqual({
-      field: 'repositories',
-      message: 'Repositories is required and must be a valid repository list',
-    })
+    expect(result).toEqual([{ path: 'repositories[1].id', message: 'is used twice: 1' }])
   })
 
   it('throws in assert mode when repositories manifest is invalid', () => {
     expect(() => assertValidRepositoriesManifest(null)).toThrow(
-      'Invalid repositories manifest payload'
+      'Invalid repositories manifest: must be an object'
     )
   })
 
@@ -122,19 +107,12 @@ describe('manifest validator', () => {
       repository: 'JuniMods/ImplPlanViewer',
       generatedAt: '2026-01-01T00:00:00.000Z',
       totalPlans: 1,
-      plans: [
-        {
-          type: PlanType.FEATURE,
-          scope: 'validators',
-          priority: Priority.MEDIUM,
-        },
-      ],
+      plans: [createPlan()],
     }
 
-    const result = validateRepoPlansManifest(manifest)
+    const result = checkRepoPlansManifest(manifest)
 
-    expect(result.valid).toBe(true)
-    expect(result.issues).toHaveLength(0)
+    expect(result).toEqual([])
     expect(isValidRepoPlansManifest(manifest)).toBe(true)
   })
 
@@ -177,39 +155,40 @@ describe('manifest validator', () => {
   })
 
   it('reports invalid repository plans manifest fields', () => {
-    const result = validateRepoPlansManifest({
+    const result = checkRepoPlansManifest({
       repository: '',
       generatedAt: null,
       totalPlans: 1.2,
-      plans: [{ type: 'invalid', scope: ' ', priority: 'low' }],
+      plans: [createPlan(), { ...createPlan({ number: 2 }), title: '' }],
     })
 
-    expect(result.valid).toBe(false)
-    expect(result.issues).toEqual([
-      { field: 'repository', message: 'Repository is required and must be a non-empty string' },
-      {
-        field: 'generatedAt',
-        message: 'Generated timestamp is required and must be a non-empty string',
-      },
-      {
-        field: 'totalPlans',
-        message: 'Total plans is required and must be a non-negative integer',
-      },
-      {
-        field: 'plans',
-        message: 'Plans is required and must contain valid plan metadata entries',
-      },
+    expect(result).toEqual([
+      { path: 'repository', message: 'must be a non-empty string' },
+      { path: 'generatedAt', message: 'must be an ISO 8601 timestamp' },
+      { path: 'totalPlans', message: 'must be a non-negative integer' },
+      { path: 'plans[1].title', message: 'must be a non-empty string' },
     ])
+  })
+
+  it('rejects plans with the same ID', () => {
+    const result = checkRepoPlansManifest({
+      repository: 'JuniMods/Alpha',
+      generatedAt: '2026-01-01T00:00:00.000Z',
+      totalPlans: 2,
+      plans: [createPlan({ id: 'same' }), createPlan({ id: 'same', number: 2 })],
+    })
+
+    expect(result).toEqual([{ path: 'plans[1].id', message: 'is used twice: same' }])
   })
 
   it('throws in assert mode when repository plans manifest is invalid', () => {
     expect(() => assertValidRepoPlansManifest(undefined)).toThrow(
-      'Invalid repository plans manifest payload'
+      'Invalid repository plans manifest: must be an object'
     )
   })
 
   it('reports total mismatch errors for manifest counts', () => {
-    const repositoriesMismatch = validateRepositoriesManifest({
+    const repositoriesMismatch = checkRepositoriesManifest({
       version: '1.0.0',
       generatedAt: '2026-01-01T00:00:00.000Z',
       totalRepositories: 2,
@@ -231,21 +210,17 @@ describe('manifest validator', () => {
       ],
     })
 
-    expect(repositoriesMismatch.issues).toContainEqual({
-      field: 'totalRepositories',
-      message: 'Total repositories must match repositories length',
-    })
+    expect(repositoriesMismatch).toEqual([
+      { path: 'totalRepositories', message: 'is 2, but there are 1' },
+    ])
 
-    const plansMismatch = validateRepoPlansManifest({
+    const plansMismatch = checkRepoPlansManifest({
       repository: 'JuniMods/ImplPlanViewer',
       generatedAt: '2026-01-01T00:00:00.000Z',
       totalPlans: 2,
-      plans: [{ type: PlanType.FEATURE, scope: 'ui', priority: Priority.LOW }],
+      plans: [createPlan()],
     })
 
-    expect(plansMismatch.issues).toContainEqual({
-      field: 'totalPlans',
-      message: 'Total plans must match plans length',
-    })
+    expect(plansMismatch).toEqual([{ path: 'totalPlans', message: 'is 2, but there are 1' }])
   })
 })

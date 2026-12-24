@@ -18,10 +18,12 @@ const emoji = computed(() => props.change.emoji?.trim() ?? '')
 const normalizedWhat = computed(() => props.change.what.trim())
 const normalizedWhy = computed(() => props.change.why.trim())
 const normalizedHow = computed(() => props.change.how.trim())
+const normalizedDetails = computed(() => props.change.details?.trim() ?? '')
 
 const { html: whatHtml, error: whatError } = useMarkdownHtml(render, normalizedWhat)
 const { html: whyHtml, error: whyError } = useMarkdownHtml(render, normalizedWhy)
 const { html: howHtml, error: howError } = useMarkdownHtml(render, normalizedHow)
+const { html: detailsHtml, error: detailsError } = useMarkdownHtml(render, normalizedDetails)
 const isOpen = ref(props.index === 0)
 
 watch(
@@ -48,7 +50,11 @@ const onToggle = (event: Event): void => {
       </summary>
 
       <div class="ai-intent-card__content">
-        <section class="ai-intent-card__section" data-testid="ai-intent-what">
+        <section
+          v-if="normalizedWhat || !normalizedDetails"
+          class="ai-intent-card__section"
+          data-testid="ai-intent-what"
+        >
           <h3 class="ai-intent-card__label">What</h3>
           <!-- eslint-disable vue/no-v-html -->
           <div
@@ -63,7 +69,11 @@ const onToggle = (event: Event): void => {
           </p>
         </section>
 
-        <section class="ai-intent-card__section" data-testid="ai-intent-why">
+        <section
+          v-if="normalizedWhy || !normalizedDetails"
+          class="ai-intent-card__section"
+          data-testid="ai-intent-why"
+        >
           <h3 class="ai-intent-card__label">Why</h3>
           <!-- eslint-disable vue/no-v-html -->
           <div
@@ -78,7 +88,11 @@ const onToggle = (event: Event): void => {
           </p>
         </section>
 
-        <section class="ai-intent-card__section" data-testid="ai-intent-how">
+        <section
+          v-if="normalizedHow || !normalizedDetails"
+          class="ai-intent-card__section"
+          data-testid="ai-intent-how"
+        >
           <h3 class="ai-intent-card__label">How</h3>
           <!-- eslint-disable vue/no-v-html -->
           <div
@@ -90,6 +104,25 @@ const onToggle = (event: Event): void => {
           <!-- eslint-enable vue/no-v-html -->
           <p v-else class="inset ai-intent-card__fallback">
             {{ normalizedHow || 'No details provided.' }}
+          </p>
+        </section>
+
+        <section
+          v-if="normalizedDetails"
+          class="ai-intent-card__section"
+          data-testid="ai-intent-details"
+        >
+          <h3 class="ai-intent-card__label">Details</h3>
+          <!-- eslint-disable vue/no-v-html -->
+          <div
+            v-if="detailsHtml && !detailsError"
+            class="inset markdown"
+            data-testid="ai-intent-details-content"
+            v-html="detailsHtml"
+          />
+          <!-- eslint-enable vue/no-v-html -->
+          <p v-else class="inset ai-intent-card__fallback">
+            {{ normalizedDetails }}
           </p>
         </section>
       </div>

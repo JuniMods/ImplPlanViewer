@@ -209,7 +209,7 @@ This document lists every Vue component in `plan-viewer/src/components`, includi
 - **Emits:** none
 - **Usage:**
   ```vue
-  <PhaseTimeline :phases="plan.phases" />
+  <PhaseTimeline :phases="plan.implementationSteps" />
   ```
 
 ### `detail/TestingPanel.vue`

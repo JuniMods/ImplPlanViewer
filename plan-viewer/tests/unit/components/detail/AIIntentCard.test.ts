@@ -41,6 +41,18 @@ describe('AIIntentCard', () => {
     expect(html).toContain('class="inline-code"')
   })
 
+  it('shows text without What, Why or How instead of empty sections', async () => {
+    const html = await renderCard({
+      index: 0,
+      change: { heading: 'Fence', what: '', why: 'Privacy.', how: '', details: '- Two **metres**' },
+    })
+
+    expect(html).toContain('data-testid="ai-intent-details-content"')
+    expect(html).toContain('<strong>metres</strong>')
+    expect(html).toContain('Privacy.')
+    expect(html).not.toContain('No details provided.')
+  })
+
   it('uses fallbacks when heading or sections are blank and does not auto-expand non-first cards', async () => {
     const html = await renderCard({
       index: 1,

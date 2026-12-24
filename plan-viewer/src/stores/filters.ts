@@ -52,11 +52,6 @@ const parseCompletion = (value: string | null, fallback: number): number => {
   return Number.isFinite(parsed) ? parsed : fallback
 }
 
-const extractCompletion = (plan: PlanMetadata): number | null => {
-  const completion = (plan as PlanMetadata & { completion?: unknown }).completion
-  return typeof completion === 'number' && Number.isFinite(completion) ? completion : null
-}
-
 export const useFiltersStore = defineStore('filters', {
   state: (): FilterState => ({ ...DEFAULT_FILTER_STATE }),
 
@@ -96,10 +91,13 @@ export const useFiltersStore = defineStore('filters', {
           return false
         }
 
-        const completion = extractCompletion(plan)
+        // Unknown progress only matches as long as the range is not limited.
+        const { completionPercentage: completion } = plan
         if (
-          completion !== null &&
-          (completion < state.completionMin || completion > state.completionMax)
+          completion === null
+            ? state.completionMin > DEFAULT_FILTER_STATE.completionMin ||
+              state.completionMax < DEFAULT_FILTER_STATE.completionMax
+            : completion < state.completionMin || completion > state.completionMax
         ) {
           return false
         }

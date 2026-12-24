@@ -28,26 +28,6 @@ const emit = defineEmits<{
 
 const hasPlans = computed(() => props.plans.length > 0)
 
-const getPlanKey = (plan: PlanMetadata, index: number): string => {
-  const candidate = plan as unknown as Record<string, unknown>
-  const { id, number, title } = candidate
-
-  // Plan numbers can be missing or duplicated, IDs are unique.
-  if (typeof id === 'string' && id.trim()) {
-    return id
-  }
-
-  if (typeof number === 'number' || typeof number === 'string') {
-    return String(number)
-  }
-
-  if (typeof title === 'string' && title.trim()) {
-    return `${title.trim()}-${index}`
-  }
-
-  return `plan-${index}`
-}
-
 const onClearFilters = (): void => {
   emit('clear-filters')
 }
@@ -56,7 +36,7 @@ const onClearFilters = (): void => {
 <template>
   <section class="plan-grid" data-testid="plan-grid">
     <ul v-if="hasPlans" class="plan-grid__list" role="list">
-      <li v-for="(plan, index) in plans" :key="getPlanKey(plan, index)" class="plan-grid__item">
+      <li v-for="plan in plans" :key="plan.id" class="plan-grid__item">
         <PlanCard :plan="plan" :to="getPlanLink(plan)" :compact="compact" />
       </li>
     </ul>

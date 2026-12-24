@@ -2,7 +2,11 @@ import type { Pinia } from 'pinia'
 
 import type { RepoPlansManifest, RepositoriesManifest } from '../types'
 import { usePlansStore, useRepositoriesStore } from '../stores'
-import { isValidRepoPlansManifest, isValidRepositoriesManifest } from '../utils'
+import {
+  isValidRepoPlansManifest,
+  isValidRepositoriesManifest,
+  upgradeRepoPlansManifest,
+} from '../utils'
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null
@@ -64,13 +68,14 @@ export const extractBundledManifests = (payloads: unknown[]): BundledManifestExt
       continue
     }
 
-    if (isValidRepoPlansManifest(payload)) {
-      if (repoPlansByRepository.has(payload.repository)) {
-        planIssues.push(`Duplicate plans manifest for ${payload.repository} ignored`)
+    const manifest = upgradeRepoPlansManifest(payload)
+    if (isValidRepoPlansManifest(manifest)) {
+      if (repoPlansByRepository.has(manifest.repository)) {
+        planIssues.push(`Duplicate plans manifest for ${manifest.repository} ignored`)
         continue
       }
 
-      repoPlansByRepository.set(payload.repository, payload)
+      repoPlansByRepository.set(manifest.repository, manifest)
       continue
     }
 

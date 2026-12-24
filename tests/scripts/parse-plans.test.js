@@ -2,137 +2,180 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 
 const { parsePlans } = require('../../scripts/parse-plans.js')
+const { PLAN_CONTENT, createFile } = require('./support/plans.js')
 
-const validPlanContent = `# Implementation Plan: Add parser script
+const REPOSITORY = 'JuniMods/ImplPlanViewer'
 
-> **Type:** \`chore\`
-> **Scope:** CI/CD
-> **Priority:** \`high\`
+const parseFiles = (...files) => parsePlans({ repository: REPOSITORY, files })
 
-## Problem / Objective
-Need parser.
+test('parsePlans delivers every field the app shows', () => {
+  const htmlUrl = `https://github.com/${REPOSITORY}/blob/main/implementation-plans/001_shed.md`
+  const createdAt = '2026-01-01T00:00:00Z'
+  const updatedAt = '2026-01-02T00:00:00Z'
+  const result = parseFiles(createFile('001_shed.md', { htmlUrl, createdAt, updatedAt }))
 
-## Current State
-Missing.
+  assert.deepEqual(result.plans, [
+    {
+      id: `${REPOSITORY}-001_shed`,
+      repository: REPOSITORY,
+      number: 1,
+      path: 'implementation-plans/001_shed.md',
+      title: 'Paint the shed',
+      type: 'chore',
+      scope: 'Garden, Shed (roof, door)',
+      priority: 'high',
+      completionPercentage: 40,
+      objective: 'The shed is grey.',
+      objectiveExcerpt: 'The shed is grey.',
+      currentState: 'Nobody has painted it.',
+      proposedChanges: [
+        {
+          heading: 'Shed',
+          emoji: '🎨',
+          what: 'Replace the grey paint',
+          why: 'Red is easier to find',
+          how: 'Use a brush',
+        },
+      ],
+      implementationSteps: [
+        {
+          number: 1,
+          name: 'Prepare',
+          steps: [
+            { text: 'Buy paint', completed: true },
+            { text: 'Clean the wall', completed: false },
+          ],
+        },
+        { number: 2, name: 'Paint', steps: [{ text: 'Paint the wall', completed: false }] },
+      ],
+      testingStrategy: '- Look at it.',
+      rollout: '- Invite the neighbours.',
+      successCriteria: [
+        { text: 'Paint is there', completed: true },
+        { text: 'Shed is red', completed: false },
+      ],
+      notes: '- Needs a dry day.',
+      scopeAreas: [
+        { name: 'Garden', source: 'frontmatter', mentions: 1 },
+        { name: 'Shed', source: 'frontmatter', changeType: 'modify', mentions: 5 },
+      ],
+      sourceUrl: htmlUrl,
+      createdAt,
+      updatedAt,
+      validationIssues: [],
+    },
+  ])
+  assert.deepEqual(result.validation, { errors: [], warnings: [] })
+  assert.deepEqual(result.statistics, { foundFiles: 1, loadedFiles: 1, totalPlans: 1 })
+})
 
-## Proposed Changes
-### 1. Core Unit Delivery
-- **What:** Add parser
-- **Why:** Needed
-- **How:** Implement
+test('parsePlans reads both forms of file names and sorts by number', () => {
+  const { plans, validation } = parseFiles(
+    createFile('10-implementation-plan-roof.md'),
+    createFile('002_door.md'),
+    createFile('ideas.md')
+  )
 
-## Implementation Steps
-- [x] Build parser
-- [ ] Add docs
+  assert.deepEqual(
+    plans.map((plan) => plan.number),
+    [0, 2, 10]
+  )
+  assert.deepEqual(validation.warnings, [
+    'implementation-plans/ideas.md: File name does not start with a plan number',
+  ])
+})
 
-## Testing Strategy
-Run tests.
+test('parsePlans reports numbers that are used twice', () => {
+  const { plans, validation } = parseFiles(
+    createFile('3_a.md'),
+    createFile('003_b.md'),
+    createFile('4_c.md'),
+    createFile('x.md'),
+    createFile('y.md')
+  )
 
-## Rollout
-Ship.
-
-## Success Criteria
-- [x] Script exists
-- [ ] Script tested
-
-## Notes
-None.
-`
-
-test('parsePlans extracts structured fields and statistics', () => {
-  const result = parsePlans({
-    repository: 'JuniMods/ImplPlanViewer',
-    files: [
-      {
-        path: 'implementation-plans/001_add_parser.md',
-        name: '001_add_parser.md',
-        content: validPlanContent,
-      },
-    ],
-  })
-
-  assert.equal(result.statistics.totalPlans, 1)
-  assert.equal(result.validation.errors.length, 0)
-  assert.equal(result.plans[0].type, 'chore')
-  assert.equal(result.plans[0].priority, 'high')
-  assert.equal(result.plans[0].scope, 'CI/CD')
-  assert.equal(result.plans[0].proposedChanges.length, 1)
-  assert.equal(result.plans[0].completionPercentage, 50)
+  assert.equal(plans.length, 5)
+  assert.deepEqual(validation.warnings.filter((warning) => warning.includes('is used by')).sort(), [
+    'implementation-plans/003_b.md: Plan number 3 is used by 2 files',
+    'implementation-plans/3_a.md: Plan number 3 is used by 2 files',
+  ])
 })
 
 test('parsePlans keeps running with warnings for missing frontmatter', () => {
-  const result = parsePlans({
-    repository: 'JuniMods/ImplPlanViewer',
-    files: [
-      {
-        path: 'implementation-plans/002_missing_frontmatter.md',
-        name: '002_missing_frontmatter.md',
-        content: '# Implementation Plan: Missing fields\n\n## Success Criteria\n- [ ] one',
-      },
-    ],
-  })
-
-  assert.equal(result.statistics.totalPlans, 1)
-  assert.equal(result.plans[0].type, 'feature')
-  assert.equal(result.plans[0].priority, 'medium')
-  assert.equal(result.validation.warnings.length, 1)
-  assert.match(
-    result.validation.warnings[0],
-    /^implementation-plans\/002_missing_frontmatter\.md: /
+  const { plans, validation } = parseFiles(
+    createFile('002_gaps.md', {
+      content: '# Implementation Plan: Missing fields\n\n## Success Criteria\n- [ ] one',
+    })
   )
+
+  assert.equal(plans[0].type, 'feature')
+  assert.equal(plans[0].priority, 'medium')
+  assert.equal(validation.warnings.length, 1)
+  assert.match(validation.warnings[0], /^implementation-plans\/002_gaps\.md: /)
 })
 
 test('parsePlans reports missing parts of a plan and stays silent for a complete one', () => {
-  const file = (name, content) => ({ path: `implementation-plans/${name}`, name, content })
-  const result = parsePlans({
-    repository: 'JuniMods/ImplPlanViewer',
-    files: [
-      file('001_complete.md', validPlanContent.replace(/## Notes[^]*/, '')),
-      file(
-        '002_gaps.md',
-        validPlanContent
-          .replace(/^# .*/, '')
-          .replace('## Rollout\nShip.\n', '')
-          .replace('- [x] Build parser\n- [ ] Add docs', 'Just do it.')
-      ),
-    ],
-  })
-
-  const issuesByName = Object.fromEntries(
-    result.plans.map((plan) => [plan.path.split('/').pop(), plan.validationIssues])
+  const { plans, validation } = parseFiles(
+    createFile('001_complete.md', { content: PLAN_CONTENT.replace(/## Notes[^]*/, '') }),
+    createFile('002_gaps.md', {
+      content: PLAN_CONTENT.replace(/^# .*/, '')
+        .replace(/## Rollout[^]*?---/, '')
+        .replace(/1\. \*\*Phase[^]*?---/, 'Just do it.'),
+    })
   )
-  assert.deepEqual(issuesByName, {
-    '001_complete.md': [],
-    '002_gaps.md': [
-      'Title not recognized',
-      'Section missing or empty: Rollout',
-      'No checkboxes recognized in Implementation Steps',
-    ],
-  })
-  assert.equal(result.validation.warnings.length, 1)
+
+  assert.deepEqual(
+    plans.map((plan) => plan.validationIssues),
+    [
+      [],
+      [
+        'Title not recognized',
+        'Section missing or empty: Rollout',
+        'No checkboxes recognized in Implementation Steps',
+      ],
+    ]
+  )
+  assert.equal(validation.warnings.length, 1)
+})
+
+test('parsePlans drops an invalid link instead of the plan', () => {
+  const { plans, validation } = parseFiles(createFile('001_a.md', { htmlUrl: 'javascript:void 0' }))
+
+  assert.equal(plans.length, 1)
+  assert.ok(!('sourceUrl' in plans[0]))
+  assert.match(validation.warnings[0], /not a valid http\(s\) URL/)
+})
+
+test('parsePlans leaves out a plan that breaks the contract and keeps the others', () => {
+  const { plans, validation } = parseFiles(
+    createFile('001_a.md', { updatedAt: 'yesterday' }),
+    createFile('002_b.md')
+  )
+
+  assert.deepEqual(
+    plans.map((plan) => plan.number),
+    [2]
+  )
+  assert.equal(validation.errors.length, 1)
+  assert.match(validation.errors[0], /^implementation-plans\/001_a\.md: updatedAt must be /)
 })
 
 test('parsePlans passes on what fetch-plans.js reported', () => {
   const result = parsePlans({
-    repository: 'JuniMods/ImplPlanViewer',
-    files: [{ path: 'implementation-plans/1.md', name: '1.md', content: validPlanContent }],
-    validation: { errors: ['a: Binary file'], warnings: ['b: File name'] },
+    repository: REPOSITORY,
+    files: [createFile('1_a.md')],
+    validation: { errors: ['a: Binary file'], warnings: ['b: No dates'] },
     metadata: { foundCount: 2 },
   })
 
-  assert.deepEqual(result.validation, { errors: ['a: Binary file'], warnings: ['b: File name'] })
+  assert.deepEqual(result.validation, { errors: ['a: Binary file'], warnings: ['b: No dates'] })
   assert.equal(result.statistics.foundFiles, 2)
   assert.equal(result.statistics.loadedFiles, 1)
 })
 
 test('parsePlans reports invalid input file payloads as errors', () => {
-  const result = parsePlans({
-    repository: 'JuniMods/ImplPlanViewer',
-    files: [{ path: 'implementation-plans/003_invalid.md', name: '003_invalid.md' }],
-  })
+  const { plans, validation } = parseFiles(createFile('003_invalid.md', { content: undefined }))
 
-  assert.equal(result.statistics.totalPlans, 0)
-  assert.deepEqual(result.validation.errors, [
-    'implementation-plans/003_invalid.md: Invalid file payload',
-  ])
+  assert.deepEqual(plans, [])
+  assert.deepEqual(validation.errors, ['implementation-plans/003_invalid.md: Invalid file payload'])
 })

@@ -4,18 +4,10 @@ import { describe, expect, it } from 'vitest'
 
 import PlanCard from '../../../../src/components/plan/PlanCard.vue'
 import { PlanType, Priority, type PlanMetadata } from '../../../../src/types'
+import { createPlan } from '../../../support/createPlan'
 import { renderWithRouter } from '../../../support/renderWithRouter'
 
-type PlanCardTestPlan = PlanMetadata & {
-  number?: number
-  title?: string
-  objective?: string
-  repositoryName?: string
-  updatedAt?: string
-  completion?: number
-}
-
-const renderCard = async (plan: PlanCardTestPlan, compact = false): Promise<string> => {
+const renderCard = async (plan: PlanMetadata, compact = false): Promise<string> => {
   const root = defineComponent({
     components: { PlanCard },
     setup() {
@@ -29,17 +21,20 @@ const renderCard = async (plan: PlanCardTestPlan, compact = false): Promise<stri
 
 describe('PlanCard', () => {
   it('renders plan content with badges and progress details', async () => {
-    const html = await renderCard({
-      type: PlanType.FEATURE,
-      priority: Priority.HIGH,
-      scope: 'Frontend',
-      number: 5,
-      title: 'Implement plan list card rendering with metadata details',
-      objective: 'Provide a quick overview of each plan so users can scan list items effectively.',
-      repositoryName: 'JuniMods/ImplPlanViewer',
-      updatedAt: '2026-04-04T08:00:00.000Z',
-      completion: 63,
-    })
+    const html = await renderCard(
+      createPlan({
+        type: PlanType.FEATURE,
+        priority: Priority.HIGH,
+        scope: 'Frontend',
+        number: 5,
+        title: 'Implement plan list card rendering with metadata details',
+        objectiveExcerpt:
+          'Provide a quick overview of each plan so users can scan list items effectively.',
+        repository: 'JuniMods/ImplPlanViewer',
+        updatedAt: '2026-04-04T08:00:00.000Z',
+        completionPercentage: 63,
+      })
+    )
 
     expect(html).toContain('data-testid="plan-card"')
     expect(html).toContain('#005')
@@ -53,30 +48,18 @@ describe('PlanCard', () => {
     expect(html).toContain('plan-card--plan-feature')
   })
 
-  it('uses resilient fallbacks for missing optional metadata', async () => {
-    const html = await renderCard({
-      type: PlanType.CHORE,
-      priority: Priority.LOW,
-      scope: '',
-      completion: 120,
-    })
+  it('names missing values unknown instead of inventing them', async () => {
+    const html = await renderCard(createPlan({ number: 0, completionPercentage: null }))
 
     expect(html).toContain('#---')
-    expect(html).toContain('Untitled plan')
     expect(html).toContain('No objective summary available.')
-    expect(html).toContain('Unknown repository')
     expect(html).toContain('Unknown date')
-    expect(html).toContain('100%')
-    expect(html).toContain('Unknown Scope')
+    expect(html).toMatch(/class="plan-card__progress-value"[^>]*>Unknown</u)
+    expect(html).not.toContain('0%<')
   })
 
   it('is a real link to the plan without overriding the article role', async () => {
-    const plan = {
-      type: PlanType.FEATURE,
-      priority: Priority.HIGH,
-      scope: 'Frontend',
-      title: 'Linked plan',
-    }
+    const plan = createPlan({ title: 'Linked plan' })
     const { html } = await renderWithRouter(PlanCard, {
       props: {
         plan,

@@ -6,14 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createAppRouter } from '../../src/router'
 import { usePlansStore, useRepositoriesStore } from '../../src/stores'
-import { PlanType, Priority, type PlanMetadata, type Repository } from '../../src/types'
-
-type IntegrationPlan = PlanMetadata & {
-  id?: string
-  number?: number
-  title?: string
-  markdown?: string
-}
+import type { PlanMetadata, Repository } from '../../src/types'
+import { createPlan } from '../support/createPlan'
 
 type WindowLike = {
   scrollTo?: (x: number, y: number) => void
@@ -45,25 +39,8 @@ const repositories: Repository[] = [
   },
 ]
 
-const plansByRepository: Record<string, IntegrationPlan[]> = {
-  'JuniMods/Alpha': [
-    {
-      id: '42',
-      number: 42,
-      title: 'Navigation integration plan',
-      type: PlanType.FEATURE,
-      priority: Priority.HIGH,
-      scope: 'routing',
-      markdown: `## Problem / Objective
-Validate deep linking between list and detail views.
-
-## Proposed Changes
-### 1. Routing
-- **What:** Ensure deep links resolve correctly.
-- **Why:** Navigation must be reliable.
-- **How:** Cover route guards and rendered views.`,
-    },
-  ],
+const plansByRepository: Record<string, PlanMetadata[]> = {
+  'JuniMods/Alpha': [createPlan({ number: 42, title: 'Navigation integration plan' })],
 }
 
 const seedStores = () => {

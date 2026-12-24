@@ -5,7 +5,7 @@ Use this file as the canonical template for source repositories.
 Recommended usage in each source repo:
 
 1. Copy this file to `implementation-plans/TEMPLATE.md`.
-2. Create real plan files next to it using `NNN_descriptive_name.md` (for example `001_add_authentication.md`).
+2. Create real plan files next to it. The file name starts with the plan number, for example `001_add_authentication.md` or `1-implementation-plan-add-authentication.md`.
 3. Keep `TEMPLATE.md` as a reference only.
 
 > `implementation-plans/TEMPLATE.md` is intentionally ignored by this viewer's fetch/parse pipeline.
@@ -15,7 +15,7 @@ Recommended usage in each source repo:
 # Implementation Plan: [Short Title]
 
 > **Type:** `feature` | `enhancement` | `bug fix` | `refactor` | `chore`
-> **Scope:** [affected area, e.g. CI pipeline, auth module, UI component]
+> **Scope:** [short area names used in all plans, comma-separated, e.g. client, server, ci]
 > **Priority:** `critical` | `high` | `medium` | `low`
 
 ---

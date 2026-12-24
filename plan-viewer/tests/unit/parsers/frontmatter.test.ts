@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
 import { PlanType, Priority } from '../../../src/types'
-import { DEFAULT_FRONTMATTER, parseFrontmatter } from '../../../src/utils/parsers/frontmatter'
+import { parseFrontmatter } from '../../../src/utils/parsers/frontmatter'
+
+const ALL_ISSUES = [
+  'Invalid or missing Type frontmatter',
+  'Missing Scope frontmatter',
+  'Invalid or missing Priority frontmatter',
+]
 
 describe('parseFrontmatter', () => {
   it('extracts type scope and priority from blockquote frontmatter', () => {
@@ -17,48 +23,34 @@ describe('parseFrontmatter', () => {
       type: PlanType.BUG_FIX,
       scope: 'Authentication module',
       priority: Priority.HIGH,
+      issues: [],
     })
   })
 
-  it('falls back to defaults for missing or invalid fields', () => {
-    const result = parseFrontmatter(`
-# Implementation Plan: Demo
+  it('uses defaults for missing or invalid fields and reports them', () => {
+    const defaults = { type: PlanType.FEATURE, scope: null, priority: Priority.MEDIUM }
 
-> **Type:** \`unknown\`
-> **Scope:**
-`)
-
-    expect(result).toEqual(DEFAULT_FRONTMATTER)
+    expect(parseFrontmatter('# Demo')).toEqual({ ...defaults, issues: ALL_ISSUES })
+    expect(
+      parseFrontmatter('> **Type:** `feature` | `chore`\n> **Scope:**\n> **Priority:** `soon`')
+    ).toEqual({ ...defaults, issues: ALL_ISSUES })
   })
 
-  it('uses provided fallback values when fields are missing', () => {
-    const result = parseFrontmatter('# Implementation Plan: Demo', {
-      type: PlanType.REFACTOR,
-      scope: 'routing',
-      priority: Priority.LOW,
-    })
-
-    expect(result).toEqual({
-      type: PlanType.REFACTOR,
-      scope: 'routing',
-      priority: Priority.LOW,
-    })
+  it.each(['Bugfix', 'bug-fix', '`BUG FIX`', '" bug  fix "'])('understands the type %s', (type) => {
+    expect(parseFrontmatter(`> **Type**: ${type}`).type).toBe(PlanType.BUG_FIX)
   })
 
-  it('normalizes quoted values and keeps fallback scope when scope is blank', () => {
-    const result = parseFrontmatter(
-      `
-> **Type:** " Enhancement "
-> **Scope:** "   "
-> **Priority:** \`CRITICAL\`
-`,
-      { scope: 'data layer' }
-    )
+  it.each([
+    ['`shed/roof`', 'shed/roof'],
+    ['`Roof` upload path', '`Roof` upload path'],
+    ['`Roof` and `Door`', '`Roof` and `Door`'],
+    ['"Garden"', 'Garden'],
+  ])('removes quotes only around the whole value: %s', (scope, expected) => {
+    expect(parseFrontmatter(`> **Scope:** ${scope}`).scope).toBe(expected)
+  })
 
-    expect(result).toEqual({
-      type: PlanType.ENHANCEMENT,
-      scope: 'data layer',
-      priority: Priority.CRITICAL,
-    })
+  it('reads only the block above the first section', () => {
+    expect(parseFrontmatter('## Notes\n> **Scope:** Quoted example').scope).toBeNull()
+    expect(parseFrontmatter('```\n> **Scope:** Example\n```\n> **Scope:** Real').scope).toBe('Real')
   })
 })

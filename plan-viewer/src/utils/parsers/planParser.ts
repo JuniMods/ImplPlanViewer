@@ -1,0 +1,110 @@
+import type { PlanMetadata } from '../../types'
+import { isHttpUrl } from '../formatters/urls.ts'
+import { parseChecklist, parsePhases, summarizeChecklist } from './checklist.ts'
+import { parseFrontmatter } from './frontmatter.ts'
+import { toExcerpt, toLines, toPlainText } from './markdownText.ts'
+import { parseProposedChanges } from './proposedChanges.ts'
+import { parseScopeAreas } from './scopeAreas.ts'
+import { parseSections, type SectionName } from './sections.ts'
+
+// The pipeline runs this file directly with Node and without installed packages. Therefore this
+// folder has no dependencies, and imports of values name the file with its extension.
+
+export interface PlanFile {
+  repository: string
+  path: string
+  name: string
+  content: string
+  htmlUrl?: string | null
+  createdAt?: string | null
+  updatedAt?: string | null
+}
+
+const EXCERPT_LENGTH = 200
+const DEFAULT_SCOPE = 'general'
+const REQUIRED_SECTIONS: Partial<Record<SectionName, string>> = {
+  objective: 'Problem / Objective',
+  currentState: 'Current State',
+  proposedChanges: 'Proposed Changes',
+  implementationSteps: 'Implementation Steps',
+  testingStrategy: 'Testing Strategy',
+  rollout: 'Rollout',
+  successCriteria: 'Success Criteria',
+}
+
+/** `001_name.md` and `1-implementation-plan-name.md`. Returns 0 if there is no number. */
+const parsePlanNumber = (fileName: string): number => {
+  const number = Number(fileName.match(/^(\d+)[-_]/u)?.[1] ?? 0)
+  return Number.isSafeInteger(number) ? number : 0
+}
+
+const parseTitle = (content: string, planNumber: number): string | null => {
+  const headings = toLines(content).flatMap(({ text, inCode }) =>
+    inCode ? [] : (text.match(/^ {0,3}#(?!#)\s*(.+?)\s*$/u)?.[1] ?? [])
+  )
+  const marked = headings
+    .map((heading) => heading.match(/^Implementation Plan:\s*(.+)$/iu)?.[1])
+    .find((title) => title !== undefined)
+  if (marked !== undefined) {
+    return marked
+  }
+
+  // "# 7 — Name" repeats the number, which is shown next to the title anyway.
+  const heading = headings[0] ?? ''
+  const [, number, title = ''] = heading.match(/^#?(\d+)\s*[.:–—-]\s*(.+)$/u) ?? []
+  return (planNumber > 0 && Number(number) === planNumber ? title : heading) || null
+}
+
+export const parsePlan = (file: PlanFile): PlanMetadata => {
+  const { content, repository, path, name } = file
+  const number = parsePlanNumber(name)
+  const title = parseTitle(content, number)
+  const frontmatter = parseFrontmatter(content)
+  const { sections, unknownHeadings } = parseSections(content)
+  const { changes, introduction } = parseProposedChanges(sections.proposedChanges)
+  const phases = parsePhases(sections.implementationSteps)
+  const steps = phases.flatMap((phase) => phase.steps)
+  const successCriteria = parseChecklist(sections.successCriteria)
+  const hasInvalidLink = Boolean(file.htmlUrl) && !isHttpUrl(file.htmlUrl)
+
+  const validationIssues = [
+    ...frontmatter.issues,
+    ...(number > 0 ? [] : ['File name does not start with a plan number']),
+    ...(title ? [] : ['Title not recognized']),
+    ...Object.entries(REQUIRED_SECTIONS)
+      .filter(([section]) => !sections[section as SectionName])
+      .map(([, heading]) => `Section missing or empty: ${heading}`),
+    ...unknownHeadings.map((heading) => `Section not shown, unknown heading: ${heading}`),
+    ...(introduction ? ['Text above the first change in Proposed Changes is not shown'] : []),
+    ...(sections.implementationSteps && summarizeChecklist(steps).total === 0
+      ? ['No checkboxes recognized in Implementation Steps']
+      : []),
+    ...(hasInvalidLink ? ['Link to the source file is not a valid http(s) URL'] : []),
+  ]
+
+  return {
+    id: `${repository}-${name.replace(/\.md$/iu, '')}`,
+    repository,
+    number,
+    path,
+    title: title ?? toPlainText(name.replace(/\.(?:md|markdown)$/iu, '')),
+    type: frontmatter.type,
+    scope: frontmatter.scope ?? DEFAULT_SCOPE,
+    priority: frontmatter.priority,
+    completionPercentage: summarizeChecklist([...steps, ...successCriteria]).percentage,
+    objective: sections.objective,
+    objectiveExcerpt: toExcerpt(sections.objective, EXCERPT_LENGTH),
+    currentState: sections.currentState,
+    proposedChanges: changes,
+    implementationSteps: phases,
+    testingStrategy: sections.testingStrategy,
+    rollout: sections.rollout,
+    successCriteria,
+    notes: sections.notes,
+    scopeAreas: parseScopeAreas(content, frontmatter.scope, changes),
+    ...(isHttpUrl(file.htmlUrl) ? { sourceUrl: file.htmlUrl } : {}),
+    ...(file.createdAt ? { createdAt: file.createdAt } : {}),
+    ...(file.updatedAt ? { updatedAt: file.updatedAt } : {}),
+    validationIssues,
+  }
+}

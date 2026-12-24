@@ -6,17 +6,16 @@ const http = require('node:http')
 const os = require('node:os')
 const path = require('node:path')
 
-const scriptsDir = path.join(__dirname, '../../scripts')
+const { PLAN_CONTENT } = require('./support/plans.js')
 
-const PLAN = `# Implementation Plan: Paint the shed
+const rootDir = path.join(__dirname, '../..')
 
-> **Type:** \`feature\`
-> **Scope:** Garden
-> **Priority:** \`low\`
-
-## Problem / Objective
-The shed is grey.
-`
+// The fetch jobs run without `npm ci`, so the scripts run from a copy without node_modules.
+const installDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-scripts-'))
+for (const entry of ['scripts', 'plan-viewer/src', 'plan-viewer/package.json']) {
+  fs.cpSync(path.join(rootDir, entry), path.join(installDir, entry), { recursive: true })
+}
+test.after(() => fs.rmSync(installDir, { recursive: true, force: true }))
 
 const createRepository = (id, name) => ({
   id,
@@ -48,7 +47,7 @@ const startGitHub = async (t, { plansByRepository, brokenRepositories = [] }) =>
     } else if (file && brokenRepositories.includes(name)) {
       response.writeHead(403).end('{"message":"Resource not accessible"}')
     } else if (file) {
-      response.end(PLAN)
+      response.end(PLAN_CONTENT)
     } else if (name) {
       response.end(
         JSON.stringify(
@@ -57,11 +56,13 @@ const startGitHub = async (t, { plansByRepository, brokenRepositories = [] }) =>
             name: entry.replace(/\/$/, ''),
             path: `implementation-plans/${entry}`,
             sha: 'same',
-            size: PLAN.length,
+            size: PLAN_CONTENT.length,
             html_url: `https://github.com/acme/${name}/blob/main/implementation-plans/${entry}`,
           }))
         )
       )
+    } else if (pathname.endsWith('/commits')) {
+      response.end(JSON.stringify([{ commit: { committer: { date: '2026-01-02T00:00:00Z' } } }]))
     } else {
       response.writeHead(404).end('{}')
     }
@@ -73,7 +74,7 @@ const startGitHub = async (t, { plansByRepository, brokenRepositories = [] }) =>
 
 const runScript = (cwd, script, { args = [], env = {}, input = '' } = {}) =>
   new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [path.join(scriptsDir, script), ...args], {
+    const child = spawn(process.execPath, [path.join(installDir, 'scripts', script), ...args], {
       cwd,
       env: { PATH: process.env.PATH, ...env },
     })
@@ -163,6 +164,11 @@ test('publishes several repositories although one of them fails', async (t) => {
       'acme/broken': [0, 'failed'],
     }
   )
+
+  const { plans } = JSON.parse(fs.readFileSync(path.join(dataDir, 'acme-a-b-2-plans.json'), 'utf8'))
+  assert.equal(plans[0].number, 1)
+  assert.equal(plans[0].updatedAt, '2026-01-02T00:00:00Z')
+  assert.equal(plans[0].notes, '- Needs a dry day.')
 
   const validation = await validate()
   assert.equal(validation.status, 0, validation.stdout)

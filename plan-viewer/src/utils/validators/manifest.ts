@@ -1,185 +1,78 @@
 import type { RepoPlansManifest, RepositoriesManifest } from '../../types'
+import {
+  assertValid,
+  isValid,
+  listOf,
+  nonEmptyText,
+  nonNegativeInteger,
+  objectOf,
+  oneOf,
+  optional,
+  text,
+  timestamp,
+  withRules,
+  type ValidationIssue,
+} from './checks.ts'
+import { checkPlan } from './plan.ts'
+import { checkRepository } from './repository.ts'
 
-import { isValidPlanMetadata } from './plan'
-import { isValidRepositoryList, validateRepositoryList } from './repository'
+/** Raise the first number if older manifests no longer match the types. */
+export const MANIFEST_VERSION = '2.0.0'
 
-type RepositoriesManifestField = keyof RepositoriesManifest
-type RepoPlansManifestField = keyof RepoPlansManifest
-
-export interface ManifestValidationIssue<Field extends string> {
-  field: Field
-  message: string
+const findDuplicateIds = (field: string, entries: { id: string | number }[]): ValidationIssue[] => {
+  const seenIds = new Set<string | number>()
+  return entries.flatMap(({ id }, index) => {
+    const isDuplicate = seenIds.has(id)
+    seenIds.add(id)
+    return isDuplicate ? [{ path: `${field}[${index}].id`, message: `is used twice: ${id}` }] : []
+  })
 }
 
-export interface ManifestValidationResult<Field extends string> {
-  valid: boolean
-  issues: ManifestValidationIssue<Field>[]
-}
+const checkCount = (field: string, count: number, entries: unknown[]): ValidationIssue[] =>
+  count === entries.length
+    ? []
+    : [{ path: field, message: `is ${count}, but there are ${entries.length}` }]
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null
+export const checkRepositoriesManifest = withRules(
+  objectOf<RepositoriesManifest>({
+    version: nonEmptyText,
+    generatedAt: timestamp,
+    totalRepositories: nonNegativeInteger,
+    repositories: listOf(checkRepository),
+  }),
+  ({ repositories, totalRepositories }) => [
+    ...checkCount('totalRepositories', totalRepositories, repositories),
+    ...findDuplicateIds('repositories', repositories),
+  ]
+)
 
-const isNonEmptyString = (value: unknown): value is string =>
-  typeof value === 'string' && value.trim().length > 0
-
-const isNonNegativeInteger = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isInteger(value) && value >= 0
-
-export const validateRepositoriesManifest = (
-  value: unknown
-): ManifestValidationResult<RepositoriesManifestField> => {
-  const issues: ManifestValidationIssue<RepositoriesManifestField>[] = []
-
-  if (!isObject(value)) {
-    return {
-      valid: false,
-      issues: [
-        { field: 'version', message: 'Version is required and must be a non-empty string' },
-        {
-          field: 'generatedAt',
-          message: 'Generated timestamp is required and must be a non-empty string',
-        },
-        {
-          field: 'totalRepositories',
-          message: 'Total repositories is required and must be a non-negative integer',
-        },
-        {
-          field: 'repositories',
-          message: 'Repositories is required and must be a valid repository list',
-        },
-      ],
-    }
-  }
-
-  if (!isNonEmptyString(value.version)) {
-    issues.push({ field: 'version', message: 'Version is required and must be a non-empty string' })
-  }
-
-  if (!isNonEmptyString(value.generatedAt)) {
-    issues.push({
-      field: 'generatedAt',
-      message: 'Generated timestamp is required and must be a non-empty string',
-    })
-  }
-
-  if (!isNonNegativeInteger(value.totalRepositories)) {
-    issues.push({
-      field: 'totalRepositories',
-      message: 'Total repositories is required and must be a non-negative integer',
-    })
-  }
-
-  const repositoryListValidation = validateRepositoryList(value.repositories)
-
-  if (!repositoryListValidation.valid) {
-    issues.push({
-      field: 'repositories',
-      message: 'Repositories is required and must be a valid repository list',
-    })
-  } else if (
-    isValidRepositoryList(value.repositories) &&
-    value.totalRepositories !== value.repositories.length
-  ) {
-    issues.push({
-      field: 'totalRepositories',
-      message: 'Total repositories must match repositories length',
-    })
-  }
-
-  return {
-    valid: issues.length === 0,
-    issues,
-  }
-}
+export const checkRepoPlansManifest = withRules(
+  objectOf<RepoPlansManifest>({
+    repository: nonEmptyText,
+    generatedAt: timestamp,
+    loadStatus: optional(oneOf(['failed'])),
+    validation: optional(objectOf({ errors: listOf(text), warnings: listOf(text) })),
+    totalPlans: nonNegativeInteger,
+    plans: listOf(checkPlan),
+  }),
+  ({ plans, totalPlans }) => [
+    ...checkCount('totalPlans', totalPlans, plans),
+    ...findDuplicateIds('plans', plans),
+  ]
+)
 
 export const isValidRepositoriesManifest = (value: unknown): value is RepositoriesManifest =>
-  validateRepositoriesManifest(value).valid
+  isValid(checkRepositoriesManifest, value)
+
+export const isValidRepoPlansManifest = (value: unknown): value is RepoPlansManifest =>
+  isValid(checkRepoPlansManifest, value)
 
 export function assertValidRepositoriesManifest(
   value: unknown
 ): asserts value is RepositoriesManifest {
-  const validationResult = validateRepositoriesManifest(value)
-  if (!validationResult.valid) {
-    throw new TypeError(
-      `Invalid repositories manifest payload: ${validationResult.issues
-        .map((issue) => `${issue.field} (${issue.message})`)
-        .join(', ')}`
-    )
-  }
+  assertValid(checkRepositoriesManifest, value, 'repositories manifest')
 }
-
-export const validateRepoPlansManifest = (
-  value: unknown
-): ManifestValidationResult<RepoPlansManifestField> => {
-  const issues: ManifestValidationIssue<RepoPlansManifestField>[] = []
-
-  if (!isObject(value)) {
-    return {
-      valid: false,
-      issues: [
-        { field: 'repository', message: 'Repository is required and must be a non-empty string' },
-        {
-          field: 'generatedAt',
-          message: 'Generated timestamp is required and must be a non-empty string',
-        },
-        {
-          field: 'totalPlans',
-          message: 'Total plans is required and must be a non-negative integer',
-        },
-        {
-          field: 'plans',
-          message: 'Plans is required and must contain valid plan metadata entries',
-        },
-      ],
-    }
-  }
-
-  if (!isNonEmptyString(value.repository)) {
-    issues.push({
-      field: 'repository',
-      message: 'Repository is required and must be a non-empty string',
-    })
-  }
-
-  if (!isNonEmptyString(value.generatedAt)) {
-    issues.push({
-      field: 'generatedAt',
-      message: 'Generated timestamp is required and must be a non-empty string',
-    })
-  }
-
-  if (!isNonNegativeInteger(value.totalPlans)) {
-    issues.push({
-      field: 'totalPlans',
-      message: 'Total plans is required and must be a non-negative integer',
-    })
-  }
-
-  if (!Array.isArray(value.plans) || !value.plans.every((entry) => isValidPlanMetadata(entry))) {
-    issues.push({
-      field: 'plans',
-      message: 'Plans is required and must contain valid plan metadata entries',
-    })
-  } else if (value.totalPlans !== value.plans.length) {
-    issues.push({ field: 'totalPlans', message: 'Total plans must match plans length' })
-  }
-
-  return {
-    valid: issues.length === 0,
-    issues,
-  }
-}
-
-export const isValidRepoPlansManifest = (value: unknown): value is RepoPlansManifest =>
-  validateRepoPlansManifest(value).valid
 
 export function assertValidRepoPlansManifest(value: unknown): asserts value is RepoPlansManifest {
-  const validationResult = validateRepoPlansManifest(value)
-  if (!validationResult.valid) {
-    throw new TypeError(
-      `Invalid repository plans manifest payload: ${validationResult.issues
-        .map((issue) => `${issue.field} (${issue.message})`)
-        .join(', ')}`
-    )
-  }
+  assertValid(checkRepoPlansManifest, value, 'repository plans manifest')
 }

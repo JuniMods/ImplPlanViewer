@@ -3,9 +3,9 @@ import { renderToString } from 'vue/server-renderer'
 import { describe, expect, it } from 'vitest'
 
 import SuccessCriteria from '../../../../src/components/detail/SuccessCriteria.vue'
-import type { Criterion } from '../../../../src/types'
+import type { ChecklistItem } from '../../../../src/types'
 
-const renderCriteria = async (criteria: Criterion[]): Promise<string> => {
+const renderCriteria = async (criteria: ChecklistItem[]): Promise<string> => {
   const root = defineComponent({
     components: { SuccessCriteria },
     setup() {
@@ -44,7 +44,19 @@ describe('SuccessCriteria', () => {
     expect(html).toContain('No success criteria available yet.')
     expect(html).toContain('data-testid="success-criteria-empty"')
     expect(html).toContain('No success criteria defined.')
-    expect(html).toContain('aria-valuenow="0"')
-    expect(html).toContain('width:0%')
+    expect(html).not.toContain('role="progressbar"')
+  })
+
+  it('does not count criteria without a checkbox as open', async () => {
+    const withoutStatus = await renderCriteria([{ text: 'Looks nice', completed: null }])
+    expect(withoutStatus).toContain('1 criteria, status unknown')
+    expect(withoutStatus).toContain('–')
+    expect(withoutStatus).not.toContain('role="progressbar"')
+
+    const mixed = await renderCriteria([
+      { text: 'Looks nice', completed: null },
+      { text: 'Works', completed: true },
+    ])
+    expect(mixed).toContain('1/1 criteria complete (100%)')
   })
 })

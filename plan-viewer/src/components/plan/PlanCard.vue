@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 
 import type { PlanMetadata } from '../../types'
-import { formatDate, getTypeBadgeStyle, truncateText } from '../../utils'
+import { formatDate, formatPlanNumber, getTypeBadgeStyle, truncateText } from '../../utils'
 import { BaseCard } from '../ui'
 import PlanBadge from './PlanBadge.vue'
 
@@ -19,97 +19,15 @@ const props = withDefaults(
   }
 )
 
-const planRecord = computed<Record<string, unknown>>(
-  () => props.plan as unknown as Record<string, unknown>
+const title = computed(() => truncateText(props.plan.title, { maxChars: props.compact ? 64 : 88 }))
+
+const objective = computed(
+  () =>
+    truncateText(props.plan.objectiveExcerpt, { maxChars: props.compact ? 90 : 130 }) ||
+    'No objective summary available.'
 )
 
-const getStringField = (keys: string[]): string => {
-  for (const key of keys) {
-    const value = planRecord.value[key]
-    if (typeof value === 'string') {
-      const normalized = value.trim()
-      if (normalized.length > 0) {
-        return normalized
-      }
-    }
-
-    if (typeof value === 'number' && Number.isFinite(value)) {
-      return String(value)
-    }
-  }
-
-  return ''
-}
-
-const getNumberField = (keys: string[]): number | null => {
-  for (const key of keys) {
-    const value = planRecord.value[key]
-
-    if (typeof value === 'number' && Number.isFinite(value)) {
-      return value
-    }
-
-    if (typeof value === 'string') {
-      const normalized = value.trim().replace('%', '')
-      if (normalized.length === 0) {
-        continue
-      }
-
-      const parsed = Number(normalized)
-      if (Number.isFinite(parsed)) {
-        return parsed
-      }
-    }
-  }
-
-  return null
-}
-
-const numberText = computed(() => {
-  const raw = getStringField(['number', 'planNumber', 'id'])
-  if (!raw) {
-    return '#---'
-  }
-
-  if (/^\d+$/u.test(raw)) {
-    return `#${raw.padStart(3, '0')}`
-  }
-
-  return raw.startsWith('#') ? raw : `#${raw}`
-})
-
-const title = computed(() => {
-  const raw = getStringField(['title', 'name'])
-  if (!raw) {
-    return 'Untitled plan'
-  }
-
-  return truncateText(raw, { maxChars: props.compact ? 64 : 88 })
-})
-
-const objective = computed(() => {
-  const raw = getStringField(['objective', 'summary', 'excerpt', 'description'])
-  if (!raw) {
-    return 'No objective summary available.'
-  }
-
-  return truncateText(raw, { maxChars: props.compact ? 90 : 130, maxLines: 2 })
-})
-
-const repositoryName = computed(
-  () => getStringField(['repositoryName', 'repository', 'repo']) || 'Unknown repository'
-)
-
-const dateLabel = computed(() => {
-  const raw = getStringField(['updatedAt', 'date', 'createdAt'])
-  return formatDate(raw) || 'Unknown date'
-})
-
-const completion = computed(() => {
-  const raw = getNumberField(['completion', 'progress', 'completionPercent'])
-  const value = raw ?? 0
-  return Math.max(0, Math.min(100, Math.round(value)))
-})
+const dateLabel = computed(() => formatDate(props.plan.updatedAt) || 'Unknown date')
 
 const typeColorClass = computed(() => `plan-card--${getTypeBadgeStyle(props.plan.type).color}`)
 </script>
@@ -123,7 +41,7 @@ const typeColorClass = computed(() => `plan-card--${getTypeBadgeStyle(props.plan
     data-testid="plan-card"
   >
     <header class="plan-card__header">
-      <p class="plan-card__number">{{ numberText }}</p>
+      <p class="plan-card__number">{{ formatPlanNumber(plan) }}</p>
       <PlanBadge kind="type" :value="plan.type" />
     </header>
 
@@ -142,13 +60,18 @@ const typeColorClass = computed(() => `plan-card--${getTypeBadgeStyle(props.plan
 
     <div class="plan-card__progress" aria-label="Completion progress">
       <div class="plan-card__progress-track">
-        <div class="plan-card__progress-fill" :style="{ width: `${completion}%` }" />
+        <div
+          class="plan-card__progress-fill"
+          :style="{ width: `${plan.completionPercentage ?? 0}%` }"
+        />
       </div>
-      <span class="plan-card__progress-value">{{ completion }}%</span>
+      <span class="plan-card__progress-value">{{
+        plan.completionPercentage === null ? 'Unknown' : `${plan.completionPercentage}%`
+      }}</span>
     </div>
 
     <footer class="plan-card__meta">
-      <span class="plan-card__repository">{{ repositoryName }}</span>
+      <span class="plan-card__repository">{{ plan.repository }}</span>
       <span class="plan-card__date">{{ dateLabel }}</span>
     </footer>
   </BaseCard>

@@ -86,8 +86,9 @@ Run **Build and Deploy** directly via Actions UI.
    - Publishes `discovery.json` artifact
 
 2. **Fetch & Parse Plans** (matrix per repository)
-   - Runs `scripts/fetch-plans.js`
-   - Runs `scripts/parse-plans.js`
+   - Runs `scripts/fetch-plans.js`, which also reads the dates of the first and last commit of each plan
+   - Runs `scripts/parse-plans.js`, which uses the parser of the app in `plan-viewer/src/utils/parsers/`
+   - Does not run `npm ci`: Node loads the TypeScript files directly. They must therefore have no dependencies, import each other with the `.ts` extension and use only syntax that Node can strip.
    - Publishes `parsed-<repo-id>` artifacts, each with a file of the same name. The names must stay unique, because the next job downloads all of them into one folder.
 
 3. **Build Vue Application**
@@ -113,6 +114,10 @@ A single repository without plan files is published with 0 plans and a warning. 
 
 The run summary lists, for every repository, how many plan files were found, loaded and published, with all errors and warnings. An error means that a plan is missing on the site, a warning that it is shown with gaps.
 
+The first error while reading commit dates ends it for that repository. The plans are published, but the remaining ones have no dates. Commits before a file was renamed do not count.
+
+The contract between pipeline and app is defined in `plan-viewer/src/types/` and checked field by field in `plan-viewer/src/utils/validators/`, by the pipeline as well as by the app. Increase `MANIFEST_VERSION` when it changes in an incompatible way.
+
 The manifests contain the same information in optional fields:
 
 | File | Field | Meaning |
@@ -125,7 +130,7 @@ The manifests contain the same information in optional fields:
 
 - A request times out after 30 seconds. Network errors and 5xx responses are repeated twice.
 - If GitHub reports a rate limit, the scripts wait as long as `Retry-After` or `X-RateLimit-Reset` asks, but at most 2 minutes per attempt. If the limit lifts later than that, the job fails and the next run tries again.
-- Every run loads everything again: one request per repository for discovery, then one per repository and one per plan file. One repository with 40 plans needs about 43 requests, and a personal access token has 5,000 per hour.
+- Every run loads everything again: one request per repository for discovery, then one per repository and two per plan file (content and commits, one more for every 100 commits). One repository with 40 plans needs about 83 requests, and a personal access token has 5,000 per hour.
 - There is deliberately no cache for repository lists or plan contents, and there are no conditional requests (ETag). Add them only when run time or the API limit requires it.
 - The pipeline supports up to 256 repositories, the limit for matrix jobs. The `topic` mode supports up to 1,000 search results. Discovery fails with a message beyond that.
 

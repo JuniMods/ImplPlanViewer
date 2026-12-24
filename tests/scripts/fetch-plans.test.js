@@ -22,14 +22,29 @@ const createEntry = (name, overrides = {}) => ({
   ...overrides,
 })
 
-// `contents` maps a file name to its raw content, or to a number for an error status.
-const mockGitHub = (t, entries, contents = {}) => {
+const createCommit = (date) => ({
+  commit: { author: { date: '2020-01-01T00:00:00Z' }, committer: { date } },
+})
+
+// `contents` maps a file name to its raw content, or to a number for an error status. `commits`
+// maps it to its commits, the newest first, or also to an error status.
+const mockGitHub = (t, entries, contents = {}, commits = {}) => {
   const requests = []
   t.mock.method(globalThis, 'setTimeout', (callback) => setImmediate(callback))
   t.mock.method(globalThis, 'fetch', async (url, { headers }) => {
     requests.push({ url, accept: headers.Accept })
     if (url === LISTING_URL) {
       return entries ? Response.json(entries) : new Response('', { status: 404 })
+    }
+
+    const { pathname, searchParams } = new URL(url)
+    if (pathname === '/repos/JuniMods/Repo/commits') {
+      const list = commits[searchParams.get('path').split('/').pop()] ?? []
+      if (typeof list === 'number') {
+        return new Response('', { status: list })
+      }
+      const [size, page] = ['per_page', 'page'].map((name) => Number(searchParams.get(name)))
+      return Response.json(list.slice((page - 1) * size, page * size))
     }
 
     const name = decodeURIComponent(url).replace(`${LISTING_URL}/`, '')
@@ -69,11 +84,9 @@ test('fetchPlans returns markdown plans and metadata', async (t) => {
   assert.equal(result.files[0].content, '# Implementation Plan: Tést')
   assert.match(result.files[0].htmlUrl, /blob\/main\/implementation-plans\/001_test\.md$/)
   assert.deepEqual(result.metadata, { foundCount: 3, fileCount: 3, totalBytes: 36 })
-  assert.deepEqual(result.validation, {
-    errors: [],
-    warnings: ['implementation-plans/auth_plan.md: File name does not start with a plan number'],
-  })
-  assert.equal(requests.length, 4)
+  assert.deepEqual(result.validation, { errors: [], warnings: [] })
+  // Listing, contents, commits
+  assert.equal(requests.length, 1 + 3 + 3)
   // Only this media type also delivers files over 1 MB.
   assert.equal(requests[1].accept, 'application/vnd.github.raw+json')
 })
@@ -141,4 +154,61 @@ test('fetchPlans fails if the directory is gone', async (t) => {
 test('fetchPlans fails when a file cannot be loaded', async (t) => {
   mockGitHub(t, [createEntry('001_a.md')], { '001_a.md': 500 })
   await assert.rejects(fetchPlans('JuniMods/Repo'), /GitHub API 500/)
+})
+
+test('fetchPlans adds the dates of the first and last commit', async (t) => {
+  const commits = {
+    '001_a.md': [createCommit('2026-03-01T00:00:00Z'), createCommit('2026-01-01T00:00:00Z')],
+    '002_b.md': [
+      createCommit('2026-04-01T00:00:00Z'),
+      ...Array(119).fill(createCommit('2026-03-15T00:00:00Z')),
+      createCommit('2026-02-01T00:00:00Z'),
+    ],
+  }
+  mockGitHub(
+    t,
+    ['001_a.md', '002_b.md', '003_c.md'].map((name) => createEntry(name)),
+    { '001_a.md': '# A', '002_b.md': '# B', '003_c.md': '# C' },
+    commits
+  )
+
+  const { files, validation } = await fetchPlans('JuniMods/Repo')
+
+  assert.deepEqual(
+    files.map(({ createdAt, updatedAt }) => [createdAt, updatedAt]),
+    [
+      ['2026-01-01T00:00:00Z', '2026-03-01T00:00:00Z'],
+      ['2026-02-01T00:00:00Z', '2026-04-01T00:00:00Z'],
+      [undefined, undefined],
+    ]
+  )
+  assert.deepEqual(validation, { errors: [], warnings: [] })
+})
+
+test('fetchPlans keeps all plans if their dates cannot be loaded', async (t) => {
+  const names = ['001_a.md', '002_b.md', '003_c.md']
+  const requests = mockGitHub(
+    t,
+    names.map((name) => createEntry(name)),
+    { '001_a.md': '# A', '002_b.md': '# B', '003_c.md': '# C' },
+    { '001_a.md': [createCommit('2026-03-01T00:00:00Z')], '002_b.md': 404 }
+  )
+
+  const { files, validation } = await fetchPlans('JuniMods/Repo')
+
+  assert.deepEqual(
+    files.map(({ name, updatedAt }) => [name, updatedAt]),
+    [
+      ['001_a.md', '2026-03-01T00:00:00Z'],
+      ['002_b.md', undefined],
+      ['003_c.md', undefined],
+    ]
+  )
+  assert.deepEqual(validation.errors, [])
+  assert.equal(validation.warnings.length, 1)
+  assert.match(
+    validation.warnings[0],
+    /^implementation-plans\/002_b\.md and later files have no dates/
+  )
+  assert.ok(!requests.some(({ url }) => url.includes('commits') && url.includes('003_c')))
 })
