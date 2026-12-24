@@ -71,6 +71,27 @@ describe('createMarkdownRenderer', () => {
     )
   })
 
+  it.each(['README.md', 'setup.py', 'src/main.rs', '//main.rs', 'www.example.com'])(
+    'does not turn text without a protocol into a link: %s',
+    async (text) => {
+      const renderer = createMarkdownRenderer()
+
+      expect(renderer.renderInline(`Update ${text} first`)).toBe(`Update ${text} first`)
+      expect(await renderer.render(`Update ${text} first`)).toBe(`<p>Update ${text} first</p>\n`)
+    }
+  )
+
+  it.each(['https://example.com/docs/README.md?a=1', 'http://example.com'])(
+    'links written-out addresses: %s',
+    async (url) => {
+      const renderer = createMarkdownRenderer()
+      const link = `See <a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>.`
+
+      expect(renderer.renderInline(`See ${url}.`)).toBe(link)
+      expect(await renderer.render(`See ${url}.`)).toBe(`<p>${link}</p>\n`)
+    }
+  )
+
   describe('untrusted plan content', () => {
     const HTML_PAYLOAD = '<img src=x onerror="void 0"><b>raw</b>'
 

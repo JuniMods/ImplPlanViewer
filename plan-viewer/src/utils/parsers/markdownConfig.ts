@@ -44,18 +44,34 @@ const assertMarkdownInput = (content: unknown): string => {
 /** The first word after the opening fence, e.g. `ts` for "```ts title=example". */
 const getFenceLanguage = (info: string): string => info.trim().split(/\s+/u)[0].toLowerCase()
 
-/** Code stays readable without colors, so a failed download must not hide the whole text. */
+/** Code stays readable without colors, so a failing highlighter must not hide the whole text. */
+const warnAboutMissingColors = (error: unknown): void =>
+  console.warn('Showing code blocks without syntax highlighting', error)
+
 const loadHighlighterFor = async (languages: string[]): Promise<HighlightCode | undefined> => {
   try {
-    return await loadCodeHighlighter(languages)
+    const highlightCode = await loadCodeHighlighter(languages)
+
+    return (code, language) => {
+      try {
+        return highlightCode(code, language)
+      } catch (error: unknown) {
+        warnAboutMissingColors(error)
+        return null
+      }
+    }
   } catch (error: unknown) {
-    console.warn('Showing code blocks without syntax highlighting', error)
+    warnAboutMissingColors(error)
     return undefined
   }
 }
 
 export const createMarkdownRenderer = (): MarkdownRenderer => {
   const markdown = new MarkdownIt({ html: false, linkify: true })
+
+  // Only link addresses with a protocol. Otherwise file names like "README.md" or "//main.rs"
+  // become links to foreign sites, because their endings are also country domains.
+  markdown.linkify.set({ fuzzyLink: false }).add('//', null)
 
   markdown.use(markdownItTaskLists, {
     enabled: false,

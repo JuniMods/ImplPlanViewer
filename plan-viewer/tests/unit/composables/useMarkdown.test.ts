@@ -62,6 +62,27 @@ describe('useMarkdown composable', () => {
     expect(await render(CODE_BLOCK)).toContain('class="token-keyword"')
   })
 
+  it('shows only the affected code block without colors if highlighting it fails', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const { render } = (await loadUseMarkdown())()
+    const { createHighlighterCore: create } =
+      await vi.importActual<typeof import('shiki/core')>('shiki/core')
+    createHighlighterCore.mockImplementationOnce(async (options: Parameters<typeof create>[0]) => {
+      const highlighter = await create(options)
+      vi.spyOn(highlighter, 'codeToHtml').mockImplementationOnce(() => {
+        throw new Error('Unsupported pattern')
+      })
+      return highlighter
+    })
+
+    const html = await render(`Text\n\n${CODE_BLOCK}\n\n${CODE_BLOCK}`)
+
+    expect(html).toContain('<p>Text</p>')
+    expect(html).toContain('<code>const value = 42\n</code>')
+    expect(html).toContain('<span class="token-keyword">const</span>')
+    expect(warn).toHaveBeenCalledTimes(1)
+  })
+
   it('reports a renderer that cannot be loaded, and tries again', async () => {
     const path = '../../../src/utils/parsers/markdownConfig'
     const createMarkdownRenderer = vi
