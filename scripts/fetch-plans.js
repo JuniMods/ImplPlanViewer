@@ -32,6 +32,14 @@ const parseRepositoryInput = (value) => {
   }
 }
 
+const describeMissingPlans = (listing) => {
+  const folders = listing.filter((entry) => entry.type === 'dir').map((entry) => entry.name)
+  return [
+    `${PLAN_DIRECTORY}: No plan files found`,
+    ...(folders.length > 0 ? [`Subfolders are not read: ${folders.join(', ')}`] : []),
+  ].join('. ')
+}
+
 const fetchPlans = async (repositoryInput, options = {}) => {
   const token = options.token ?? process.env.GITHUB_TOKEN ?? ''
   const repository = parseRepositoryInput(repositoryInput ?? process.env.REPOSITORY)
@@ -53,7 +61,7 @@ const fetchPlans = async (repositoryInput, options = {}) => {
   const files = []
   // An error means that the plan is missing on the site, a warning that it is shown with gaps.
   const errors = []
-  const warnings = []
+  const warnings = candidateFiles.length === 0 ? [describeMissingPlans(listing)] : []
 
   for (const file of candidateFiles) {
     const content = await requestRawFile(`${contentsPath}/${encodeURIComponent(file.path)}`, token)

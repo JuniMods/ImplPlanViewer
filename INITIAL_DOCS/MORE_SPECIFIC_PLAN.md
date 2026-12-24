@@ -534,7 +534,7 @@ jobs:
 - Schema validation failure: Abort with detailed error
 - Duplicate IDs: Skip the later plan and report it
 - Missing repository result: Mark the repository as failed, publish the others
-- No plans left because of failures: Abort, the published site stays unchanged
+- No plans at all, for any reason: Abort, the published site stays unchanged
 
 ---
 
@@ -1860,7 +1860,7 @@ const applyTheme = (theme: 'light' | 'dark') => {
 
 **Repository Level:**
 - Missing `implementation-plans/` directory → Skip repo, log warning
-- Empty directory → Include repo with 0 plans
+- Directory without plan files → Include repo with 0 plans, log warning
 - Invalid repository access → Skip, include in error report
 
 **Plan Level:**
@@ -1897,7 +1897,7 @@ const applyTheme = (theme: 'light' | 'dark') => {
 **Build Pipeline:**
 - Continue on repo fetch failure (don't fail entire build)
 - Aggregate errors in summary report
-- Always deploy (even with partial data), unless no plans are left
+- Always deploy (even with partial data), unless there are no plans at all
 
 ### 13.4 Browser Compatibility
 

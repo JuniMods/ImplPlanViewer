@@ -19,3 +19,11 @@ test('parsed results have unique file names, because all artifacts land in one f
   assert.match(workflow, /path: parsed-\$\{\{ matrix\.repository\.id \}\}\.json/)
   assert.match(workflow, /pattern: parsed-\*\n\s+merge-multiple: true/)
 })
+
+test('intermediate results expire, so that an old run cannot publish them again', () => {
+  const uploads = read('build-and-deploy.yml').split('uses: actions/upload-artifact@').slice(1)
+  assert.equal(uploads.length, 2)
+  for (const upload of uploads) {
+    assert.match(upload.split('\n\n')[0], /retention-days: 1$/m)
+  }
+})

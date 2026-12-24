@@ -19,6 +19,7 @@ test('summary shows the numbers and messages of every repository', () => {
       validation: { errors: [], warnings: ['a_<b>|c.md: no\nscope'] },
       statistics: { foundFiles: 2, loadedFiles: 1 },
     }),
+    createOutcome('o/empty', { plans: [], statistics: { foundFiles: 0, loadedFiles: 0 } }),
     createOutcome('o/down', {
       failed: true,
       plans: [],
@@ -29,6 +30,7 @@ test('summary shows the numbers and messages of every repository', () => {
 
   assert.match(summary, /\| o\/fine \| ✅ ok \| 1 \| 1 \| 1 \| 0 \| 0 \|/)
   assert.match(summary, /\| o\/gaps \| ⚠️ incomplete \| 2 \| 1 \| 1 \| 0 \| 1 \|/)
+  assert.match(summary, /\| o\/empty \| ⚠️ no plans \| 0 \| 0 \| 0 \| 0 \| 0 \|/)
   assert.match(summary, /\| o\/down \| ❌ failed \| – \| – \| 0 \| 1 \| 0 \|/)
   assert.match(summary, /- ⚠️ a&#95;&#60;b&#62;&#124;c\.md: no scope\n/)
   assert.doesNotMatch(summary, /### o\/fine/)

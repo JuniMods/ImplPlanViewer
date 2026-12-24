@@ -62,14 +62,10 @@ const evaluateRepositories = ({ repositories, parsedResults }) => {
   })
 }
 
-// Publishing replaces the whole site, so an outage must not replace it with an empty one.
+// Publishing replaces the whole site, so it must never be replaced with an empty one.
 const assertPublishable = (outcomes) => {
-  const hasPlans = outcomes.some(({ plans }) => plans.length > 0)
-  const hasProblems = outcomes.some(
-    ({ failed, validation }) => failed || validation.errors.length > 0
-  )
-  if (!hasPlans && (hasProblems || outcomes.length === 0)) {
-    throw new Error('No plans could be loaded, so the published site stays as it is')
+  if (!outcomes.some(({ plans }) => plans.length > 0)) {
+    throw new Error('There are no plans to publish, so the published site stays as it is')
   }
 }
 

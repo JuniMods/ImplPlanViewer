@@ -27,9 +27,12 @@ const escapeMarkdown = (value) =>
     .replace(/\s+/g, ' ')
     .replace(/[&<>|`*_[\]\\]/g, (character) => `&#${character.charCodeAt(0)};`)
 
-const describeStatus = ({ failed, validation }) => {
+const describeStatus = ({ failed, plans, validation }) => {
   if (failed) {
     return '❌ failed'
+  }
+  if (plans.length === 0) {
+    return '⚠️ no plans'
   }
   return validation.errors.length + validation.warnings.length > 0 ? '⚠️ incomplete' : '✅ ok'
 }
@@ -78,9 +81,11 @@ const buildSummary = (outcomes) => {
 }
 
 const reportOutcomes = (outcomes) => {
-  for (const { repository, failed, validation } of outcomes) {
+  for (const { repository, failed, plans, validation } of outcomes) {
     if (failed) {
       annotate('error', repository.fullName, validation.errors.join('; '))
+    } else if (plans.length === 0) {
+      annotate('warning', repository.fullName, 'No plans published. See the run summary.')
     } else if (validation.errors.length + validation.warnings.length > 0) {
       annotate(
         'warning',

@@ -32,9 +32,9 @@ const createRepository = (id, name) => ({
   pushed_at: '2026-01-02T00:00:00Z',
 })
 
-// `plansByRepository` maps a repository name to file names. `brokenRepositories` can be listed,
-// but not read.
-const startGitHub = async (t, { plansByRepository, brokenRepositories }) => {
+// `plansByRepository` maps a repository name to file names, a trailing slash marks a folder.
+// `brokenRepositories` can be listed, but not read.
+const startGitHub = async (t, { plansByRepository, brokenRepositories = [] }) => {
   const names = Object.keys(plansByRepository)
   const server = http.createServer((request, response) => {
     const { pathname } = new URL(request.url, 'http://localhost')
@@ -53,8 +53,8 @@ const startGitHub = async (t, { plansByRepository, brokenRepositories }) => {
       response.end(
         JSON.stringify(
           plansByRepository[name].map((entry) => ({
-            type: 'file',
-            name: entry,
+            type: entry.endsWith('/') ? 'dir' : 'file',
+            name: entry.replace(/\/$/, ''),
             path: `implementation-plans/${entry}`,
             sha: 'same',
             size: PLAN.length,
@@ -178,4 +178,36 @@ test('publishes nothing if every repository fails', async (t) => {
   assert.match(generated.stderr, /the published site stays as it is/)
   assert.match(summary, /\| acme\/one \| ❌ failed \|/)
   assert.equal(fs.existsSync(dataDir), false)
+})
+
+test('publishes nothing if no repository has plan files, although nothing failed', async (t) => {
+  const { dataDir, failedJobs, generated, summary } = await runPipeline(t, {
+    plansByRepository: { moved: ['done/', 'open/'], template: ['TEMPLATE.md'] },
+  })
+
+  assert.deepEqual(failedJobs, [])
+  assert.equal(generated.status, 1)
+  assert.match(generated.stderr, /the published site stays as it is/)
+  assert.match(summary, /\| acme\/moved \| ⚠️ no plans \|/)
+  assert.match(summary, /Subfolders are not read: done, open/)
+  assert.equal(fs.existsSync(dataDir), false)
+})
+
+test('publishes a repository without plan files next to others, with a warning', async (t) => {
+  const { dataDir, generated, summary, validate } = await runPipeline(t, {
+    plansByRepository: { full: ['001_a.md'], moved: ['done/'] },
+  })
+
+  assert.equal(generated.status, 0, generated.stderr)
+  assert.match(generated.stderr, /^::warning title=acme\/moved::No plans published/m)
+  assert.match(summary, /\| acme\/moved \| ⚠️ no plans \|/)
+
+  const manifest = JSON.parse(
+    fs.readFileSync(path.join(dataDir, 'acme-moved-2-plans.json'), 'utf8')
+  )
+  assert.equal(manifest.totalPlans, 0)
+  assert.match(manifest.validation.warnings[0], /No plan files found/)
+
+  const validation = await validate()
+  assert.equal(validation.status, 0, validation.stdout)
 })

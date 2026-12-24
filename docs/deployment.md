@@ -105,7 +105,11 @@ Run **Build and Deploy** directly via Actions UI.
 
 If plans of a single repository cannot be loaded, its matrix job fails and the site is published with the other repositories. The run as a whole is still marked as failed, so GitHub notifies its actor. **Re-run failed jobs** repeats only the failed repositories and publishes again.
 
-If no plans are left because of failures, nothing is published and the previous site stays online.
+Re-run only the latest run, because an older one would publish its older plans. The intermediate results are kept for one day. After that, **Re-run failed jobs** fails without publishing, so start a new run of **Build and Deploy** instead.
+
+A site without any plans is never published, whatever the reason. The run fails and the previous site stays online. To take the site offline on purpose, unpublish it under **Settings → Pages**.
+
+A single repository without plan files is published with 0 plans and a warning. Only files directly in `implementation-plans/` are read, and the warning names any subfolders.
 
 The run summary lists, for every repository, how many plan files were found, loaded and published, with all errors and warnings. An error means that a plan is missing on the site, a warning that it is shown with gaps.
 

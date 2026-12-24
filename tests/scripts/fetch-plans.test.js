@@ -116,7 +116,24 @@ test('fetchPlans reports files it cannot use and keeps the others', async (t) =>
   ])
 })
 
-test('fetchPlans fails instead of returning no plans', async (t) => {
+test('fetchPlans warns if the directory contains no plan files', async (t) => {
+  for (const [entries, warning] of [
+    [[createEntry('TEMPLATE.md')], 'implementation-plans: No plan files found'],
+    [
+      [createEntry('done', { type: 'dir' }), createEntry('open', { type: 'dir' })],
+      'implementation-plans: No plan files found. Subfolders are not read: done, open',
+    ],
+  ]) {
+    mockGitHub(t, entries)
+    const result = await fetchPlans('JuniMods/Repo')
+    t.mock.restoreAll()
+
+    assert.deepEqual(result.files, [])
+    assert.deepEqual(result.validation, { errors: [], warnings: [warning] })
+  }
+})
+
+test('fetchPlans fails if the directory is gone', async (t) => {
   mockGitHub(t, null)
   await assert.rejects(fetchPlans('JuniMods/Repo'), /not found or not accessible/)
 })

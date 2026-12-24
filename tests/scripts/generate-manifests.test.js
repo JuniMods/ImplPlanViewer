@@ -177,6 +177,13 @@ test('skips a plan with a duplicate id and reports it', (t) => {
 for (const [name, parsedResults] of [
   ['every repository failed', []],
   ['the remaining repositories have no plans', [{ repository: 'o/a', plans: [] }]],
+  [
+    'no repository has plans, without any failure',
+    [
+      { repository: 'o/a', plans: [] },
+      { repository: 'o/b', plans: [] },
+    ],
+  ],
 ]) {
   test(`writes nothing if ${name}`, (t) => {
     const outputDir = path.join(createOutputDir(t), 'data')
@@ -184,7 +191,7 @@ for (const [name, parsedResults] of [
 
     assert.throws(
       () => generateManifests({ outputDir, repositories, parsedResults }),
-      /No plans could be loaded/
+      /There are no plans to publish/
     )
     assert.equal(fs.existsSync(outputDir), false)
   })

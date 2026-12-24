@@ -61,12 +61,14 @@ jobs:
           ALLOW_PRIVATE_REPOS: ${{ vars.IMPLPLAN_ALLOW_PRIVATE_REPOS || 'JuniMods/JuniMods' }}
         run: node scripts/discover-repositories.js > discovery.json
 
+      # Expires after a day, so "Re-run failed jobs" on an old run fails instead of publishing old plans.
       - name: Upload discovery artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: discovery
           path: discovery.json
           if-no-files-found: error
+          retention-days: 1
 
   fetch-and-parse:
     # A failed job marks only its repository as failed, see build-app.
@@ -106,12 +108,13 @@ jobs:
           name: parsed-${{ matrix.repository.id }}
           path: parsed-${{ matrix.repository.id }}.json
           if-no-files-found: error
+          retention-days: 1
 
   build-app:
     name: Build Vue Application
     needs: [checks, discover-repositories, fetch-and-parse]
     # Also runs if fetch-and-parse failed for some repositories: generate-manifests.js publishes the
-    # others, marks the failed ones, and stops if no plans are left.
+    # others, marks the failed ones, and stops if there are no plans at all.
     if: ${{ !cancelled() && needs.checks.result == 'success' && needs.discover-repositories.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
