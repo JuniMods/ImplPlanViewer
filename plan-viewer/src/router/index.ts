@@ -153,13 +153,18 @@ export const createAppRouter = (history: RouterHistory = createDefaultHistory())
       : { ...target.location, query: to.query, hash: to.hash }
   })
 
-  router.afterEach((to, _from, failure) => {
+  router.afterEach((to, from, failure) => {
     if (failure) {
       return
     }
 
     if (typeof document !== 'undefined') {
       document.title = resolveTitle(to)
+    }
+
+    // The browser has already scrolled to the section of an in-page link.
+    if (to.hash && to.path === from.path) {
+      return
     }
 
     if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {

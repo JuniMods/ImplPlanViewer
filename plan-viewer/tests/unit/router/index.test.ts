@@ -175,6 +175,15 @@ describe('router configuration', () => {
     expect((await openPath('/other/alpha')).currentRoute.value.path).toBe('/Other/Alpha')
   })
 
+  it('keeps the scroll position for links to a section of the shown page', async () => {
+    const router = await openPath('/JuniMods/Alpha/042')
+    await router.push('/JuniMods/Alpha/042#plan-notes')
+    expect(globalScope.window?.scrollTo).toHaveBeenCalledOnce()
+
+    await router.push('/JuniMods/Alpha')
+    expect(globalScope.window?.scrollTo).toHaveBeenCalledTimes(2)
+  })
+
   it('keeps the title of the shown page when a navigation fails', async () => {
     const router = await openPath('/JuniMods/Alpha')
     router.beforeResolve(() => false)
