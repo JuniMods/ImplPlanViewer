@@ -7,8 +7,11 @@ export interface BaseCheckboxProps {
   label?: string
 }
 
-const props = withDefaults(defineProps<BaseCheckboxProps>(), {
+withDefaults(defineProps<BaseCheckboxProps>(), {
   disabled: false,
+  id: undefined,
+  name: undefined,
+  label: undefined,
 })
 
 const emit = defineEmits<{

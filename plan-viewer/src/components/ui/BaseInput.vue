@@ -15,11 +15,16 @@ export interface BaseInputProps {
 }
 
 const props = withDefaults(defineProps<BaseInputProps>(), {
+  modelValue: undefined,
   type: 'text',
+  placeholder: undefined,
   size: 'default',
   error: false,
   disabled: false,
   readonly: false,
+  id: undefined,
+  name: undefined,
+  autocomplete: undefined,
 })
 
 const emit = defineEmits<{
