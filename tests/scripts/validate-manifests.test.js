@@ -69,6 +69,30 @@ test('validateManifests reports cross-manifest count mismatch', (t) => {
   assert.ok(result.errors.some((error) => error.includes('planCount')))
 })
 
+test('validateManifests reports a failed repository that is marked in one file only', (t) => {
+  const outputDir = createOutputDir(t)
+  generateManifests({
+    outputDir,
+    repositories: [repository, { ...repository, id: 2, fullName: 'JuniMods/Broken' }],
+    parsedResults: [
+      {
+        repository: repository.fullName,
+        plans: [{ id: 'p1', number: 1, type: 'feature', scope: 'CI', priority: 'high' }],
+      },
+    ],
+  })
+  assert.equal(validateManifests({ dataDir: outputDir }).valid, true)
+
+  const repositoriesPath = path.join(outputDir, 'repositories.json')
+  const repositoriesManifest = JSON.parse(fs.readFileSync(repositoriesPath, 'utf8'))
+  delete repositoriesManifest.repositories[1].loadStatus
+  fs.writeFileSync(repositoriesPath, JSON.stringify(repositoriesManifest), 'utf8')
+
+  const result = validateManifests({ dataDir: outputDir })
+  assert.equal(result.valid, false)
+  assert.ok(result.errors.some((error) => error.includes('loadStatus')))
+})
+
 test('validateManifests warns about orphan manifest files', (t) => {
   const outputDir = createOutputDir(t)
   fs.writeFileSync(

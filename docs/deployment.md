@@ -42,13 +42,18 @@ The site and the workflow logs are public. Read [Public site and private reposit
 1. **Push to `main`** when files change in:
    - `plan-viewer/**`
    - `scripts/**`
+   - `.nvmrc`
    - `.github/workflows/build-and-deploy.yml`
 
 2. **Repository dispatch** with types:
    - `plans_updated`
    - `manual_rebuild`
 
-3. **Manual workflow dispatch** (no inputs)
+3. **Schedule**, daily at 04:23 UTC. It picks up missed notifications and repeats a failed run.
+
+4. **Manual workflow dispatch** (no inputs)
+
+GitHub disables the schedule of a public repository after 60 days without repository activity. The weekly schedule in `notify-plan-viewer.yml` therefore also triggers a rebuild from each source repository.
 
 Every run rebuilds the site from all discovered repositories. There is no single-repository rebuild, because it would remove all other repositories from the site.
 
@@ -56,10 +61,10 @@ Every run rebuilds the site from all discovered repositories. There is no single
 
 ### A) From source repositories (automatic)
 
-Use `repository_dispatch` to notify this repo when `implementation-plans/**` changes:
+Copy `notify-plan-viewer.yml` into the source repository. It sends `repository_dispatch` when `implementation-plans/**` changes on the default branch, whatever that branch is called. Its run fails if GitHub rejects the event, for example because `PLAN_VIEWER_TOKEN` has expired. The same call by hand:
 
 ```bash
-curl -X POST \
+curl --fail-with-body -X POST \
   -H "Accept: application/vnd.github+json" \
   -H "Authorization: Bearer <PLAN_VIEWER_TOKEN>" \
   https://api.github.com/repos/JuniMods/ImplPlanViewer/dispatches \
@@ -83,18 +88,51 @@ Run **Build and Deploy** directly via Actions UI.
 2. **Fetch & Parse Plans** (matrix per repository)
    - Runs `scripts/fetch-plans.js`
    - Runs `scripts/parse-plans.js`
-   - Publishes `parsed-<repo-id>` artifacts
+   - Publishes `parsed-<repo-id>` artifacts, each with a file of the same name. The names must stay unique, because the next job downloads all of them into one folder.
 
 3. **Build Vue Application**
-   - Builds `manifest-input.json`
-   - Runs `scripts/generate-manifests.js`
+   - Runs `scripts/collect-parsed-results.js` to build `manifest-input.json`
+   - Runs `scripts/generate-manifests.js`, which also writes the run summary
    - Runs `scripts/validate-manifests.js`
    - Installs `plan-viewer` dependencies and builds app
    - Uploads Pages artifact from `plan-viewer/dist`
 
 4. **Deploy to GitHub Pages**
-   - Uses `actions/deploy-pages@v4`
+   - Uses `actions/deploy-pages`
    - Publishes to the `github-pages` environment
+
+## Failed Repositories and Warnings
+
+If plans of a single repository cannot be loaded, its matrix job fails and the site is published with the other repositories. The run as a whole is still marked as failed, so GitHub notifies its actor. **Re-run failed jobs** repeats only the failed repositories and publishes again.
+
+Re-run only the latest run, because an older one would publish its older plans. The intermediate results are kept for one day. After that, **Re-run failed jobs** fails without publishing, so start a new run of **Build and Deploy** instead.
+
+A site without any plans is never published, whatever the reason. The run fails and the previous site stays online. To take the site offline on purpose, unpublish it under **Settings → Pages**.
+
+A single repository without plan files is published with 0 plans and a warning. Only files directly in `implementation-plans/` are read, and the warning names any subfolders.
+
+The run summary lists, for every repository, how many plan files were found, loaded and published, with all errors and warnings. An error means that a plan is missing on the site, a warning that it is shown with gaps.
+
+The manifests contain the same information in optional fields:
+
+| File | Field | Meaning |
+|------|-------|---------|
+| `repositories.json`, per repository | `loadStatus: "failed"` | Plans could not be loaded, `planCount` is 0. Missing if the repository was loaded. |
+| `<owner>-<name>-<id>-plans.json` | `loadStatus: "failed"` | Same as above, `plans` is empty. |
+| `<owner>-<name>-<id>-plans.json` | `validation: { errors: string[], warnings: string[] }` | Messages for this repository, usually `<path>: <message>`. Missing if there are none. |
+
+## GitHub API Limits
+
+- A request times out after 30 seconds. Network errors and 5xx responses are repeated twice.
+- If GitHub reports a rate limit, the scripts wait as long as `Retry-After` or `X-RateLimit-Reset` asks, but at most 2 minutes per attempt. If the limit lifts later than that, the job fails and the next run tries again.
+- Every run loads everything again: one request per repository for discovery, then one per repository and one per plan file. One repository with 40 plans needs about 43 requests, and a personal access token has 5,000 per hour.
+- There is deliberately no cache for repository lists or plan contents, and there are no conditional requests (ETag). Add them only when run time or the API limit requires it.
+- The pipeline supports up to 256 repositories, the limit for matrix jobs. The `topic` mode supports up to 1,000 search results. Discovery fails with a message beyond that.
+
+## Maintenance
+
+- Actions are pinned to commit SHAs with the version as a comment. Dependabot (`.github/dependabot.yml`) proposes updates for actions and npm packages every week.
+- There is no separate monitoring workflow. GitHub notifies about failed runs, the daily schedule repeats them, and every job has a time limit.
 
 ## Failure/Edge-Case Notes
 

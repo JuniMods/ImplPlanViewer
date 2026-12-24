@@ -340,11 +340,11 @@ on:
   workflow_dispatch:
 ```
 
-**Scheduled Trigger (optional):**
+**Scheduled Trigger:**
 ```yaml
 on:
   schedule:
-    - cron: '0 2 * * 0'  # Weekly Sunday 2 AM
+    - cron: '23 4 * * *'  # Daily, not on the hour
 ```
 
 ### 3.2 Job Structure
@@ -361,7 +361,6 @@ jobs:
       - Setup Node.js
       - Install dependencies
       - Run discovery script
-      - Cache repository list
       - Output repository JSON array
 
   fetch-and-parse:
@@ -377,12 +376,10 @@ jobs:
     steps:
       - Checkout repository
       - Setup Node.js
-      - Check cache for this repo
       - Fetch plans from GitHub API
       - Parse markdown files
       - Generate repo manifest
       - Upload manifest as artifact
-      - Update cache
 
   build-app:
     name: Build Vue Application
@@ -438,7 +435,7 @@ jobs:
 - Count of discovered repositories
 
 **Error Handling:**
-- API rate limit exceeded: Use conditional requests, respect retry-after
+- API rate limit exceeded: Respect retry-after, fail if the limit does not lift within 2 minutes
 - Repository access denied, incomplete result or no repository found: Fail, so the published site stays unchanged
 - Network errors: Retry with exponential backoff (max 3 attempts)
 
@@ -449,22 +446,20 @@ jobs:
 **Inputs:**
 - Repository object from discovery
 - GitHub API token
-- Cache key (optional)
 
 **Process:**
 1. Authenticate with GitHub API
 2. Use Git Trees API to list `implementation-plans/` directory
 3. Filter for `*.md` files matching `NNN_*.md` pattern
 4. For each file:
-   - Check cache using file SHA
-   - If cache miss or force rebuild, fetch raw content
+   - Fetch raw content
    - Store content with metadata (SHA, size, path)
 5. Fetch git log for files to get created/updated dates (optional)
 
 **Outputs:**
 - Array of file objects with content
-- Metadata (file count, total size, SHA hashes)
-- Cache update data
+- Metadata (files found, files loaded, total size)
+- Errors and warnings
 
 **Error Handling:**
 - File not found: Log and skip
@@ -537,8 +532,9 @@ jobs:
 
 **Error Handling:**
 - Schema validation failure: Abort with detailed error
-- Duplicate IDs: Abort with conflict report
-- Missing data: Log error and exclude from manifest
+- Duplicate IDs: Skip the later plan and report it
+- Missing repository result: Mark the repository as failed, publish the others
+- No plans at all, for any reason: Abort, the published site stays unchanged
 
 ---
 
@@ -1841,7 +1837,7 @@ const applyTheme = (theme: 'light' | 'dark') => {
 **Trigger Events:**
 1. Repository dispatch from source repo
 2. Manual workflow dispatch
-3. Scheduled weekly rebuild
+3. Scheduled daily rebuild
 
 **Pipeline Steps:**
 1. Discover repositories (5-10 seconds)
@@ -1854,8 +1850,7 @@ const applyTheme = (theme: 'light' | 'dark') => {
 
 **Caching:**
 - Node modules cache
-- Repository discovery cache (1 hour TTL)
-- Plan content cache (by SHA)
+- No cache for repository lists and plan contents until run time or the API limit requires it (see `docs/deployment.md`)
 
 ---
 
@@ -1865,7 +1860,7 @@ const applyTheme = (theme: 'light' | 'dark') => {
 
 **Repository Level:**
 - Missing `implementation-plans/` directory → Skip repo, log warning
-- Empty directory → Include repo with 0 plans
+- Directory without plan files → Include repo with 0 plans, log warning
 - Invalid repository access → Skip, include in error report
 
 **Plan Level:**
@@ -1895,14 +1890,14 @@ const applyTheme = (theme: 'light' | 'dark') => {
 
 **GitHub API:**
 - Rate limit handling with exponential backoff
-- Conditional requests with ETags
+- Conditional requests with ETags: only together with a cache, see 12.5
 - Timeout after 30 seconds
 - Retry failed requests (max 3 attempts)
 
 **Build Pipeline:**
 - Continue on repo fetch failure (don't fail entire build)
 - Aggregate errors in summary report
-- Always deploy (even with partial data)
+- Always deploy (even with partial data), unless there are no plans at all
 
 ### 13.4 Browser Compatibility
 

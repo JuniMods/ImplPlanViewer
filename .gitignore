@@ -14,6 +14,5 @@ node_modules/
 /fetched.json
 /parsed.json
 /manifest-input.json
-/monitoring-summary.json
 
 .DS_Store
