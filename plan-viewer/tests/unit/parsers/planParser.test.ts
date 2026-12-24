@@ -6,14 +6,20 @@ import { describe, expect, it } from 'vitest'
 import { parsePlan, type PlanFile } from '../../../src/utils/parsers/planParser'
 import { checkPlan } from '../../../src/utils/validators/plan'
 
-const parse = (content: string, name = '001_shed.md', overrides: Partial<PlanFile> = {}) =>
-  parsePlan({
-    repository: 'acme/garden',
-    path: `implementation-plans/${name}`,
-    name,
-    content,
-    ...overrides,
-  })
+const createFile = (
+  content: string,
+  name = '001_shed.md',
+  overrides: Partial<PlanFile> = {}
+): PlanFile => ({
+  repository: 'acme/garden',
+  path: `implementation-plans/${name}`,
+  name,
+  content,
+  ...overrides,
+})
+
+const parse = (...args: Parameters<typeof createFile>) =>
+  parsePlan(createFile(...args), { publishFreeText: true })
 
 describe('parsePlan', () => {
   it('reads TEMPLATE.md completely', () => {
@@ -143,5 +149,70 @@ describe('parsePlan', () => {
     ])
     expect(checkPlan(plan)).toEqual([])
     expect(parse('').validationIssues.join()).not.toMatch(/date|Link/u)
+  })
+})
+
+describe('parsePlan without free text', () => {
+  const PUBLIC_SECTIONS =
+    '## Proposed Changes\n### Shed\n- **What:** Paint the shed\n\n## Rollout\nInvite everyone.'
+  const FREE_TEXT = 'A sentence of free text.'
+
+  const parseWithheld = (content: string) => {
+    const plan = parsePlan(createFile(content))
+    expect(checkPlan(plan)).toEqual([])
+    expect(plan.freeTextWithheld).toBe(true)
+    return plan
+  }
+
+  it.each([
+    ['objective', `# Shed\n## Problem / Objective\n${FREE_TEXT}\n${PUBLIC_SECTIONS}`],
+    ['another spelling', `# Shed\n## 1. goal:\n${FREE_TEXT}\n${PUBLIC_SECTIONS}`],
+    ['current state', `# Shed\n## Current State\n${FREE_TEXT}\n${PUBLIC_SECTIONS}`],
+    ['notes at the end', `# Shed\n${PUBLIC_SECTIONS}\n## Notes\n${FREE_TEXT}`],
+    ['repeated notes', `# Shed\n## Notes\n${PUBLIC_SECTIONS}\n## Notes\n${FREE_TEXT}`],
+    ['Windows line endings', `# Shed\r\n## Notes\r\n${FREE_TEXT}\r\n${PUBLIC_SECTIONS}`],
+    ['sub-headings', `# Shed\n${PUBLIC_SECTIONS}\n## Notes\n### Shed\n- **How:** ${FREE_TEXT}`],
+    ['heading of the first level', `# Shed\n${PUBLIC_SECTIONS}\n# Notes\n${FREE_TEXT}`],
+    ['heading after a comment', `# Shed\n${PUBLIC_SECTIONS}\n<!-- x --> ## Notes\n${FREE_TEXT}`],
+    ['unclosed comment', `# Shed\n${PUBLIC_SECTIONS}\n<!-- x\n## Notes\na --> b\n${FREE_TEXT}`],
+    ['unclosed code', `# Shed\n${PUBLIC_SECTIONS}\n\`\`\`\n## Notes\n\`\`\`\n${FREE_TEXT}\n\`\`\``],
+    ['text above the sections', `# Shed\n${FREE_TEXT}\n${PUBLIC_SECTIONS}`],
+    ['unknown section', `# Shed\n${PUBLIC_SECTIONS}\n## Background\n${FREE_TEXT}`],
+    ['heading of an unknown section', `# Shed\n${PUBLIC_SECTIONS}\n## ${FREE_TEXT}\nText`],
+  ])('leaves no trace: %s', (_name, content) => {
+    const plan = parseWithheld(content)
+
+    expect(JSON.stringify(plan)).not.toContain(FREE_TEXT)
+    expect(plan.title).toBe('Shed')
+    expect(plan.proposedChanges[0]?.what).toBe('Paint the shed')
+    expect(plan.rollout).toContain('Invite everyone.')
+  })
+
+  it('does not take the title from withheld or unknown sections', () => {
+    for (const heading of ['Notes', 'Background']) {
+      const plan = parseWithheld(
+        `${PUBLIC_SECTIONS}\n## ${heading}\n# Implementation Plan: ${FREE_TEXT}`
+      )
+
+      expect(plan.title).toBe('001_shed')
+      expect(plan.validationIssues).toContain('Title not recognized')
+    }
+  })
+
+  it('reports nothing about withheld sections and counts unknown ones', () => {
+    const { validationIssues } = parseWithheld(
+      `# Shed\n${PUBLIC_SECTIONS}\n## Background\nText\n## Ideas\nText`
+    )
+
+    expect(validationIssues.join()).not.toMatch(/Objective|Current State|Notes|Background|Ideas/u)
+    expect(validationIssues).toContain('Sections not shown because of an unknown heading: 2')
+  })
+
+  it('keeps headings that only look like free text', () => {
+    const code = '```sh\n# Notes\nnpm test\n```'
+    const plan = parseWithheld(`# Notes\n${PUBLIC_SECTIONS}\n### Notes\nBring cake.\n\n${code}`)
+
+    expect(plan.title).toBe('Notes')
+    expect(plan.rollout).toBe(`Invite everyone.\n### Notes\nBring cake.\n\n${code}`)
   })
 })

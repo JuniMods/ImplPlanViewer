@@ -46,16 +46,20 @@ const findFenceEnd = (texts: string[], start: number, unclosed: Map<string, numb
   return -1
 }
 
+/** Has as many lines as `toLines`, but leaves comments as they are. */
+export const splitLines = (content: string): string[] =>
+  content
+    .replace(/^\uFEFF/u, '')
+    // Not a line ending in Markdown, but `.` in a pattern stops there.
+    .replace(/[\u2028\u2029]/gu, ' ')
+    .split(/\r\n|\r|\n/u)
+
 /**
  * Splits text into lines and marks code blocks, whose content must not be read as plan structure.
  * Comments that start at the beginning of a line become empty lines, unless nothing closes them.
  */
 export const toLines = (content: string): Line[] => {
-  const texts = content
-    .replace(/^\uFEFF/u, '')
-    // Not a line ending in Markdown, but `.` in a pattern stops there.
-    .replace(/[\u2028\u2029]/gu, ' ')
-    .split(/\r\n|\r|\n/u)
+  const texts = splitLines(content)
   const lastCommentEnd = texts.map((text) => text.includes(COMMENT_END)).lastIndexOf(true)
   const unclosed = new Map<string, number>()
   let codeEnd = -1

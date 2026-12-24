@@ -6,7 +6,7 @@ import { parseFrontmatter } from './frontmatter.ts'
 import { matchHeading, toExcerpt, toLines, toPlainText } from './markdownText.ts'
 import { parseProposedChanges } from './proposedChanges.ts'
 import { parseScopeAreas } from './scopeAreas.ts'
-import { parseSections, type SectionName } from './sections.ts'
+import { FREE_TEXT_SECTIONS, parseSections, removeFreeText, type SectionName } from './sections.ts'
 
 // The pipeline runs this file directly with Node and without installed packages. Therefore this
 // folder has no dependencies, and imports of values name the file with its extension.
@@ -19,6 +19,11 @@ export interface PlanFile {
   htmlUrl?: string | null
   createdAt?: string | null
   updatedAt?: string | null
+}
+
+export interface ParseOptions {
+  /** Without it, the plan has no objective, current state and notes. */
+  publishFreeText?: boolean
 }
 
 const EXCERPT_LENGTH = 200
@@ -56,8 +61,14 @@ const parseTitle = (content: string, planNumber: number): string | null => {
   return (planNumber > 0 && Number(number) === planNumber ? title : heading) || null
 }
 
-export const parsePlan = (file: PlanFile): PlanMetadata => {
-  const { content, repository, path, name } = file
+export const parsePlan = (
+  file: PlanFile,
+  { publishFreeText = false }: ParseOptions = {}
+): PlanMetadata => {
+  const { repository, path, name } = file
+  const { content, unknownSectionCount } = publishFreeText
+    ? { content: file.content, unknownSectionCount: 0 }
+    : removeFreeText(file.content)
   const number = parsePlanNumber(name)
   const title = parseTitle(content, number)
   const frontmatter = parseFrontmatter(content)
@@ -77,8 +88,14 @@ export const parsePlan = (file: PlanFile): PlanMetadata => {
     ...(title ? [] : ['Title not recognized']),
     ...Object.entries(REQUIRED_SECTIONS)
       .filter(([section]) => !sections[section as SectionName])
+      .filter(
+        ([section]) => publishFreeText || !FREE_TEXT_SECTIONS.includes(section as SectionName)
+      )
       .map(([, heading]) => `Section missing or empty: ${heading}`),
     ...unknownHeadings.map((heading) => `Section not shown, unknown heading: ${heading}`),
+    ...(unknownSectionCount > 0
+      ? [`Sections not shown because of an unknown heading: ${unknownSectionCount}`]
+      : []),
     ...(introduction ? ['Text above the first change in Proposed Changes is not shown'] : []),
     ...(sections.implementationSteps && summarizeChecklist(steps).total === 0
       ? ['No checkboxes recognized in Implementation Steps']
@@ -107,7 +124,9 @@ export const parsePlan = (file: PlanFile): PlanMetadata => {
     rollout: sections.rollout,
     successCriteria,
     notes: sections.notes,
-    scopeAreas: parseScopeAreas(content, frontmatter.scope, changes),
+    ...(publishFreeText ? {} : { freeTextWithheld: true }),
+    // The complete text only serves to count how often it mentions the areas.
+    scopeAreas: parseScopeAreas(file.content, frontmatter.scope, changes),
     ...(sourceUrl ? { sourceUrl } : {}),
     ...(createdAt ? { createdAt } : {}),
     ...(updatedAt ? { updatedAt } : {}),

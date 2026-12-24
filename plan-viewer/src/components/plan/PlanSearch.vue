@@ -24,6 +24,12 @@ const resultLabel = computed(
   () => `${filteredResultCount.value} result${filteredResultCount.value === 1 ? '' : 's'}`
 )
 
+const placeholder = computed(() =>
+  plansStore.currentPlans.some((plan) => plan.freeTextWithheld)
+    ? 'Search title, scope, or change areas'
+    : 'Search title, objective, scope, or change areas'
+)
+
 const focusSearchInput = (): void => {
   searchInput.value?.focus()
 }
@@ -92,7 +98,7 @@ onBeforeUnmount(() => {
         v-model="query"
         type="search"
         data-testid="plan-search-input"
-        placeholder="Search title, objective, scope, or change areas"
+        :placeholder="placeholder"
         autocomplete="off"
         @keydown.enter="flush"
       />

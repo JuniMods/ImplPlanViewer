@@ -32,6 +32,9 @@ This guide documents how ImplPlanViewer deploys to GitHub Pages and which events
 - `IMPLPLAN_ALLOW_PRIVATE_REPOS` (private repositories that may appear on the public site, comma-separated `owner/name`, defaults to `JuniMods/JuniMods`)
 - `IMPLPLAN_INCLUDE_REPOS` (limits the site to these repositories, defaults to all)
 - `IMPLPLAN_EXCLUDE_REPOS` (never published, wins over the other lists)
+- `IMPLPLAN_PUBLISH_FREE_TEXT` (`true` publishes the sections Problem / Objective, Current State and Notes; any other value, or none, leaves them out)
+
+After changing `IMPLPLAN_PUBLISH_FREE_TEXT`, start a new run. **Re-run failed jobs** would reuse results that were parsed with the old value.
 
 The site and the workflow logs are public. Read [Public site and private repositories](../README.md#public-site-and-private-repositories) before changing these lists.
 
@@ -88,6 +91,7 @@ Run **Build and Deploy** directly via Actions UI.
 2. **Fetch & Parse Plans** (matrix per repository)
    - Runs `scripts/fetch-plans.js`, which also reads the dates of the first and last commit of each plan
    - Runs `scripts/parse-plans.js`, which uses the parser of the app in `plan-viewer/src/utils/parsers/`
+   - Removes the sections Problem / Objective, Current State and Notes before parsing, unless `PUBLISH_FREE_TEXT` is `true`. Artifacts, logs and all later steps therefore never contain them.
    - Does not run `npm ci`: Node loads the TypeScript files directly. They must therefore have no dependencies, import each other with the `.ts` extension and use only syntax that Node can strip.
    - Publishes `parsed-<repo-id>` artifacts, each with a file of the same name. The names must stay unique, because the next job downloads all of them into one folder.
 
@@ -124,6 +128,7 @@ The manifests contain the same information in optional fields:
 |------|-------|---------|
 | `repositories.json`, per repository | `loadStatus: "failed"` | Plans could not be loaded, `planCount` is 0. Missing if the repository was loaded. |
 | `<owner>-<name>-<id>-plans.json` | `loadStatus: "failed"` | Same as above, `plans` is empty. |
+| `<owner>-<name>-<id>-plans.json`, per plan | `freeTextWithheld: true` | `objective`, `objectiveExcerpt`, `currentState` and `notes` are empty on purpose. Missing if they are published. |
 | `<owner>-<name>-<id>-plans.json` | `validation: { errors: string[], warnings: string[] }` | Messages for this repository, usually `<path>: <message>`. Missing if there are none. |
 
 ## GitHub API Limits

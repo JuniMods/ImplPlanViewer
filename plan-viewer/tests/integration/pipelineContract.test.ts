@@ -112,7 +112,7 @@ const readText = (html: string): string =>
     .replace(/<[^>]+>/gu, ' ')
     .replace(/\s+/gu, ' ')
 
-describe('contract between pipeline and app', () => {
+describe.each([true, false])('contract with publishFreeText = %s', (publishFreeText) => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'contract-'))
   let payloads: unknown[] = []
 
@@ -128,14 +128,12 @@ describe('contract between pipeline and app', () => {
 
   beforeAll(() => {
     const template = fs.readFileSync(path.join(rootDir, 'TEMPLATE.md'), 'utf8')
-    const parsed = parsePlans({
-      repository: REPOSITORY,
-      files: [
-        createFile('001_paint_the_shed.md', DETAILED_PLAN),
-        createFile('2-implementation-plan-mow-the-lawn.md', FLAT_PLAN),
-        createFile('003_from_template.md', template),
-      ],
-    })
+    const files = [
+      createFile('001_paint_the_shed.md', DETAILED_PLAN),
+      createFile('2-implementation-plan-mow-the-lawn.md', FLAT_PLAN),
+      createFile('003_from_template.md', template),
+    ]
+    const parsed = parsePlans({ repository: REPOSITORY, files }, { publishFreeText })
     const { writtenFiles } = generateManifests({
       repositories: [repository],
       parsedResults: [parsed],
@@ -161,9 +159,10 @@ describe('contract between pipeline and app', () => {
   it('fills the plan cards', async () => {
     const { text } = await renderPath(HomeView, '/')
 
-    for (const expected of ['#001', 'Paint the shed', 'The shed is grey.', '75%', '#002']) {
+    for (const expected of ['#001', 'Paint the shed', '75%', '#002']) {
       expect(text).toContain(expected)
     }
+    expect(text.includes('The shed is grey.')).toBe(publishFreeText)
   })
 
   it('fills every section of the detail page', async () => {
@@ -171,8 +170,6 @@ describe('contract between pipeline and app', () => {
 
     for (const expected of [
       'Paint the shed',
-      'The shed is grey',
-      'Nobody has painted it.',
       'Replace the paint',
       'white inside',
       'Red is easier to find.',
@@ -182,11 +179,13 @@ describe('contract between pipeline and app', () => {
       'Look at it from the street.',
       'Invite the neighbours.',
       'Brush is there',
-      'Needs a dry day.',
       'Shed',
       'Fence',
     ]) {
       expect(text).toContain(expected)
+    }
+    for (const freeText of ['The shed is grey', 'Nobody has painted it.', 'Needs a dry day.']) {
+      expect(text.includes(freeText)).toBe(publishFreeText)
     }
     expect(html).toContain(
       'href="https://github.com/JuniMods/Garden/blob/main/implementation-plans/001_paint_the_shed.md"'

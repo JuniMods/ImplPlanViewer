@@ -58,6 +58,13 @@ describe('PlanCard', () => {
     expect(html).not.toContain('0%<')
   })
 
+  it('does not call a withheld objective missing', async () => {
+    const html = await renderCard(createPlan({ freeTextWithheld: true }))
+
+    expect(html).not.toContain('No objective summary available.')
+    expect(html).not.toContain('plan-card__objective')
+  })
+
   it('is a real link to the plan without overriding the article role', async () => {
     const plan = createPlan({ title: 'Linked plan' })
     const { html } = await renderWithRouter(PlanCard, {

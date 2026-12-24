@@ -6,7 +6,7 @@ const http = require('node:http')
 const os = require('node:os')
 const path = require('node:path')
 
-const { PLAN_CONTENT } = require('./support/plans.js')
+const { FREE_TEXTS, PLAN_CONTENT } = require('./support/plans.js')
 
 const rootDir = path.join(__dirname, '../..')
 
@@ -89,7 +89,7 @@ const runScript = (cwd, script, { args = [], env = {}, input = '' } = {}) =>
 
 // Runs the scripts in the order of build-and-deploy.yml. `artifacts` stands for the folder that
 // download-artifact fills.
-const runPipeline = async (t, github) => {
+const runPipeline = async (t, github, { parseEnv = {} } = {}) => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-'))
   t.after(() => fs.rmSync(cwd, { recursive: true, force: true }))
   const GITHUB_API_URL = await startGitHub(t, github)
@@ -103,6 +103,8 @@ const runPipeline = async (t, github) => {
   fs.writeFileSync(path.join(cwd, 'discovery.json'), discovery.stdout)
 
   const failedJobs = []
+  // Everything that ends up in public logs and artifacts
+  const logs = []
   for (const repository of JSON.parse(discovery.stdout).repositories) {
     const fetched = await runScript(cwd, 'fetch-plans.js', {
       env: { GITHUB_API_URL, REPOSITORY: JSON.stringify(repository) },
@@ -111,10 +113,14 @@ const runPipeline = async (t, github) => {
       failedJobs.push(repository.fullName)
       continue
     }
-    const parsed = await runScript(cwd, 'parse-plans.js', { input: fetched.stdout })
+    const parsed = await runScript(cwd, 'parse-plans.js', {
+      input: fetched.stdout,
+      env: parseEnv,
+    })
     assert.equal(parsed.status, 0, parsed.stderr)
     fs.mkdirSync(artifacts, { recursive: true })
     fs.writeFileSync(path.join(artifacts, `parsed-${repository.id}.json`), parsed.stdout)
+    logs.push(fetched.stderr, parsed.stderr)
   }
 
   const collected = await runScript(cwd, 'collect-parsed-results.js', {
@@ -126,12 +132,26 @@ const runPipeline = async (t, github) => {
     env: { GITHUB_ACTIONS: 'true', GITHUB_STEP_SUMMARY: summaryFile },
   })
   const dataDir = path.join(cwd, 'plan-viewer/src/data')
+  const summary = fs.readFileSync(summaryFile, 'utf8')
+  const files = [artifacts, dataDir]
+    .filter((directory) => fs.existsSync(directory))
+    .flatMap((directory) => fs.readdirSync(directory).map((file) => path.join(directory, file)))
+    .map((file) => fs.readFileSync(file, 'utf8'))
 
   return {
     dataDir,
     failedJobs,
     generated,
-    summary: fs.readFileSync(summaryFile, 'utf8'),
+    published: [
+      ...logs,
+      ...files,
+      collected.stdout,
+      collected.stderr,
+      generated.stdout,
+      generated.stderr,
+      summary,
+    ].join('\n'),
+    summary,
     validate: () => runScript(cwd, 'validate-manifests.js'),
   }
 }
@@ -168,7 +188,7 @@ test('publishes several repositories although one of them fails', async (t) => {
   const { plans } = JSON.parse(fs.readFileSync(path.join(dataDir, 'acme-a-b-2-plans.json'), 'utf8'))
   assert.equal(plans[0].number, 1)
   assert.equal(plans[0].updatedAt, '2026-01-02T00:00:00Z')
-  assert.equal(plans[0].notes, '- Needs a dry day.')
+  assert.equal(plans[0].rollout, '- Invite the neighbours.')
 
   const validation = await validate()
   assert.equal(validation.status, 0, validation.stdout)
@@ -216,4 +236,23 @@ test('publishes a repository without plan files next to others, with a warning',
 
   const validation = await validate()
   assert.equal(validation.status, 0, validation.stdout)
+})
+
+test('free text appears in no output, unless it is switched on', async (t) => {
+  const github = { plansByRepository: { garden: ['001_shed.md', 'ideas.md'] } }
+
+  const withheld = await runPipeline(t, github)
+  assert.equal(withheld.generated.status, 0, withheld.generated.stderr)
+  assert.equal((await withheld.validate()).status, 0)
+  assert.match(withheld.published, /Invite the neighbours\./)
+  for (const text of FREE_TEXTS) {
+    assert.ok(!withheld.published.includes(text), text)
+  }
+
+  const complete = await runPipeline(t, github, { parseEnv: { PUBLISH_FREE_TEXT: 'true' } })
+  assert.equal(complete.generated.status, 0, complete.generated.stderr)
+  assert.equal((await complete.validate()).status, 0)
+  for (const text of FREE_TEXTS) {
+    assert.ok(complete.published.includes(text), text)
+  }
 })

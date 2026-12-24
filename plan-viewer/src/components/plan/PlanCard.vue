@@ -51,7 +51,7 @@ const typeColorClass = computed(() => `plan-card--${getTypeBadgeStyle(props.plan
       }}</RouterLink>
       <template v-else>{{ title }}</template>
     </h3>
-    <p class="plan-card__objective">{{ objective }}</p>
+    <p v-if="!plan.freeTextWithheld" class="plan-card__objective">{{ objective }}</p>
 
     <div class="plan-card__badges">
       <PlanBadge kind="scope" :value="plan.scope" />

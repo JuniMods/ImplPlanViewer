@@ -107,15 +107,24 @@ const generatedAt = computed(() =>
         class="plan-detail-view__section-nav"
         aria-label="Plan sections"
       >
-        <BaseButton href="#plan-objective">Objective</BaseButton>
+        <BaseButton v-if="!plan.freeTextWithheld" href="#plan-objective">Objective</BaseButton>
         <BaseButton href="#plan-intent">AI Intent</BaseButton>
         <BaseButton href="#plan-timeline">Timeline</BaseButton>
         <BaseButton href="#plan-testing">Testing</BaseButton>
         <BaseButton href="#plan-success">Success</BaseButton>
-        <BaseButton href="#plan-notes">Notes</BaseButton>
+        <BaseButton v-if="!plan.freeTextWithheld" href="#plan-notes">Notes</BaseButton>
       </BaseCard>
 
-      <section id="plan-objective">
+      <BaseCard
+        v-if="plan.freeTextWithheld"
+        as="p"
+        padding="compact"
+        class="plan-detail-view__hint"
+        data-testid="plan-detail-free-text-withheld"
+      >
+        Objective, current state and notes are not published here.
+      </BaseCard>
+      <section v-else id="plan-objective">
         <ObjectiveBlock :objective="plan.objective" :current-state="plan.currentState" />
       </section>
 
@@ -148,7 +157,7 @@ const generatedAt = computed(() =>
         <SuccessCriteria :criteria="plan.successCriteria" />
       </section>
 
-      <section id="plan-notes">
+      <section v-if="!plan.freeTextWithheld" id="plan-notes">
         <NotesSection :notes="plan.notes" />
       </section>
 
@@ -181,6 +190,7 @@ const generatedAt = computed(() =>
   grid-template-columns: minmax(0, 1fr);
 }
 
+.plan-detail-view__hint,
 .plan-detail-view__not-found-copy,
 .plan-detail-view__empty {
   color: var(--color-text-secondary);

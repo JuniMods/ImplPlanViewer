@@ -20,7 +20,10 @@ const reportDuplicateNumbers = (plans) => {
 }
 
 // `validation` and `metadata` come from fetch-plans.js and are passed on with the results.
-const parsePlans = ({ repository, files, validation = {}, metadata = {} }) => {
+const parsePlans = (
+  { repository, files, validation = {}, metadata = {} },
+  { publishFreeText = false } = {}
+) => {
   if (!repository || !Array.isArray(files)) {
     throw new Error('parsePlans requires { repository, files[] } input')
   }
@@ -37,7 +40,7 @@ const parsePlans = ({ repository, files, validation = {}, metadata = {} }) => {
 
     // A plan that breaks the contract would stop the publication of all repositories later.
     try {
-      const plan = parsePlan({ ...file, repository })
+      const plan = parsePlan({ ...file, repository }, { publishFreeText })
       const issues = checkPlan(plan)
       if (issues.length > 0) {
         throw new Error(issues.map(formatIssue).join('; '))
@@ -76,8 +79,12 @@ const parseInput = (raw) => {
     throw new Error('Input payload is required via PARSE_INPUT or stdin')
   }
 
-  const parsed = JSON.parse(raw)
-  return parsed
+  try {
+    return JSON.parse(raw)
+  } catch {
+    // The original message quotes the input, and the workflow log is public.
+    throw new Error('Input payload is not valid JSON')
+  }
 }
 
 const runCli = async () => {
@@ -93,7 +100,9 @@ const runCli = async () => {
 
   const raw = process.env.PARSE_INPUT || stdin
   const payload = parseInput(raw)
-  const result = parsePlans(payload)
+  // The site is public, so anything but `true` withholds the free text.
+  const publishFreeText = process.env.PUBLISH_FREE_TEXT === 'true'
+  const result = parsePlans(payload, { publishFreeText })
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
 }
 

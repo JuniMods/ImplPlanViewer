@@ -195,6 +195,7 @@ GITHUB_TOPIC=impl-plan-viewer
 INCLUDE_REPOS=
 EXCLUDE_REPOS=
 ALLOW_PRIVATE_REPOS=
+PUBLISH_FREE_TEXT=
 REPOSITORY=owner/repo
 MANIFEST_DATA_DIR=plan-viewer/src/data
 MANIFEST_INPUT=
@@ -203,7 +204,7 @@ PARSE_INPUT=
 
 > For GitHub repository **Variables** (Actions UI), use non-reserved names:
 > `IMPLPLAN_ORG`, `IMPLPLAN_TOPIC`, `IMPLPLAN_DISCOVERY_MODE`, `IMPLPLAN_INCLUDE_REPOS`,
-> `IMPLPLAN_EXCLUDE_REPOS`, `IMPLPLAN_ALLOW_PRIVATE_REPOS`.
+> `IMPLPLAN_EXCLUDE_REPOS`, `IMPLPLAN_ALLOW_PRIVATE_REPOS`, `IMPLPLAN_PUBLISH_FREE_TEXT`.
 
 ### App environment (`plan-viewer/.env`)
 
@@ -233,6 +234,14 @@ Both modes need `GITHUB_ORG`, skip archived repositories and skip private reposi
 
 Discovery fails, and the published site stays as it is, if a GitHub request fails, an approved repository is not accessible, an `INCLUDE_REPOS` entry matches nothing, or no repository with plans is found.
 
+### Free text of plans
+
+The sections Problem / Objective, Current State and Notes are left out by default. `parse-plans.js` removes them before anything is stored, and the site shows a short hint instead. Set the variable `IMPLPLAN_PUBLISH_FREE_TEXT` to `true` to publish them, or `PUBLISH_FREE_TEXT=true` when you run the script yourself. Any other value, or none, leaves them out.
+
+- The setting applies to all repositories, from the next new run of **Build and Deploy** on.
+- It covers whole sections, recognized by their heading. Text in all other known sections is always published, including sub-headings such as `### Notes`.
+- While the text is left out, sections with an unknown heading are only counted in the run summary, not named.
+
 ### Manual pipeline commands (optional)
 
 ```bash
@@ -244,6 +253,9 @@ REPOSITORY=owner/repo node scripts/fetch-plans.js
 
 # Parse plans to structured JSON (reads stdin or PARSE_INPUT)
 node scripts/parse-plans.js < fetched.json
+
+# The same with objective, current state and notes
+PUBLISH_FREE_TEXT=true node scripts/parse-plans.js < fetched.json
 
 # Combine discovery and parsed results (a folder with one JSON file per repository)
 node scripts/collect-parsed-results.js discovery.json parsed/ > manifest-input.json
@@ -261,7 +273,7 @@ Use these steps if ImplPlanViewer must read private repositories in the `JuniMod
 
 ### Public site and private repositories
 
-> ⚠️ **The GitHub Pages site is public, and so are this repository's workflow logs and artifacts.** Everything in the plans of an approved private repository, plus its name, description and topics, can be read by anyone.
+> ⚠️ **The GitHub Pages site is public, and so are this repository's workflow logs and artifacts.** Everything in the plans of an approved private repository, plus its name, description and topics, can be read by anyone. Only the [free text](#free-text-of-plans) is left out by default.
 
 - Private repositories are skipped by default, even if the token can read them. A repository whose visibility is unknown is treated as private.
 - Approve a private repository by listing it as `owner/name` in the variable `IMPLPLAN_ALLOW_PRIVATE_REPOS` (comma-separated). Without the variable, the workflow default `JuniMods/JuniMods` applies.
@@ -287,6 +299,7 @@ In **Settings → Secrets and variables → Actions → Variables**, add:
 - `IMPLPLAN_DISCOVERY_MODE=org` (or `topic`)
 - `IMPLPLAN_TOPIC=impl-plan-viewer` (used when discovery mode is `topic`)
 - `IMPLPLAN_ALLOW_PRIVATE_REPOS`, `IMPLPLAN_INCLUDE_REPOS`, `IMPLPLAN_EXCLUDE_REPOS` (optional, see above)
+- `IMPLPLAN_PUBLISH_FREE_TEXT=true` (optional, see [Free text of plans](#free-text-of-plans))
 
 > GitHub does not allow custom variable names starting with `GITHUB_`, so this project uses `IMPLPLAN_*` variable names in GitHub settings and maps them internally in workflows.
 

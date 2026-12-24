@@ -1,18 +1,28 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
+const { spawnSync } = require('node:child_process')
+const path = require('node:path')
 
 const { parsePlans } = require('../../scripts/parse-plans.js')
-const { PLAN_CONTENT, createFile } = require('./support/plans.js')
+const { FREE_TEXTS, PLAN_CONTENT, createFile } = require('./support/plans.js')
 
 const REPOSITORY = 'JuniMods/ImplPlanViewer'
 
 const parseFiles = (...files) => parsePlans({ repository: REPOSITORY, files })
 
+const runScript = (input, env = {}) =>
+  spawnSync(process.execPath, [path.join(__dirname, '../../scripts/parse-plans.js')], {
+    input,
+    env: { PATH: process.env.PATH, ...env },
+    encoding: 'utf8',
+  })
+
 test('parsePlans delivers every field the app shows', () => {
   const htmlUrl = `https://github.com/${REPOSITORY}/blob/main/implementation-plans/001_shed.md`
   const createdAt = '2026-01-01T00:00:00Z'
   const updatedAt = '2026-01-02T00:00:00Z'
-  const result = parseFiles(createFile('001_shed.md', { htmlUrl, createdAt, updatedAt }))
+  const files = [createFile('001_shed.md', { htmlUrl, createdAt, updatedAt })]
+  const result = parsePlans({ repository: REPOSITORY, files }, { publishFreeText: true })
 
   assert.deepEqual(result.plans, [
     {
@@ -182,4 +192,49 @@ test('parsePlans reports invalid input file payloads as errors', () => {
 
   assert.deepEqual(plans, [])
   assert.deepEqual(validation.errors, ['implementation-plans/003_invalid.md: Invalid file payload'])
+})
+
+test('parsePlans withholds only the free text by default', () => {
+  const files = [createFile('001_shed.md')]
+  const [withheld] = parsePlans({ repository: REPOSITORY, files }).plans
+  const [complete] = parsePlans({ repository: REPOSITORY, files }, { publishFreeText: true }).plans
+
+  assert.deepEqual(withheld, {
+    ...complete,
+    objective: '',
+    objectiveExcerpt: '',
+    currentState: '',
+    notes: '',
+    freeTextWithheld: true,
+  })
+  assert.ok(!('freeTextWithheld' in complete))
+})
+
+test('the script publishes the free text only for the value "true"', () => {
+  const input = JSON.stringify({ repository: REPOSITORY, files: [createFile('001_shed.md')] })
+
+  for (const value of [undefined, '', 'false', 'TRUE', '1', 'yes', ' true']) {
+    const { status, stdout, stderr } = runScript(
+      input,
+      value === undefined ? {} : { PUBLISH_FREE_TEXT: value }
+    )
+    assert.equal(status, 0, stderr)
+    assert.equal(JSON.parse(stdout).plans[0].freeTextWithheld, true)
+    for (const text of FREE_TEXTS) {
+      assert.ok(!`${stdout}${stderr}`.includes(text), `${value}: ${text}`)
+    }
+  }
+
+  const { stdout } = runScript(input, { PUBLISH_FREE_TEXT: 'true' })
+  for (const text of FREE_TEXTS) {
+    assert.ok(stdout.includes(text), text)
+  }
+})
+
+test('the script does not quote input that is no JSON', () => {
+  const { status, stderr } = runScript('{"files": The shed is grey.}')
+
+  assert.equal(status, 1)
+  assert.match(stderr, /Input payload is not valid JSON/)
+  assert.doesNotMatch(stderr, /shed/)
 })

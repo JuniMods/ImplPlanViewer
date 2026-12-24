@@ -72,4 +72,7 @@ const createPlan = (repository, number = 1, overrides = {}) => ({
   ...overrides,
 })
 
-module.exports = { PLAN_CONTENT, createFile, createPlan }
+// One sentence from every section that is only published on request.
+const FREE_TEXTS = ['The shed is grey.', 'Nobody has painted it.', 'Needs a dry day.']
+
+module.exports = { FREE_TEXTS, PLAN_CONTENT, createFile, createPlan }

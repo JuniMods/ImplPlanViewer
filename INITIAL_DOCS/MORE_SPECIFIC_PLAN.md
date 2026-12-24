@@ -253,6 +253,7 @@ interface PlanMetadata {
   rollout: string;
   successCriteria: ChecklistItem[];
   notes: string;
+  freeTextWithheld?: boolean;         // true = objective, currentState and notes left out on purpose
 
   completionPercentage: number | null; // null = unknown, no checkboxes
   scopeAreas: ScopeArea[];            // For impact map

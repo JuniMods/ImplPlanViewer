@@ -57,17 +57,16 @@ The route exists but no page is wired yet.
 - Keep links shareable.
 `
 
-const createParsedPlan = (name: string): PlanMetadata =>
-  parsePlan({
-    repository: repository.fullName,
-    path: `implementation-plans/${name}`,
-    name,
-    content: markdownPlan,
-  })
-
-const plansByRepository: Record<string, PlanMetadata[]> = {
-  [repository.fullName]: [createParsedPlan('67_detail.md'), createParsedPlan('68_other.md')],
-}
+const createParsedPlan = (name: string, publishFreeText = true): PlanMetadata =>
+  parsePlan(
+    {
+      repository: repository.fullName,
+      path: `implementation-plans/${name}`,
+      name,
+      content: markdownPlan,
+    },
+    { publishFreeText }
+  )
 
 const otherRepository: Repository = {
   ...repository,
@@ -76,7 +75,10 @@ const otherRepository: Repository = {
   fullName: 'JuniMods/Other',
 }
 
-const renderPlanDetailView = async (path: string): Promise<string> => {
+const renderPlanDetailView = async (
+  path: string,
+  plans: PlanMetadata[] = [createParsedPlan('67_detail.md'), createParsedPlan('68_other.md')]
+): Promise<string> => {
   const { html } = await renderWithRouter(PlanDetailView, {
     path,
     seed: () => {
@@ -87,7 +89,7 @@ const renderPlanDetailView = async (path: string): Promise<string> => {
         error: null,
       })
       usePlansStore().$patch({
-        byRepository: { ...plansByRepository, [otherRepository.fullName]: [] },
+        byRepository: { [repository.fullName]: plans, [otherRepository.fullName]: [] },
         currentRepository: otherRepository.fullName,
         loading: false,
         error: null,
@@ -113,6 +115,7 @@ describe('PlanDetailView', () => {
     expect(html).toContain('data-testid="success-criteria"')
     expect(html).toContain('data-testid="notes-section"')
     expect(html).toContain('data-testid="metadata-footer"')
+    expect(html).not.toContain('data-testid="plan-detail-free-text-withheld"')
     expect(html).toContain('data-testid="plan-navigation"')
     for (const text of [
       'Implementation Plan: Detail view',
@@ -129,6 +132,27 @@ describe('PlanDetailView', () => {
     ]) {
       expect(html).toContain(text)
     }
+  })
+
+  it('names withheld free text once instead of showing empty sections', async () => {
+    const html = await renderPlanDetailView('/JuniMods/ImplPlanViewer/67', [
+      createParsedPlan('67_detail.md', false),
+    ])
+
+    expect(html).toContain('data-testid="plan-detail-free-text-withheld"')
+    for (const text of [
+      'data-testid="objective-block"',
+      'data-testid="notes-section"',
+      '#plan-objective',
+      '#plan-notes',
+      'No problem/objective details available.',
+      'No additional notes provided yet.',
+      'Build the detail screen.',
+    ]) {
+      expect(html).not.toContain(text)
+    }
+    expect(html).toContain('Users need context for a single plan.')
+    expect(html).toContain('Release with existing views update.')
   })
 
   it('renders a not-found state for invalid route params', async () => {

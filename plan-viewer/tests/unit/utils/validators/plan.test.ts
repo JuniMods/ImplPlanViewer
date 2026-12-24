@@ -58,6 +58,15 @@ describe('plan validator', () => {
     ])
   })
 
+  it('rejects free text in a plan that withholds it', () => {
+    expect(checkPlan(createPlan({ freeTextWithheld: true }))).toEqual([])
+    expect(checkPlan(createPlan({ freeTextWithheld: false, notes: 'Text' }))).toEqual([])
+
+    const texts = { objective: 'a', objectiveExcerpt: 'a', currentState: 'b', notes: 'c' }
+    const issues = checkPlan(createPlan({ freeTextWithheld: true, ...texts }))
+    expect(issues.map((issue) => issue.path)).toEqual(Object.keys(texts))
+  })
+
   it('requires every field except for links and dates', () => {
     expect(checkPlan({}).map((issue) => issue.path)).toEqual(Object.keys(createPlan()))
   })

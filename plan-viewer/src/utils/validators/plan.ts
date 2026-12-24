@@ -14,11 +14,14 @@ import {
   positiveInteger,
   text,
   timestamp,
+  withRules,
 } from './checks.ts'
 
 const checklistItem = objectOf<ChecklistItem>({ text, completed: nullable(flag) })
 
-export const checkPlan = objectOf<PlanMetadata>({
+const FREE_TEXT_FIELDS = ['objective', 'objectiveExcerpt', 'currentState', 'notes'] as const
+
+const planFields = objectOf<PlanMetadata>({
   id: nonEmptyText,
   repository: nonEmptyText,
   number: nonNegativeInteger,
@@ -52,6 +55,7 @@ export const checkPlan = objectOf<PlanMetadata>({
   rollout: text,
   successCriteria: listOf(checklistItem),
   notes: text,
+  freeTextWithheld: optional(flag),
   scopeAreas: listOf(
     objectOf<ScopeArea>({
       name: nonEmptyText,
@@ -65,3 +69,10 @@ export const checkPlan = objectOf<PlanMetadata>({
   updatedAt: optional(timestamp),
   validationIssues: listOf(text),
 })
+
+export const checkPlan = withRules(planFields, (plan) =>
+  FREE_TEXT_FIELDS.filter((field) => plan.freeTextWithheld && plan[field] !== '').map((field) => ({
+    path: field,
+    message: 'must be empty, because the free text is withheld',
+  }))
+)

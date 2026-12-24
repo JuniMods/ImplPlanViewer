@@ -90,6 +90,11 @@ export interface PlanMetadata {
   rollout: string
   successCriteria: ChecklistItem[]
   notes: string
+  /**
+   * `true` if the pipeline left out the free text on purpose: objective, current state and notes.
+   * These fields are empty then, which does not mean that the plan lacks them.
+   */
+  freeTextWithheld?: boolean
   scopeAreas: ScopeArea[]
   sourceUrl?: string
   /** First and last commit of the file. Missing if GitHub did not provide them. */
