@@ -2,12 +2,12 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { describe, expect, it } from 'vitest'
-import type { OutputOptions } from 'rollup'
+import { describe, expect, it, vi } from 'vitest'
+import type { Rolldown } from 'vite'
 
 import viteConfig, { pagesFallbackPlugin } from '../../../vite.config'
 
-const outputOptions = viteConfig.build?.rollupOptions?.output as OutputOptions
+const outputOptions = viteConfig.build?.rollupOptions?.output as Rolldown.OutputOptions
 const manualChunks = outputOptions.manualChunks as (id: string) => string | undefined
 
 describe('vite bundle optimization config', () => {
@@ -26,6 +26,25 @@ describe('vite bundle optimization config', () => {
     expect(manualChunks('/project/node_modules/@shikijs/langs/dist/yaml.mjs')).toBeUndefined()
     expect(manualChunks('/project/node_modules/markdown-it/dist/index.mjs')).toBeUndefined()
     expect(manualChunks('/project/node_modules/d3/src/index.js')).toBeUndefined()
+  })
+})
+
+describe('bundle analysis', () => {
+  it('loads the visualizer only when it is requested', async () => {
+    const loadPluginNames = async (analyze: string) => {
+      vi.stubEnv('BUNDLE_ANALYZE', analyze)
+      vi.resetModules()
+      const { default: config } = await import('../../../vite.config')
+      const plugins = await Promise.all((config.plugins ?? []).flat())
+      return plugins.map((plugin) => (plugin as { name?: string }).name)
+    }
+
+    try {
+      expect(await loadPluginNames('true')).toContain('visualizer')
+      expect(await loadPluginNames('')).not.toContain('visualizer')
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 })
 

@@ -1,5 +1,4 @@
 import { copyFile } from 'node:fs/promises'
-import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
@@ -18,27 +17,14 @@ export const pagesFallbackPlugin = (): Plugin => ({
   },
 })
 
-const shouldAnalyzeBundle = process.env.BUNDLE_ANALYZE === 'true'
-const require = createRequire(import.meta.url)
-const resolveAnalyzePlugin = (): Plugin | null => {
-  if (!shouldAnalyzeBundle) {
-    return null
-  }
-
-  try {
-    const { visualizer } = require('rollup-plugin-visualizer') as {
-      visualizer: (options: Record<string, unknown>) => Plugin
-    }
-    return visualizer({
-      filename: 'dist/bundle-analysis.html',
-      gzipSize: true,
-      brotliSize: true,
-      open: false,
-    })
-  } catch {
-    console.warn('Bundle analysis requested but rollup-plugin-visualizer is not installed.')
-    return null
-  }
+const loadAnalyzePlugin = async (): Promise<Plugin> => {
+  const { visualizer } = await import('rollup-plugin-visualizer')
+  return visualizer({
+    filename: 'dist/bundle-analysis.html',
+    gzipSize: true,
+    brotliSize: true,
+    open: false,
+  })
 }
 
 // https://vite.dev/config/
@@ -50,8 +36,8 @@ export default defineConfig({
     vue(),
     contentSecurityPolicyPlugin(),
     pagesFallbackPlugin(),
-    resolveAnalyzePlugin(),
-  ].filter((plugin): plugin is Plugin => Boolean(plugin)),
+    process.env.BUNDLE_ANALYZE === 'true' && loadAnalyzePlugin(),
+  ],
   build: {
     outDir: 'dist',
     assetsDir: 'assets',

@@ -1,4 +1,4 @@
-import MarkdownIt from 'markdown-it'
+import markdownIt, { type Env, type MarkdownIt } from 'markdown-it'
 import markdownItTaskLists from 'markdown-it-task-lists'
 
 import { isHttpUrl } from '../formatters/urls'
@@ -29,7 +29,7 @@ export interface MarkdownRenderer {
   renderInline: (content: string) => string
 }
 
-interface RenderEnvironment {
+interface RenderEnvironment extends Env {
   highlightCode?: HighlightCode
 }
 
@@ -67,7 +67,7 @@ const loadHighlighterFor = async (languages: string[]): Promise<HighlightCode | 
 }
 
 export const createMarkdownRenderer = (): MarkdownRenderer => {
-  const markdown = new MarkdownIt({ html: false, linkify: true })
+  const markdown = markdownIt({ html: false, linkify: true })
 
   // Only link addresses with a protocol. Otherwise file names like "README.md" or "//main.rs"
   // become links to foreign sites, because their endings are also country domains.
@@ -141,10 +141,10 @@ export const createMarkdownRenderer = (): MarkdownRenderer => {
       : rendered
   }
 
-  markdown.renderer.rules.fence = (tokens, idx, _opts, env: RenderEnvironment) => {
+  markdown.renderer.rules.fence = (tokens, idx, _opts, env?: RenderEnvironment) => {
     const { content, info } = tokens[idx]
     return (
-      env.highlightCode?.(content, getFenceLanguage(info)) ??
+      env?.highlightCode?.(content, getFenceLanguage(info)) ??
       `<pre class="shiki" tabindex="0"><code>${markdown.utils.escapeHtml(content)}</code></pre>`
     )
   }

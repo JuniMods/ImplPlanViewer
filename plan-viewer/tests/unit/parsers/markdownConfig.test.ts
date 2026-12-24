@@ -92,6 +92,12 @@ describe('createMarkdownRenderer', () => {
     }
   )
 
+  it('links email addresses', () => {
+    expect(createMarkdownRenderer().renderInline('Ask team@example.com')).toBe(
+      'Ask <a href="mailto:team@example.com" target="_blank" rel="noopener noreferrer">team@example.com</a>'
+    )
+  })
+
   describe('untrusted plan content', () => {
     const HTML_PAYLOAD = '<img src=x onerror="void 0"><b>raw</b>'
 
