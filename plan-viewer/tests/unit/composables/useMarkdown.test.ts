@@ -117,4 +117,18 @@ describe('useMarkdown composable', () => {
     secondScope.stop()
     expect(dispose).toHaveBeenCalledTimes(1)
   })
+
+  it('releases a renderer that finishes loading after the scope was stopped', async () => {
+    const mocks = createRendererMock()
+    const scope = effectScope()
+    const markdown = scope.run(() => useMarkdown({ createRenderer: mocks.createRenderer }))
+
+    const pendingRender = markdown!.render('late')
+    scope.stop()
+
+    await expect(pendingRender).rejects.toThrow('released while loading')
+    expect(mocks.dispose).toHaveBeenCalledTimes(1)
+    expect(markdown?.isReady.value).toBe(false)
+    expect(markdown?.error.value).toBeNull()
+  })
 })

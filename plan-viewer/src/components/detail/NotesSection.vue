@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onServerPrefetch, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 
-import { useMarkdown } from '../../composables'
+import { useMarkdown, useMarkdownHtml } from '../../composables'
 
 const props = withDefaults(
   defineProps<{
@@ -14,8 +14,6 @@ const props = withDefaults(
 
 const { render } = useMarkdown()
 
-const notesHtml = ref('')
-const renderError = ref<Error | null>(null)
 const isOpen = ref(false)
 
 const normalizedNotes = computed(() => props.notes.trim())
@@ -25,28 +23,7 @@ const fallbackMessage = computed(() =>
   hasNotes.value ? normalizedNotes.value : 'No additional notes provided yet.'
 )
 
-const renderNotes = async (): Promise<void> => {
-  notesHtml.value = ''
-  renderError.value = null
-
-  if (!hasNotes.value) {
-    return
-  }
-
-  try {
-    notesHtml.value = await render(normalizedNotes.value)
-  } catch (error: unknown) {
-    renderError.value = error instanceof Error ? error : new Error('Failed to render markdown')
-  }
-}
-
-watch(
-  normalizedNotes,
-  () => {
-    void renderNotes()
-  },
-  { immediate: true }
-)
+const { html: notesHtml, error: renderError } = useMarkdownHtml(render, normalizedNotes)
 
 const onToggle = (event: Event): void => {
   const details = event.currentTarget
@@ -54,8 +31,6 @@ const onToggle = (event: Event): void => {
     isOpen.value = details.open
   }
 }
-
-onServerPrefetch(renderNotes)
 </script>
 
 <template>

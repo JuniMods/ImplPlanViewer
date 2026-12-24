@@ -43,6 +43,7 @@ export const useMarkdown = (options: UseMarkdownOptions = {}): UseMarkdownResult
 
   let renderer: MarkdownRenderer | null = null
   let rendererPromise: Promise<MarkdownRenderer> | null = null
+  let generation = 0
 
   const setCache = (key: string, value: string): void => {
     if (cache.has(key)) {
@@ -70,20 +71,32 @@ export const useMarkdown = (options: UseMarkdownOptions = {}): UseMarkdownResult
       error.value = null
       isLoading.value = true
 
+      const currentGeneration = generation
+
       rendererPromise = createRenderer(rendererOptions)
         .then((createdRenderer) => {
+          if (currentGeneration !== generation) {
+            // Cleaned up while loading: nobody else would release this renderer.
+            createdRenderer.dispose()
+            throw new Error('Markdown renderer was released while loading')
+          }
+
           renderer = createdRenderer
           isReady.value = true
           return createdRenderer
         })
         .catch((renderError: unknown) => {
           const normalizedError = toError(renderError)
-          error.value = normalizedError
+          if (currentGeneration === generation) {
+            error.value = normalizedError
+          }
           throw normalizedError
         })
         .finally(() => {
-          isLoading.value = false
-          rendererPromise = null
+          if (currentGeneration === generation) {
+            isLoading.value = false
+            rendererPromise = null
+          }
         })
     }
 
@@ -116,6 +129,7 @@ export const useMarkdown = (options: UseMarkdownOptions = {}): UseMarkdownResult
   }
 
   const cleanup = (): void => {
+    generation += 1
     clearCache()
     renderer?.dispose()
     renderer = null

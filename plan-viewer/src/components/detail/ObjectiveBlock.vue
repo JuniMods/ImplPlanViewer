@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onServerPrefetch, ref, watch } from 'vue'
+import { computed } from 'vue'
 
-import { useMarkdown } from '../../composables'
+import { useMarkdown, useMarkdownHtml } from '../../composables'
 
 const props = defineProps<{
   objective: string
@@ -9,10 +9,6 @@ const props = defineProps<{
 }>()
 
 const { render } = useMarkdown()
-
-const objectiveHtml = ref('')
-const currentStateHtml = ref('')
-const renderError = ref<Error | null>(null)
 
 const normalizedObjective = computed(() => props.objective.trim())
 const normalizedCurrentState = computed(() => (props.currentState ?? '').trim())
@@ -23,35 +19,11 @@ const objectiveFallback = computed(
   () => normalizedObjective.value || 'No problem/objective details available.'
 )
 
-const renderSections = async (): Promise<void> => {
-  objectiveHtml.value = ''
-  currentStateHtml.value = ''
-  renderError.value = null
-
-  try {
-    if (normalizedObjective.value.length > 0) {
-      objectiveHtml.value = await render(normalizedObjective.value)
-    }
-
-    if (hasCurrentState.value) {
-      currentStateHtml.value = await render(normalizedCurrentState.value)
-    }
-  } catch (error: unknown) {
-    renderError.value = error instanceof Error ? error : new Error('Failed to render markdown')
-  }
-}
-
-watch(
-  [normalizedObjective, normalizedCurrentState],
-  () => {
-    void renderSections()
-  },
-  {
-    immediate: true,
-  }
+const { html: objectiveHtml, error: objectiveError } = useMarkdownHtml(render, normalizedObjective)
+const { html: currentStateHtml, error: currentStateError } = useMarkdownHtml(
+  render,
+  normalizedCurrentState
 )
-
-onServerPrefetch(renderSections)
 </script>
 
 <template>
@@ -60,7 +32,7 @@ onServerPrefetch(renderSections)
 
     <!-- eslint-disable vue/no-v-html -->
     <div
-      v-if="objectiveHtml && !renderError"
+      v-if="objectiveHtml && !objectiveError"
       class="objective-block__panel objective-block__markdown"
       data-testid="objective-content"
       v-html="objectiveHtml"
@@ -81,7 +53,7 @@ onServerPrefetch(renderSections)
       <h3 class="objective-block__subtitle">Current State</h3>
 
       <div
-        v-if="currentStateHtml && !renderError"
+        v-if="currentStateHtml && !currentStateError"
         class="objective-block__panel objective-block__markdown"
         data-testid="current-state-content"
         v-html="currentStateHtml"
