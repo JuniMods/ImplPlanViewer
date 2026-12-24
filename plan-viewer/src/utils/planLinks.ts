@@ -72,7 +72,11 @@ export const findPlan = <T extends PlanMetadata>(plans: readonly T[], value: str
   const byNumber =
     targetNumber === null ? null : findUnique(plans, (plan) => getPlanNumber(plan) === targetNumber)
 
-  return byNumber ?? findUnique(plans, (plan) => getShortPlanId(plan) === target)
+  return (
+    byNumber ??
+    findUnique(plans, (plan) => getShortPlanId(plan) === target) ??
+    findUnique(plans, (plan) => getShortPlanId(plan).toLowerCase() === target.toLowerCase())
+  )
 }
 
 /**

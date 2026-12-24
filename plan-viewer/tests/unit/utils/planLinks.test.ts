@@ -76,6 +76,15 @@ describe('plan links', () => {
     expect(findPlan(plans, '38-b')).toBe(plans[1])
   })
 
+  it('ignores the case of a file name unless that makes it ambiguous', () => {
+    const plans = [createPlan('Setup', 0), createPlan('Notes', 0), createPlan('NOTES', 0)]
+
+    expect(findPlan(plans, 'SETUP')).toBe(plans[0])
+    expect(findPlan(plans, 'NOTES')).toBe(plans[2])
+    expect(findPlan(plans, 'notes')).toBeNull()
+    expect(getSegments(plans)).toEqual(['Setup', 'Notes', 'NOTES'])
+  })
+
   it('offers no link for a plan without number and ID', () => {
     const plan = { type: PlanType.CHORE, priority: Priority.LOW, scope: '' }
 
