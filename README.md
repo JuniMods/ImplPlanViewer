@@ -201,15 +201,19 @@ PARSE_INPUT=
 ### App environment (`plan-viewer/.env`)
 
 ```env
-VITE_GITHUB_TOKEN=
-VITE_GITHUB_ORG=
-VITE_GITHUB_TOPIC=impl-plan-viewer
-VITE_DISCOVERY_MODE=topic
-VITE_INCLUDE_REPOS=
-VITE_EXCLUDE_REPOS=
 VITE_ANALYTICS_ENABLED=false
 VITE_ANALYTICS_MEASUREMENT_ID=
 ```
+
+These values become part of the public JavaScript bundle. The app needs no GitHub token; tokens belong only in the root `.env` for the scripts. Vite exposes only the variables listed under `envPrefix` in `plan-viewer/vite.config.ts` and ignores all others.
+
+### Content Security Policy
+
+The production build adds a Content Security Policy as a meta tag, because GitHub Pages cannot send custom headers. It is defined in `plan-viewer/config/contentSecurityPolicy.ts` and does not apply to `npm run dev`; use `npm run build` and `npm run preview` to test it.
+
+- Scripts run only from the site itself. Inline scripts and `eval` are blocked.
+- External images in plans are not loaded. The plan shows a link to the image instead.
+- With `VITE_ANALYTICS_ENABLED=true` the policy also allows the Google Analytics hosts. The app does not load gtag itself; the setup code must be a file of the site, not an inline script.
 
 ### Discovery modes
 

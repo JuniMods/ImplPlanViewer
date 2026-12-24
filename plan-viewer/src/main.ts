@@ -114,6 +114,13 @@ app.config.errorHandler = (error) => {
   })
 }
 
-registerPageViewTracking(router, getAnalyticsConfig(import.meta.env))
+// Pass the values one by one: handing over import.meta.env would inline every exposed variable.
+registerPageViewTracking(
+  router,
+  getAnalyticsConfig({
+    VITE_ANALYTICS_ENABLED: import.meta.env.VITE_ANALYTICS_ENABLED,
+    VITE_ANALYTICS_MEASUREMENT_ID: import.meta.env.VITE_ANALYTICS_MEASUREMENT_ID,
+  })
+)
 
 app.mount('#app')
