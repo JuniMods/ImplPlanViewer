@@ -10,15 +10,6 @@ on:
   repository_dispatch:
     types: [plans_updated, manual_rebuild]
   workflow_dispatch:
-    inputs:
-      force_full_rebuild:
-        description: Force rebuild all repositories
-        type: boolean
-        default: false
-      specific_repo:
-        description: Only rebuild specific repository (owner/name)
-        type: string
-        required: false
 
 permissions:
   contents: read
@@ -46,11 +37,12 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GH_PAT || secrets.GITHUB_TOKEN }}
           GITHUB_ORG: ${{ vars.IMPLPLAN_ORG || github.repository_owner }}
           GITHUB_TOPIC: ${{ vars.IMPLPLAN_TOPIC || 'impl-plan-viewer' }}
-          DISCOVERY_MODE: ${{ vars.IMPLPLAN_DISCOVERY_MODE || 'topic' }}
-          INCLUDE_REPOS: ${{ github.event.inputs.specific_repo }}
-        run: |
-          node scripts/discover-repositories.js > discovery.json
-          node -e "const fs=require('node:fs');const d=JSON.parse(fs.readFileSync('discovery.json','utf8'));const out=process.env.GITHUB_OUTPUT;fs.appendFileSync(out,'count='+d.count+'\\nrepositories='+JSON.stringify(d.repositories)+'\\n');"
+          DISCOVERY_MODE: ${{ vars.IMPLPLAN_DISCOVERY_MODE || 'org' }}
+          INCLUDE_REPOS: ${{ vars.IMPLPLAN_INCLUDE_REPOS }}
+          EXCLUDE_REPOS: ${{ vars.IMPLPLAN_EXCLUDE_REPOS }}
+          # The site is public. Private repositories appear only if they are listed here (owner/name).
+          ALLOW_PRIVATE_REPOS: ${{ vars.IMPLPLAN_ALLOW_PRIVATE_REPOS || 'JuniMods/JuniMods' }}
+        run: node scripts/discover-repositories.js > discovery.json
 
       - name: Upload discovery artifact
         uses: actions/upload-artifact@v4
@@ -90,7 +82,7 @@ jobs:
   build-app:
     name: Build Vue Application
     needs: [discover-repositories, fetch-and-parse]
-    if: always() && needs.discover-repositories.result == 'success' && (needs.fetch-and-parse.result == 'success' || needs.fetch-and-parse.result == 'skipped')
+    if: always() && needs.discover-repositories.result == 'success' && needs.fetch-and-parse.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository

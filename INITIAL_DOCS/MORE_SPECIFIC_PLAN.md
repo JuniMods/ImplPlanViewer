@@ -338,15 +338,6 @@ on:
 ```yaml
 on:
   workflow_dispatch:
-    inputs:
-      force_full_rebuild:
-        description: 'Force rebuild all repositories'
-        type: boolean
-        default: false
-      specific_repo:
-        description: 'Only rebuild specific repo (org/name)'
-        type: string
-        required: false
 ```
 
 **Scheduled Trigger (optional):**
@@ -430,26 +421,25 @@ jobs:
 
 **Inputs:**
 - Environment: `GITHUB_TOKEN`, `GITHUB_ORG`, `GITHUB_TOPIC`, `DISCOVERY_MODE`
-- Optional: `INCLUDE_REPOS`, `EXCLUDE_REPOS`
+- Optional: `INCLUDE_REPOS`, `EXCLUDE_REPOS`, `ALLOW_PRIVATE_REPOS`
 
 **Process:**
 1. Authenticate with GitHub API using token
 2. Based on discovery mode:
-   - **Topic mode:** Search for repos with specific topic
+   - **Topic mode:** Search for repos with specific topic in organization
    - **Org mode:** List all repos in organization
 3. For each repo, check if `implementation-plans/` directory exists
 4. Fetch repository metadata (description, topics, last updated, etc.)
-5. Filter based on include/exclude lists
+5. Filter based on include/exclude lists; skip archived repos and private repos that are not approved
 6. Sort by last updated (most recent first)
 
 **Outputs:**
 - JSON array of repository objects
 - Count of discovered repositories
-- Cache key for incremental updates
 
 **Error Handling:**
 - API rate limit exceeded: Use conditional requests, respect retry-after
-- Repository access denied: Skip and log warning
+- Repository access denied, incomplete result or no repository found: Fail, so the published site stays unchanged
 - Network errors: Retry with exponential backoff (max 3 attempts)
 
 #### fetch-plans.js

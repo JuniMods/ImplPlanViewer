@@ -72,7 +72,7 @@ When AI agents generate implementation plans as structured markdown files, they'
 2. When plans change, source repos trigger this viewer via **repository_dispatch** webhook
 3. **GitHub Actions** in this repo:
    - Discovers all repositories tagged with specific topic or in organization
-   - Fetches implementation plan files via GitHub API (with token for private repos)
+   - Fetches implementation plan files via GitHub API (with token for approved private repos)
    - Parses markdown to extract metadata and content
    - Generates static JSON manifests per repository
    - Builds Vue SPA with Vite, bundling pre-fetched data
@@ -175,11 +175,12 @@ npm run build-storybook # Optional: validates Storybook static build
 
 ```env
 GITHUB_TOKEN=
-DISCOVERY_MODE=topic
+DISCOVERY_MODE=org
 GITHUB_ORG=
 GITHUB_TOPIC=impl-plan-viewer
 INCLUDE_REPOS=
 EXCLUDE_REPOS=
+ALLOW_PRIVATE_REPOS=
 REPOSITORY=owner/repo
 MANIFEST_DATA_DIR=plan-viewer/src/data
 MANIFEST_INPUT=
@@ -187,7 +188,8 @@ PARSE_INPUT=
 ```
 
 > For GitHub repository **Variables** (Actions UI), use non-reserved names:
-> `IMPLPLAN_ORG`, `IMPLPLAN_TOPIC`, `IMPLPLAN_DISCOVERY_MODE`.
+> `IMPLPLAN_ORG`, `IMPLPLAN_TOPIC`, `IMPLPLAN_DISCOVERY_MODE`, `IMPLPLAN_INCLUDE_REPOS`,
+> `IMPLPLAN_EXCLUDE_REPOS`, `IMPLPLAN_ALLOW_PRIVATE_REPOS`.
 
 ### App environment (`plan-viewer/.env`)
 
@@ -204,8 +206,14 @@ VITE_ANALYTICS_MEASUREMENT_ID=
 
 ### Discovery modes
 
-- `topic` (recommended): finds repositories tagged with `GITHUB_TOPIC`
-- `org`: scans repositories in `GITHUB_ORG`
+- `org` (default, recommended): scans all repositories in `GITHUB_ORG`
+- `topic`: only repositories in `GITHUB_ORG` that are tagged with `GITHUB_TOPIC`
+
+Both modes need `GITHUB_ORG`, skip archived repositories and skip private repositories unless they are approved (see [Public site and private repositories](#public-site-and-private-repositories)).
+
+`INCLUDE_REPOS` limits the site to the listed repositories, `EXCLUDE_REPOS` removes repositories and always wins. Both take comma-separated names (`name` or `owner/name`).
+
+Discovery fails, and the published site stays as it is, if a GitHub request fails, an approved repository is not accessible, an `INCLUDE_REPOS` entry matches nothing, or no repository with plans is found.
 
 ### Manual pipeline commands (optional)
 
@@ -230,6 +238,16 @@ node scripts/validate-manifests.js plan-viewer/src/data
 
 Use these steps if ImplPlanViewer must read private repositories in the `JuniMods` organization.
 
+### Public site and private repositories
+
+> ⚠️ **The GitHub Pages site is public, and so are this repository's workflow logs and artifacts.** Everything in the plans of an approved private repository, plus its name, description and topics, can be read by anyone.
+
+- Private repositories are skipped by default, even if the token can read them. A repository whose visibility is unknown is treated as private.
+- Approve a private repository by listing it as `owner/name` in the variable `IMPLPLAN_ALLOW_PRIVATE_REPOS` (comma-separated). Without the variable, the workflow default `JuniMods/JuniMods` applies.
+- The variable replaces the default, so keep `JuniMods/JuniMods` in the list if it should stay on the site.
+- To take an approved repository off the site, remove it from the list or add it to `IMPLPLAN_EXCLUDE_REPOS`, then rebuild.
+- Do not put other private repositories into any of these variables: their values appear in the public workflow logs, and unapproved repositories are skipped anyway.
+
 ### 1) Configure ImplPlanViewer repository settings
 
 In `JuniMods/ImplPlanViewer`:
@@ -247,6 +265,7 @@ In **Settings → Secrets and variables → Actions → Variables**, add:
 - `IMPLPLAN_ORG=JuniMods`
 - `IMPLPLAN_DISCOVERY_MODE=org` (or `topic`)
 - `IMPLPLAN_TOPIC=impl-plan-viewer` (used when discovery mode is `topic`)
+- `IMPLPLAN_ALLOW_PRIVATE_REPOS`, `IMPLPLAN_INCLUDE_REPOS`, `IMPLPLAN_EXCLUDE_REPOS` (optional, see above)
 
 > GitHub does not allow custom variable names starting with `GITHUB_`, so this project uses `IMPLPLAN_*` variable names in GitHub settings and maps them internally in workflows.
 
@@ -298,7 +317,7 @@ For each source repo in `JuniMods`:
    - Fetch & parse
    - Build Vue application
    - Deploy to GitHub Pages
-3. Open the Pages URL and confirm private-org repositories/plans are included.
+3. Open the Pages URL and confirm that approved private repositories are included and no other private repository is.
 
 ## 📤 Source Repository Setup (Adding Plans)
 
@@ -307,7 +326,7 @@ For each source repo in `JuniMods`:
 3. Add plan files using `NNN_name.md` (example: `001_add_auth.md`).
    - Keep `implementation-plans/TEMPLATE.md` as a reference template only.
    - The pipeline ignores `TEMPLATE.md` and does not parse it as a plan.
-4. Add topic `impl-plan-viewer` (or include the repository explicitly).
+4. With `topic` discovery, add the topic `impl-plan-viewer`. If the repository is private, [approve it](#public-site-and-private-repositories) first; its plans become public.
 5. Add a workflow that sends `repository_dispatch` to this repository on plan changes.
 6. Store a PAT with repo access as `PLAN_VIEWER_TOKEN` in the source repository secrets.
 
