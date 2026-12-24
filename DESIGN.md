@@ -128,14 +128,6 @@ Secondary and muted text is only for `color-bg`, `color-surface` and `color-surf
 | `color-code-constant` | `#B45309` | `#FCD34D` |
 | `color-code-function` | `#7C3AED` | `#C4B5FD` |
 
-------|-----|-------|
-| Background Primary | `#0F172A` | Main background |
-| Background Secondary | `#1E293B` | Cards, panels |
-| Background Tertiary | `#334155` | Elevated surfaces |
-| Text Primary | `#F1F5F9` | Primary text |
-| Text Secondary | `#94A3B8` | Secondary text |
-| Border | `#475569` | Borders, dividers |
-
 ---
 
 ## Typography
