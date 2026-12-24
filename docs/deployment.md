@@ -28,7 +28,12 @@ This guide documents how ImplPlanViewer deploys to GitHub Pages and which events
 ### Repository Variables (optional)
 - `IMPLPLAN_ORG` (defaults to repository owner)
 - `IMPLPLAN_TOPIC` (defaults to `impl-plan-viewer`)
-- `IMPLPLAN_DISCOVERY_MODE` (`topic` or `org`, defaults to `topic`)
+- `IMPLPLAN_DISCOVERY_MODE` (`topic` or `org`, defaults to `org`)
+- `IMPLPLAN_ALLOW_PRIVATE_REPOS` (private repositories that may appear on the public site, comma-separated `owner/name`, defaults to `JuniMods/JuniMods`)
+- `IMPLPLAN_INCLUDE_REPOS` (limits the site to these repositories, defaults to all)
+- `IMPLPLAN_EXCLUDE_REPOS` (never published, wins over the other lists)
+
+The site and the workflow logs are public. Read [Public site and private repositories](../README.md#public-site-and-private-repositories) before changing these lists.
 
 ## Build-and-Deploy Trigger Matrix
 
@@ -43,9 +48,9 @@ This guide documents how ImplPlanViewer deploys to GitHub Pages and which events
    - `plans_updated`
    - `manual_rebuild`
 
-3. **Manual workflow dispatch** with inputs:
-   - `force_full_rebuild` (boolean)
-   - `specific_repo` (`owner/name`, optional)
+3. **Manual workflow dispatch** (no inputs)
+
+Every run rebuilds the site from all discovered repositories. There is no single-repository rebuild, because it would remove all other repositories from the site.
 
 ## Triggering Rebuilds
 
@@ -63,14 +68,11 @@ curl -X POST \
 
 ### B) Manual rebuild workflow
 
-Run **Manual Rebuild** (`manual-rebuild.yml`) from the Actions UI.
-
-- `specific_repo` is validated to match `owner/name`
-- The workflow dispatches `build-and-deploy.yml` with the chosen inputs
+Run **Manual Rebuild** (`manual-rebuild.yml`) from the Actions UI. It dispatches `build-and-deploy.yml`.
 
 ### C) Direct manual build-and-deploy run
 
-Run **Build and Deploy** directly via Actions UI with optional inputs.
+Run **Build and Deploy** directly via Actions UI.
 
 ## Pipeline Stages (build-and-deploy)
 
@@ -96,8 +98,8 @@ Run **Build and Deploy** directly via Actions UI with optional inputs.
 
 ## Failure/Edge-Case Notes
 
-- If no repositories are discovered, fetch/parse matrix is skipped and build continues with discovered metadata.
-- If `specific_repo` is invalid, `manual-rebuild.yml` fails early at input validation.
+- Discovery fails instead of publishing an incomplete site if a GitHub request fails, the organization is not found, an approved private repository is not accessible, or no repository with plans is found. The previously published site stays online.
+- Private repositories that are not approved are skipped. The log says so without naming them.
 - If manifest validation fails, deployment stops before Pages upload.
 - Repository visibility/token scope issues usually surface during discover/fetch steps.
 
