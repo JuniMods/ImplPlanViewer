@@ -15,8 +15,8 @@
     "preview": "vite preview",
     "lint": "eslint . --ext .ts,.vue --max-warnings 0",
     "lint:fix": "npm run lint -- --fix",
-    "format": "prettier --check .",
-    "format:write": "prettier --write .",
+    "format": "prettier --check . ../scripts ../tests",
+    "format:write": "prettier --write . ../scripts ../tests",
     "test": "vitest run"
   },
   "dependencies": {
