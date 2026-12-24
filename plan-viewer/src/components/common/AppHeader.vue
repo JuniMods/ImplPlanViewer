@@ -5,7 +5,7 @@ import { RouterLink } from 'vue-router'
 
 import { useSearch } from '../../composables'
 import { usePlansStore, useRepositoriesStore } from '../../stores'
-import { getRepositoryLocation } from '../../utils'
+import { getRepositoryLocation, getRepositoryNotFoundMessage } from '../../utils'
 import { RepositorySelector, RepositoryStats } from '../repository'
 import ThemeToggle from './ThemeToggle.vue'
 
@@ -16,6 +16,7 @@ const plansStore = usePlansStore()
 const { query, flush } = useSearch({ debounceMs: 200 })
 const { sortedByPlanCount, current } = storeToRefs(repositoriesStore)
 const selectedRepository = ref(current.value?.fullName ?? '')
+const selectionError = ref<string | null>(null)
 const mobileSearchOpen = ref(false)
 const plansLocation = computed(() =>
   current.value ? getRepositoryLocation(current.value) : { name: 'home' }
@@ -55,7 +56,7 @@ const selectRepository = (selection: string): void => {
   const repository = repositoriesStore.resolve(selection)
 
   if (!repository) {
-    repositoriesStore.error = `Repository ${selection} not found`
+    selectionError.value = getRepositoryNotFoundMessage(selection)
     return
   }
 
@@ -98,6 +99,10 @@ watch(
   { immediate: true }
 )
 
+watch(selectedRepository, () => {
+  selectionError.value = null
+})
+
 watch(query, () => {
   syncUrlQuery()
 })
@@ -124,6 +129,14 @@ applyInitialRepositoryFromUrl()
         @select="selectRepository"
       />
       <RepositoryStats :repository="current" />
+      <p
+        v-if="selectionError"
+        class="app-header__error"
+        role="alert"
+        data-testid="app-header-error"
+      >
+        {{ selectionError }}
+      </p>
 
       <button
         type="button"
@@ -245,6 +258,19 @@ applyInitialRepositoryFromUrl()
   gap: var(--space-3);
   flex: 1;
   max-width: 700px;
+}
+
+.app-header__error {
+  position: absolute;
+  top: 100%;
+  right: var(--space-6);
+  margin: var(--space-2) 0 0;
+  border: 1px solid var(--color-error);
+  border-radius: var(--radius-default);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-white);
+  color: var(--color-error);
+  font-size: var(--text-body-small);
 }
 
 .app-header__search {

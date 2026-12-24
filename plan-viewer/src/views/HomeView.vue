@@ -8,7 +8,7 @@ import { PlanFilters, PlanGrid, PlanSearch } from '../components/plan'
 import { RepositoryCard, RepositorySelector, RepositoryStats } from '../components/repository'
 import { useFiltersStore, usePlansStore, useRepositoriesStore } from '../stores'
 import type { PlanMetadata } from '../types'
-import { getPlanLocation } from '../utils'
+import { getPlanLocation, getRepositoryNotFoundMessage } from '../utils'
 
 const route = useRoute()
 const repositoriesStore = useRepositoriesStore()
@@ -33,7 +33,7 @@ const selectRepository = (value: string): void => {
   const repository = repositoriesStore.resolve(value)
 
   if (!repository) {
-    selectionError.value = value.trim().length > 0 ? `Repository "${value}" not found.` : null
+    selectionError.value = value.trim().length > 0 ? getRepositoryNotFoundMessage(value) : null
     return
   }
 
@@ -91,6 +91,7 @@ const emptyMessage = computed(() =>
 watch(
   currentRepository,
   (repository) => {
+    selectionError.value = null
     selectedRepository.value = repository?.fullName ?? ''
     if (repository && plansStore.currentRepository !== repository.fullName) {
       plansStore.selectRepository(repository.fullName)

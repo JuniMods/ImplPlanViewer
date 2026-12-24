@@ -2,6 +2,7 @@
 import { computed, watch } from 'vue'
 
 import type { Repository } from '../../types'
+import { findRepository } from '../../utils'
 
 const props = withDefaults(
   defineProps<{
@@ -32,35 +33,9 @@ const inputPlaceholder = computed(() =>
 
 const isDisabled = computed(() => props.disabled || props.repositories.length === 0)
 
-const repositoryLabels = computed(() => {
-  const labels = new Map<string, string>()
-  props.repositories.forEach((repository) => {
-    labels.set(repository.fullName, `${repository.name} (${repository.planCount})`)
-  })
-  return labels
-})
-
-const normalizeSelection = (value: string): string => {
-  if (!value) {
-    return ''
-  }
-
-  if (repositoryLabels.value.has(value)) {
-    return value
-  }
-
-  const byName = props.repositories.find((entry) => entry.name === value)
-  if (byName) {
-    return byName.fullName
-  }
-
-  const byId = props.repositories.find((entry) => entry.id.toString() === value)
-  if (byId) {
-    return byId.fullName
-  }
-
-  return value
-}
+/** Unknown and ambiguous input stays as typed, so the parent can reject it. */
+const normalizeSelection = (value: string): string =>
+  findRepository(props.repositories, value)?.fullName ?? value
 
 const emitSelection = (value: string): void => {
   const normalized = normalizeSelection(value)

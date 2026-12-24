@@ -52,6 +52,9 @@ export const findRepository = (
   )
 }
 
+export const getRepositoryNotFoundMessage = (value: string): string =>
+  `Repository "${value.trim()}" not found or not unique. Enter it as owner/name.`
+
 /** Finds a plan by full ID, unambiguous number (`37` or `037`) or short ID. */
 export const findPlan = <T extends PlanMetadata>(plans: readonly T[], value: string): T | null => {
   const target = value.trim()
