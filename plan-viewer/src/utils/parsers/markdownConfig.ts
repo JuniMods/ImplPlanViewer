@@ -70,8 +70,9 @@ export const createMarkdownRenderer = (): MarkdownRenderer => {
   const markdown = markdownIt({ html: false, linkify: true })
 
   // Only link addresses with a protocol. Otherwise file names like "README.md" or "//main.rs"
-  // become links to foreign sites, because their endings are also country domains.
-  markdown.linkify.set({ fuzzyLink: false }).add('//', null)
+  // become links to foreign sites, because their endings are also country domains, and package
+  // versions like "vue@3.5.47" become email addresses.
+  markdown.linkify.set({ fuzzyLink: false, fuzzyEmail: false }).add('//', null)
 
   markdown.use(markdownItTaskLists, {
     enabled: false,
