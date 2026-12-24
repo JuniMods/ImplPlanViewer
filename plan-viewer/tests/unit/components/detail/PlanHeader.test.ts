@@ -1,9 +1,8 @@
-import { createSSRApp, defineComponent } from 'vue'
-import { renderToString } from 'vue/server-renderer'
 import { describe, expect, it } from 'vitest'
 
 import PlanHeader from '../../../../src/components/detail/PlanHeader.vue'
 import { PlanType, Priority, type PlanMetadata, type Repository } from '../../../../src/types'
+import { BASE_PATH, renderWithRouter } from '../../../support/renderWithRouter'
 
 type PlanHeaderTestPlan = PlanMetadata & {
   number?: number
@@ -28,17 +27,8 @@ const repository: Repository = {
   updatedAt: '2026-01-01T00:00:00.000Z',
 }
 
-const renderHeader = async (plan: PlanHeaderTestPlan): Promise<string> => {
-  const root = defineComponent({
-    components: { PlanHeader },
-    setup() {
-      return { plan, repository }
-    },
-    template: '<PlanHeader :plan="plan" :repository="repository" />',
-  })
-
-  return renderToString(createSSRApp(root))
-}
+const renderHeader = async (plan: PlanHeaderTestPlan): Promise<string> =>
+  (await renderWithRouter(PlanHeader, { props: { plan, repository } })).html
 
 describe('PlanHeader', () => {
   it('renders breadcrumb, title, badge row, and source links', async () => {
@@ -77,6 +67,7 @@ describe('PlanHeader', () => {
     expect(html).toContain('Repository')
     expect(html).toContain('https://github.com/JuniMods/ImplPlanViewer')
     expect(html).toContain('data-testid="plan-header-copy"')
+    expect(html).toContain(`href="${BASE_PATH}JuniMods/ImplPlanViewer"`)
   })
 
   it('uses only http(s) source links from the manifest', async () => {

@@ -107,6 +107,12 @@ Rich structured rendering of each plan:
 - Auto-updates when new repos are discovered
 - Persists selection in URL for sharing
 
+### 🔗 Links
+- Repository: `/<owner>/<repo>`, e.g. `/my-org/my-repo?type=feature&priority=high`
+- Plan: `/<owner>/<repo>/<number>`, e.g. `/my-org/my-repo/001`. If a plan has no number or shares it with another plan, its file name takes the place of the number.
+- Links in the old format (`/<repo or ID>/<plan ID>`) redirect to the new address
+- The build writes a copy of `index.html` as `404.html`, so GitHub Pages also opens the app for deep links and reloads (with status 404)
+
 ### 🎨 Theming
 - Light and dark modes
 - System preference detection as default

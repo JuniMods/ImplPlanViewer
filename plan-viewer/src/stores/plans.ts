@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 
 import type { PlanMetadata, RepoPlansManifest } from '../types'
-import { assertValidRepoPlansManifest } from '../utils'
+import { assertValidRepoPlansManifest, findPlan } from '../utils'
 
 interface PlansState {
   byRepository: Record<string, PlanMetadata[]>
@@ -34,6 +34,12 @@ export const usePlansStore = defineStore('plans', {
       (state) =>
       (repository: string): PlanMetadata[] =>
         state.byRepository[repository] ?? [],
+
+    /** Shared lookup for routes and views: number, short ID or full ID. */
+    resolve:
+      (state) =>
+      (repository: string, value: string): PlanMetadata | null =>
+        findPlan(state.byRepository[repository] ?? [], value),
   },
 
   actions: {

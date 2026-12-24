@@ -1,11 +1,9 @@
-import { createPinia } from 'pinia'
-import { createSSRApp, defineComponent } from 'vue'
-import { renderToString } from 'vue/server-renderer'
 import { describe, expect, it } from 'vitest'
 
 import AppHeader from '../../../src/components/common/AppHeader.vue'
 import { useRepositoriesStore } from '../../../src/stores'
 import type { RepositoriesManifest } from '../../../src/types'
+import { BASE_PATH, renderWithRouter } from '../../support/renderWithRouter'
 
 const repositoriesManifest: RepositoriesManifest = {
   version: '1.0.0',
@@ -44,21 +42,14 @@ const repositoriesManifest: RepositoriesManifest = {
 }
 
 const renderHeader = async (loadRepositories = true): Promise<string> => {
-  const pinia = createPinia()
-  const root = defineComponent({
-    components: { AppHeader },
-    setup() {
+  const { html } = await renderWithRouter(AppHeader, {
+    seed: () => {
       if (loadRepositories) {
-        const repositoriesStore = useRepositoriesStore()
-        repositoriesStore.loadRepositories(repositoriesManifest)
+        useRepositoriesStore().loadRepositories(repositoriesManifest)
       }
     },
-    template: '<AppHeader />',
   })
-
-  const app = createSSRApp(root)
-  app.use(pinia)
-  return renderToString(app)
+  return html
 }
 
 describe('AppHeader', () => {
@@ -87,5 +78,18 @@ describe('AppHeader', () => {
     expect(html).toContain('No repositories available')
     expect(html).toContain('No repository selected.')
     expect(html).toContain('disabled')
+  })
+
+  it('links to the overview and the current repository below the base path', async () => {
+    const html = await renderHeader()
+    const hrefs = [...html.matchAll(/<a [^>]*?href="([^"]*)"/gu)].map((match) => match[1])
+
+    expect(hrefs.slice(0, 3)).toEqual([BASE_PATH, BASE_PATH, `${BASE_PATH}JuniMods/Alpha`])
+  })
+
+  it('links "Plans" to the overview when no repository is selected', async () => {
+    const html = await renderHeader(false)
+
+    expect(html).toMatch(/<a [^>]*href="\/ImplPlanViewer\/"[^>]*>Plans<\/a>/u)
   })
 })

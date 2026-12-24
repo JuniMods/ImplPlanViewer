@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import PlanCard from '../../../../src/components/plan/PlanCard.vue'
 import { PlanType, Priority, type PlanMetadata } from '../../../../src/types'
+import { renderWithRouter } from '../../../support/renderWithRouter'
 
 type PlanCardTestPlan = PlanMetadata & {
   number?: number
@@ -67,5 +68,24 @@ describe('PlanCard', () => {
     expect(html).toContain('Unknown date')
     expect(html).toContain('100%')
     expect(html).toContain('Unknown Scope')
+  })
+
+  it('is a real link to the plan without overriding the article role', async () => {
+    const plan = {
+      type: PlanType.FEATURE,
+      priority: Priority.HIGH,
+      scope: 'Frontend',
+      title: 'Linked plan',
+    }
+    const { html } = await renderWithRouter(PlanCard, {
+      props: {
+        plan,
+        to: { name: 'plan-detail', params: { owner: 'o', repo: 'r', planId: '001' } },
+      },
+    })
+
+    expect(html).toMatch(/<a href="\/ImplPlanViewer\/o\/r\/001"[^>]*>Linked plan<\/a>/u)
+    expect(html).not.toContain('role="button"')
+    expect(html).not.toContain('tabindex')
   })
 })

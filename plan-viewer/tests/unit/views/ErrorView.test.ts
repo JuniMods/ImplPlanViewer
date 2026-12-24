@@ -1,28 +1,10 @@
-import { createSSRApp, defineComponent } from 'vue'
-import { createMemoryHistory, createRouter } from 'vue-router'
-import { renderToString } from 'vue/server-renderer'
 import { describe, expect, it } from 'vitest'
 
 import ErrorView from '../../../src/views/ErrorView.vue'
+import { BASE_PATH, renderWithRouter } from '../../support/renderWithRouter'
 
-const renderErrorView = async (path = '/error'): Promise<string> => {
-  const router = createRouter({
-    history: createMemoryHistory(),
-    routes: [{ path: '/error', component: ErrorView }],
-  })
-
-  await router.push(path)
-  await router.isReady()
-
-  const root = defineComponent({
-    components: { ErrorView },
-    template: '<ErrorView />',
-  })
-
-  const app = createSSRApp(root)
-  app.use(router)
-  return renderToString(app)
-}
+const renderErrorView = async (path = '/error'): Promise<string> =>
+  (await renderWithRouter(ErrorView, { path })).html
 
 describe('ErrorView', () => {
   it('renders a fallback page with a home link', async () => {
@@ -31,7 +13,7 @@ describe('ErrorView', () => {
     expect(html).toContain('data-testid="error-view"')
     expect(html).toContain('Something went wrong')
     expect(html).toContain('data-testid="error-view-home-link"')
-    expect(html).toContain('href="/"')
+    expect(html).toContain(`href="${BASE_PATH}"`)
   })
 
   it('renders error details when a query message is present', async () => {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useRoute } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 
 const route = useRoute()
 
@@ -19,7 +19,9 @@ const detailMessage = computed(() => {
     <p v-if="detailMessage" class="error-view__details" data-testid="error-view-details">
       {{ detailMessage }}
     </p>
-    <a href="/" class="error-view__link" data-testid="error-view-home-link">← Back to plans</a>
+    <RouterLink :to="{ name: 'home' }" class="error-view__link" data-testid="error-view-home-link"
+      >← Back to plans</RouterLink
+    >
   </section>
 </template>
 

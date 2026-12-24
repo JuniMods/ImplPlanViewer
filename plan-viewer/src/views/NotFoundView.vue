@@ -1,8 +1,17 @@
+<script setup lang="ts">
+import { RouterLink } from 'vue-router'
+</script>
+
 <template>
   <section class="not-found-view" data-testid="not-found-view">
     <h1 class="not-found-view__title">404 — Page not found</h1>
     <p class="not-found-view__copy">The page you requested does not exist.</p>
-    <a href="/" class="not-found-view__link" data-testid="not-found-home-link">← Back to plans</a>
+    <RouterLink
+      :to="{ name: 'home' }"
+      class="not-found-view__link"
+      data-testid="not-found-home-link"
+      >← Back to plans</RouterLink
+    >
   </section>
 </template>
 

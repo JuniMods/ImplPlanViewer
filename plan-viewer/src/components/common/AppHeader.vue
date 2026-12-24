@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
 
 import { useSearch } from '../../composables'
 import { usePlansStore, useRepositoriesStore } from '../../stores'
+import { getRepositoryLocation } from '../../utils'
 import { RepositorySelector, RepositoryStats } from '../repository'
 import ThemeToggle from './ThemeToggle.vue'
 
@@ -15,6 +17,9 @@ const { query, flush } = useSearch({ debounceMs: 200 })
 const { sortedByPlanCount, current } = storeToRefs(repositoriesStore)
 const selectedRepository = ref(current.value?.fullName ?? '')
 const mobileSearchOpen = ref(false)
+const plansLocation = computed(() =>
+  current.value ? getRepositoryLocation(current.value) : { name: 'home' }
+)
 
 const syncUrlQuery = (): void => {
   if (typeof window === 'undefined') {
@@ -47,10 +52,7 @@ const selectRepository = (selection: string): void => {
     return
   }
 
-  const repository =
-    repositoriesStore.all.find((entry) => entry.fullName === selection) ??
-    repositoriesStore.all.find((entry) => entry.id.toString() === selection) ??
-    repositoriesStore.all.find((entry) => entry.name === selection)
+  const repository = repositoriesStore.resolve(selection)
 
   if (!repository) {
     repositoriesStore.error = `Repository ${selection} not found`
@@ -78,9 +80,7 @@ const applyInitialRepositoryFromUrl = (): void => {
     return
   }
 
-  const repository =
-    repositoriesStore.all.find((entry) => entry.fullName === repoFromUrl) ??
-    repositoriesStore.all.find((entry) => entry.id.toString() === repoFromUrl)
+  const repository = repositoriesStore.resolve(repoFromUrl)
 
   if (!repository) {
     return
@@ -107,14 +107,14 @@ applyInitialRepositoryFromUrl()
 
 <template>
   <div class="app-header">
-    <a href="/" class="app-header__brand" aria-label="Go to home">
+    <RouterLink :to="{ name: 'home' }" class="app-header__brand" aria-label="Go to home">
       <span class="app-header__logo" aria-hidden="true">IP</span>
       <span class="app-header__title">Implementation Plan Viewer</span>
-    </a>
+    </RouterLink>
 
     <nav class="app-header__nav" aria-label="Primary navigation">
-      <a href="/" class="app-header__nav-link">Home</a>
-      <a href="#plans" class="app-header__nav-link">Plans</a>
+      <RouterLink :to="{ name: 'home' }" class="app-header__nav-link">Home</RouterLink>
+      <RouterLink :to="plansLocation" class="app-header__nav-link">Plans</RouterLink>
     </nav>
 
     <div class="app-header__controls">

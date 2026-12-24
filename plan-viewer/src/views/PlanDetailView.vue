@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { storeToRefs } from 'pinia'
-import { computed } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, watch } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { useKeyboard } from '../composables'
 import ErrorBoundary from '../components/common/ErrorBoundary.vue'
@@ -21,7 +20,14 @@ import {
 import { usePlansStore, useRepositoriesStore } from '../stores'
 import type { Criterion, Phase, PlanMetadata, ProposedChange, ScopeArea } from '../types'
 import { isCriterion, isPhase, isProposedChange, isScopeArea } from '../types'
-import { parseCheckboxes, parseProposedChanges, parseScopeAreas, parseSections } from '../utils'
+import {
+  getPlanLocation,
+  getRepositoryLocation,
+  parseCheckboxes,
+  parseProposedChanges,
+  parseScopeAreas,
+  parseSections,
+} from '../utils'
 
 type PlanRecord = PlanMetadata & Record<string, unknown>
 
@@ -32,69 +38,11 @@ const route = useRoute()
 const router = useRouter()
 const repositoriesStore = useRepositoriesStore()
 const plansStore = usePlansStore()
-const { current: currentRepository } = storeToRefs(repositoriesStore)
 
 const normalizeString = (value: unknown): string =>
   typeof value === 'string' || typeof value === 'number' ? String(value).trim() : ''
 
-const normalizePlanId = (value: unknown): string => normalizeString(value).replace(/^#/u, '').trim()
-
 const toPlanRecord = (plan: PlanMetadata): PlanRecord => plan as PlanRecord
-
-const resolveRepository = (repoId: string | undefined) => {
-  const normalized = normalizeString(repoId)
-  if (!normalized) {
-    return currentRepository.value
-  }
-
-  const lowered = normalized.toLowerCase()
-
-  return (
-    repositoriesStore.all.find((repository) => repository.id.toString() === normalized) ??
-    repositoriesStore.all.find((repository) => repository.name.toLowerCase() === lowered) ??
-    repositoriesStore.all.find((repository) => repository.fullName.toLowerCase() === lowered) ??
-    repositoriesStore.all.find((repository) =>
-      repository.fullName.toLowerCase().endsWith(`/${lowered}`)
-    ) ??
-    null
-  )
-}
-
-const resolvePlan = (plans: PlanMetadata[], planId: string | undefined): PlanMetadata | null => {
-  const normalizedTarget = normalizePlanId(planId)
-  if (!normalizedTarget) {
-    return null
-  }
-
-  const targetAsNumber = /^\d+$/u.test(normalizedTarget) ? Number(normalizedTarget) : null
-
-  for (const plan of plans) {
-    const record = toPlanRecord(plan)
-    const identifiers = [record.id, record.planId, record.number]
-
-    for (const identifier of identifiers) {
-      const normalized = normalizePlanId(identifier)
-
-      if (!normalized) {
-        continue
-      }
-
-      if (normalized === normalizedTarget) {
-        return plan
-      }
-
-      if (
-        targetAsNumber !== null &&
-        /^\d+$/u.test(normalized) &&
-        Number(normalized) === targetAsNumber
-      ) {
-        return plan
-      }
-    }
-  }
-
-  return null
-}
 
 const resolveArrayField = <T,>(
   record: PlanRecord,
@@ -175,22 +123,16 @@ const parsePhases = (implementationSteps: string): Phase[] => {
     .filter((phase) => phase.steps.length > 0)
 }
 
-const repositoryParam = computed(() => normalizeString(route.params.repoId))
-const planParam = computed(() => normalizeString(route.params.planId))
-
-const repository = computed(() => resolveRepository(route.params.repoId as string | undefined))
-const repositoryPlans = computed<PlanMetadata[]>(() => {
-  const repo = repository.value
-
-  if (!repo) {
-    return []
-  }
-
-  return plansStore.byRepository[repo.fullName] ?? []
-})
-
+const repository = computed(() =>
+  repositoriesStore.resolve(`${route.params.owner}/${route.params.repo}`)
+)
+const repositoryPlans = computed<PlanMetadata[]>(() =>
+  repository.value ? plansStore.plansByRepository(repository.value.fullName) : []
+)
 const plan = computed(() =>
-  resolvePlan(repositoryPlans.value, route.params.planId as string | undefined)
+  repository.value
+    ? plansStore.resolve(repository.value.fullName, normalizeString(route.params.planId))
+    : null
 )
 const planRecord = computed<PlanRecord | null>(() => (plan.value ? toPlanRecord(plan.value) : null))
 
@@ -276,77 +218,44 @@ const scopeAreas = computed<ScopeArea[]>(() => {
   )
 })
 
-const navigationBasePath = computed(() => {
-  const repoSegment = repositoryParam.value || normalizeString(repository.value?.id)
-  return repoSegment ? `/${encodeURIComponent(repoSegment)}` : ''
-})
+const currentPlanIndex = computed(() =>
+  plan.value ? repositoryPlans.value.indexOf(plan.value) : -1
+)
 
-const navigationPlans = computed(() => repositoryPlans.value)
+const navigateToIndex = (index: number): void => {
+  const targetPlan = currentPlanIndex.value < 0 ? undefined : repositoryPlans.value[index]
+  const location =
+    repository.value && targetPlan
+      ? getPlanLocation(repository.value, repositoryPlans.value, targetPlan)
+      : null
 
-const currentPlanIndex = computed(() => {
-  const currentPlan = plan.value
-  if (!currentPlan) {
-    return -1
+  if (location) {
+    void router.push(location)
   }
-
-  const currentId = normalizePlanId(
-    toPlanRecord(currentPlan).id ??
-      toPlanRecord(currentPlan).planId ??
-      toPlanRecord(currentPlan).number
-  )
-
-  return navigationPlans.value.findIndex((entry) => {
-    const record = toPlanRecord(entry)
-    const candidate = normalizePlanId(record.id ?? record.planId ?? record.number)
-    return candidate.length > 0 && candidate === currentId
-  })
-})
-
-const navigateToPlan = (targetPlan: PlanMetadata | undefined): void => {
-  if (!targetPlan) {
-    return
-  }
-
-  const targetRecord = toPlanRecord(targetPlan)
-  const targetPlanId = normalizePlanId(
-    targetRecord.id ?? targetRecord.planId ?? targetRecord.number
-  )
-  const repoSegment = repositoryParam.value || normalizeString(repository.value?.id)
-
-  if (!targetPlanId || !repoSegment) {
-    return
-  }
-
-  void router.push(`/${encodeURIComponent(repoSegment)}/${encodeURIComponent(targetPlanId)}`)
-}
-
-const goToPreviousPlan = (): void => {
-  if (currentPlanIndex.value <= 0) {
-    return
-  }
-
-  navigateToPlan(navigationPlans.value[currentPlanIndex.value - 1])
-}
-
-const goToNextPlan = (): void => {
-  if (currentPlanIndex.value < 0 || currentPlanIndex.value >= navigationPlans.value.length - 1) {
-    return
-  }
-
-  navigateToPlan(navigationPlans.value[currentPlanIndex.value + 1])
 }
 
 const goBackToIndex = (): void => {
-  const repoSegment = repositoryParam.value || normalizeString(repository.value?.id)
-  void router.push(repoSegment ? `/${encodeURIComponent(repoSegment)}` : '/')
+  void router.push(repository.value ? getRepositoryLocation(repository.value) : { name: 'home' })
 }
 
 useKeyboard({
   enabled: computed(() => Boolean(repository.value && plan.value)),
-  onPreviousPlan: goToPreviousPlan,
-  onNextPlan: goToNextPlan,
+  onPreviousPlan: () => navigateToIndex(currentPlanIndex.value - 1),
+  onNextPlan: () => navigateToIndex(currentPlanIndex.value + 1),
   onBackToIndex: goBackToIndex,
 })
+
+// Header and "Plans" link follow the stores, so a deep link has to select its repository there.
+watch(
+  repository,
+  (current) => {
+    if (current) {
+      repositoriesStore.selectRepository(current.id)
+      plansStore.selectRepository(current.fullName)
+    }
+  },
+  { immediate: true }
+)
 
 const isNotFound = computed(() => !repository.value || !plan.value)
 const generatedAt = computed(() => normalizeString(planRecord.value?.generatedAt))
@@ -363,7 +272,9 @@ const generatedAt = computed(() => normalizeString(planRecord.value?.generatedAt
       <p class="plan-detail-view__not-found-copy">
         The requested repository or plan could not be resolved from the loaded manifests.
       </p>
-      <a href="/" class="plan-detail-view__not-found-link">← Back to plans</a>
+      <RouterLink :to="{ name: 'home' }" class="plan-detail-view__not-found-link"
+        >← Back to plans</RouterLink
+      >
     </article>
 
     <ErrorBoundary
@@ -425,9 +336,9 @@ const generatedAt = computed(() => normalizeString(planRecord.value?.generatedAt
 
       <MetadataFooter :plan="plan" :repository="repository" :generated-at="generatedAt" />
       <PlanNavigation
-        :plans="navigationPlans"
-        :current-plan-id="planParam"
-        :base-path="navigationBasePath"
+        :repository="repository"
+        :plans="repositoryPlans"
+        :current-index="currentPlanIndex"
       />
     </ErrorBoundary>
   </section>
