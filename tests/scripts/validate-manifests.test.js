@@ -91,3 +91,29 @@ test('validateManifests warns about orphan manifest files', (t) => {
   assert.equal(result.valid, true)
   assert.ok(result.warnings.some((warning) => warning.includes('Orphaned manifest file')))
 })
+
+test('validateManifests accepts only http(s) links', (t) => {
+  const outputDir = createOutputDir(t)
+  const plan = { type: 'feature', scope: 'CI', priority: 'high' }
+  generateManifests({
+    outputDir,
+    repositories: [{ ...repository, htmlUrl: 'javascript:void 0' }],
+    parsedResults: [
+      {
+        repository: repository.fullName,
+        plans: [
+          { ...plan, id: 'p1', number: 1, sourceUrl: 'https://example.com/plan', url: null },
+          { ...plan, id: 'p2', number: 2, sourceUrl: 'javascript:void 0' },
+          { ...plan, id: 'p3', number: 3, rawUrl: '/relative' },
+        ],
+      },
+    ],
+  })
+
+  const result = validateManifests({ dataDir: outputDir })
+  assert.deepEqual(result.errors, [
+    'repositories[0].htmlUrl must be a valid http(s) URL',
+    'JuniMods/ImplPlanViewer.plans[1].sourceUrl must be a valid http(s) URL',
+    'JuniMods/ImplPlanViewer.plans[2].rawUrl must be a valid http(s) URL',
+  ])
+})

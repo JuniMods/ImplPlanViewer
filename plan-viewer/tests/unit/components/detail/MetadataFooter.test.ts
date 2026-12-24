@@ -7,6 +7,7 @@ import { PlanType, Priority, type PlanMetadata, type Repository } from '../../..
 
 type MetadataFooterTestPlan = PlanMetadata & {
   sourceUrl?: string
+  url?: string
   path?: string
   createdAt?: string
   updatedAt?: string
@@ -82,5 +83,24 @@ describe('MetadataFooter', () => {
     expect(html).toContain('data-testid="metadata-footer-updated"')
     expect(html).toContain('>2026-01-10</dd>')
     expect(html).toContain('data-testid="metadata-footer-generated"')
+  })
+
+  it('uses only http(s) source links from the manifest', async () => {
+    const plan = { type: PlanType.CHORE, priority: Priority.LOW, scope: 'Docs' }
+    const invalid = 'javascript:void 0'
+
+    const withFallback = await renderFooter({ ...plan, sourceUrl: invalid })
+    expect(withFallback).not.toContain('javascript:')
+    expect(withFallback).toMatch(
+      /href="https:\/\/github\.com\/JuniMods\/ImplPlanViewer"[^>]*data-testid="metadata-footer-source-url"/u
+    )
+
+    const withSecondLink = await renderFooter({
+      ...plan,
+      sourceUrl: invalid,
+      url: 'https://example.com/plan',
+    })
+    expect(withSecondLink).not.toContain('javascript:')
+    expect(withSecondLink).toContain('href="https://example.com/plan"')
   })
 })

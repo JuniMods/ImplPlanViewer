@@ -9,6 +9,8 @@ type PlanHeaderTestPlan = PlanMetadata & {
   number?: number
   title?: string
   path?: string
+  sourceUrl?: string
+  url?: string
 }
 
 const repository: Repository = {
@@ -75,5 +77,24 @@ describe('PlanHeader', () => {
     expect(html).toContain('Repository')
     expect(html).toContain('https://github.com/JuniMods/ImplPlanViewer')
     expect(html).toContain('data-testid="plan-header-copy"')
+  })
+
+  it('uses only http(s) source links from the manifest', async () => {
+    const plan = { type: PlanType.CHORE, priority: Priority.LOW, scope: 'Docs' }
+    const invalid = 'javascript:void 0'
+
+    const withFallback = await renderHeader({ ...plan, sourceUrl: invalid })
+    expect(withFallback).not.toContain('javascript:')
+    expect(withFallback).toMatch(
+      /href="https:\/\/github\.com\/JuniMods\/ImplPlanViewer"[^>]*data-testid="plan-header-source"/u
+    )
+
+    const withSecondLink = await renderHeader({
+      ...plan,
+      sourceUrl: invalid,
+      url: 'https://example.com/plan',
+    })
+    expect(withSecondLink).not.toContain('javascript:')
+    expect(withSecondLink).toContain('href="https://example.com/plan"')
   })
 })

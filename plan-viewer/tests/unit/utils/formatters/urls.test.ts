@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildPlanUrl, buildRepositoryUrl } from '../../../../src/utils/formatters/urls'
+import { buildPlanUrl, buildRepositoryUrl, isHttpUrl } from '../../../../src/utils/formatters/urls'
 
 describe('buildRepositoryUrl', () => {
   it('builds a GitHub repository URL from owner/repo id', () => {
@@ -61,5 +61,18 @@ describe('buildPlanUrl', () => {
     ).toBe(
       'https://github.com/My%20Org/Repo%20Name/blob/release/v1/implementation%20plans/Plan%201.md'
     )
+  })
+})
+
+describe('isHttpUrl', () => {
+  it('accepts absolute http(s) URLs only', () => {
+    expect(isHttpUrl('https://example.com/a')).toBe(true)
+    expect(isHttpUrl('http://example.com')).toBe(true)
+
+    for (const value of ['javascript:void 0', ' JavaScript:void 0', 'data:text/html,x', '/a', '']) {
+      expect(isHttpUrl(value)).toBe(false)
+    }
+    expect(isHttpUrl(undefined)).toBe(false)
+    expect(isHttpUrl(42)).toBe(false)
   })
 })

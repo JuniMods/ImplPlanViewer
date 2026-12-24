@@ -7,12 +7,24 @@ const { repositoryToFilename } = require('./generate-manifests.js')
 
 const PLAN_TYPES = new Set(['feature', 'enhancement', 'bug fix', 'refactor', 'chore'])
 const PRIORITIES = new Set(['critical', 'high', 'medium', 'low'])
+// Plan fields that the app uses as link targets.
+const PLAN_LINK_FIELDS = [
+  'sourceUrl',
+  'sourceFileUrl',
+  'fileUrl',
+  'githubUrl',
+  'url',
+  'htmlUrl',
+  'rawUrl',
+]
 
 const readJson = (filePath) => JSON.parse(fs.readFileSync(filePath, 'utf8'))
 
 const isNonEmptyString = (value) => typeof value === 'string' && value.trim().length > 0
 const isBoolean = (value) => typeof value === 'boolean'
 const isNonNegativeInteger = (value) => Number.isInteger(value) && value >= 0
+const isHttpUrl = (value) =>
+  typeof value === 'string' && ['http:', 'https:'].includes(URL.parse(value)?.protocol)
 
 const validateRepository = (repository, index, errors) => {
   const prefix = `repositories[${index}]`
@@ -23,8 +35,7 @@ const validateRepository = (repository, index, errors) => {
   if (!(repository.description === null || typeof repository.description === 'string')) {
     errors.push(`${prefix}.description must be null or string`)
   }
-  if (!isNonEmptyString(repository.htmlUrl))
-    errors.push(`${prefix}.htmlUrl must be a non-empty string`)
+  if (!isHttpUrl(repository.htmlUrl)) errors.push(`${prefix}.htmlUrl must be a valid http(s) URL`)
   if (!isNonEmptyString(repository.defaultBranch)) {
     errors.push(`${prefix}.defaultBranch must be a non-empty string`)
   }
@@ -49,6 +60,11 @@ const validatePlanMetadata = (plan, index, repository, errors) => {
   if (!PLAN_TYPES.has(plan.type)) errors.push(`${prefix}.type is invalid`)
   if (!isNonEmptyString(plan.scope)) errors.push(`${prefix}.scope must be a non-empty string`)
   if (!PRIORITIES.has(plan.priority)) errors.push(`${prefix}.priority is invalid`)
+  for (const field of PLAN_LINK_FIELDS) {
+    if (plan[field] != null && !isHttpUrl(plan[field])) {
+      errors.push(`${prefix}.${field} must be a valid http(s) URL`)
+    }
+  }
 }
 
 const validateManifests = ({ dataDir = 'plan-viewer/src/data' } = {}) => {

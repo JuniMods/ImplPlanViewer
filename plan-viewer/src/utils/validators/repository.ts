@@ -1,4 +1,5 @@
 import type { Repository } from '../../types'
+import { isHttpUrl } from '../formatters/urls'
 
 export type RepositoryValidationField = keyof Repository
 export type RepositoryListValidationField = RepositoryValidationField | 'repositories'
@@ -35,15 +36,6 @@ const isPositiveInteger = (value: unknown): value is number =>
 
 const isNonNegativeInteger = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0
-
-const isValidHttpUrl = (value: string): boolean => {
-  try {
-    const parsed = new URL(value)
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
-  } catch {
-    return false
-  }
-}
 
 export const validateRepository = (value: unknown): RepositoryValidationResult => {
   const issues: RepositoryValidationIssue[] = []
@@ -99,7 +91,7 @@ export const validateRepository = (value: unknown): RepositoryValidationResult =
     })
   }
 
-  if (!isNonEmptyString(value.htmlUrl) || !isValidHttpUrl(value.htmlUrl)) {
+  if (!isNonEmptyString(value.htmlUrl) || !isHttpUrl(value.htmlUrl)) {
     issues.push({
       field: 'htmlUrl',
       message: 'HTML URL is required and must be a valid http(s) URL',
