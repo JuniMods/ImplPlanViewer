@@ -7,7 +7,8 @@ import ErrorBoundary from '../components/common/ErrorBoundary.vue'
 import { PlanFilters, PlanGrid, PlanSearch } from '../components/plan'
 import { RepositoryCard, RepositorySelector, RepositoryStats } from '../components/repository'
 import { useFiltersStore, usePlansStore, useRepositoriesStore } from '../stores'
-import type { PlanMetadata, Repository } from '../types'
+import type { PlanMetadata } from '../types'
+import { getPlanLocation, getRepositoryNotFoundMessage } from '../utils'
 
 const route = useRoute()
 const repositoriesStore = useRepositoriesStore()
@@ -28,25 +29,11 @@ const selectionError = ref<string | null>(null)
 const normalizeString = (value: unknown): string =>
   typeof value === 'string' || typeof value === 'number' ? String(value).trim() : ''
 
-const resolveRepository = (value: string): Repository | null => {
-  const normalized = value.trim()
-  if (!normalized) {
-    return null
-  }
-
-  return (
-    repositoriesStore.all.find((repository) => repository.fullName === normalized) ??
-    repositoriesStore.all.find((repository) => repository.id.toString() === normalized) ??
-    repositoriesStore.all.find((repository) => repository.name === normalized) ??
-    null
-  )
-}
-
 const selectRepository = (value: string): void => {
-  const repository = resolveRepository(value)
+  const repository = repositoriesStore.resolve(value)
 
   if (!repository) {
-    selectionError.value = value.trim().length > 0 ? `Repository "${value}" not found.` : null
+    selectionError.value = value.trim().length > 0 ? getRepositoryNotFoundMessage(value) : null
     return
   }
 
@@ -104,6 +91,7 @@ const emptyMessage = computed(() =>
 watch(
   currentRepository,
   (repository) => {
+    selectionError.value = null
     selectedRepository.value = repository?.fullName ?? ''
     if (repository && plansStore.currentRepository !== repository.fullName) {
       plansStore.selectRepository(repository.fullName)
@@ -113,19 +101,24 @@ watch(
 )
 
 watch(
-  () => route.params.repoId,
-  (repoId) => {
-    if (typeof repoId !== 'string' || repoId.trim().length === 0) {
-      return
-    }
-
-    const repository = resolveRepository(repoId)
-    if (repository) {
-      selectRepository(repository.fullName)
+  () =>
+    route.params.owner && route.params.repo ? `${route.params.owner}/${route.params.repo}` : null,
+  (fullName) => {
+    if (fullName) {
+      selectRepository(fullName)
     }
   },
   { immediate: true }
 )
+
+const planLinks = computed(() => {
+  const repository = currentRepository.value
+  const plans = currentPlans.value
+  return new Map(
+    repository ? plans.map((plan) => [plan, getPlanLocation(repository, plans, plan)]) : []
+  )
+})
+const getPlanLink = (plan: PlanMetadata) => planLinks.value.get(plan) ?? null
 </script>
 
 <template>
@@ -170,6 +163,7 @@ watch(
         <div class="home-view__results">
           <PlanGrid
             :plans="filteredPlans"
+            :get-plan-link="getPlanLink"
             :empty-message="emptyMessage"
             :show-clear-filters="hasActiveFilters"
             @clear-filters="filtersStore.clearFilters()"

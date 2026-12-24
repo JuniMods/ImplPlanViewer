@@ -2,17 +2,20 @@ import {
   createMemoryHistory,
   createRouter,
   createWebHistory,
+  type RouteLocationNamedRaw,
   type RouteLocationNormalized,
   type RouteRecordRaw,
   type RouterHistory,
 } from 'vue-router'
 
 import { usePlansStore, useRepositoriesStore } from '../stores'
-import type { PlanMetadata } from '../types'
+import type { PlanMetadata, Repository } from '../types'
+import { getPlanLocation, getRepositoryLocation } from '../utils'
+import ErrorView from '../views/ErrorView.vue'
+import { recoverFromMissingChunks } from './chunkRecovery'
 
 const HomeView = () => import('../views/HomeView.vue')
 const PlanDetailView = () => import('../views/PlanDetailView.vue')
-const ErrorView = () => import('../views/ErrorView.vue')
 const NotFoundView = () => import('../views/NotFoundView.vue')
 
 const APP_TITLE = 'Implementation Plan Viewer'
@@ -25,20 +28,26 @@ const routes: RouteRecordRaw[] = [
     meta: { title: APP_TITLE },
   },
   {
+    // Old links (`/:repoId`). The guard redirects them to `repository`.
     path: '/:repoId',
-    name: 'repository',
-    component: HomeView,
-    meta: { title: 'Plans - :repoId' },
+    name: 'legacy-repository',
+    component: NotFoundView,
   },
   {
-    path: '/:repoId/:planId',
+    // Old plan links (`/:repoId/:planId`) also match here. The guard redirects them to `plan-detail`.
+    path: '/:owner/:repo',
+    name: 'repository',
+    component: HomeView,
+  },
+  {
+    path: '/:owner/:repo/:planId',
     name: 'plan-detail',
     component: PlanDetailView,
-    meta: { title: 'Plan :planId - :repoId' },
   },
   {
     path: '/error',
     name: 'error',
+    // Loaded with the app: it has to work when other view files are missing.
     component: ErrorView,
     meta: { title: 'Error' },
   },
@@ -54,80 +63,66 @@ const routes: RouteRecordRaw[] = [
   },
 ]
 
-const normalizeParam = (value: unknown): string => {
-  if (Array.isArray(value)) {
-    return normalizeParam(value[0])
-  }
-
-  if (typeof value === 'string' || typeof value === 'number') {
-    return String(value).trim()
-  }
-
-  return ''
+interface RouteTarget {
+  repository: Repository
+  plan: PlanMetadata | null
+  location: RouteLocationNamedRaw
 }
 
-const normalizePlanId = (value: unknown): string => normalizeParam(value).replace(/^#/u, '').trim()
-
-const resolveRepository = (repoId: string) => {
-  const repositoriesStore = useRepositoriesStore()
-  const lowered = repoId.toLowerCase()
-
-  return (
-    repositoriesStore.repoById(Number.isNaN(Number(repoId)) ? -1 : Number(repoId)) ??
-    repositoriesStore.all.find((repository) => repository.id.toString() === repoId) ??
-    repositoriesStore.all.find((repository) => repository.name.toLowerCase() === lowered) ??
-    repositoriesStore.all.find((repository) => repository.fullName.toLowerCase() === lowered) ??
-    repositoriesStore.all.find((repository) =>
-      repository.fullName.toLowerCase().endsWith(`/${lowered}`)
-    ) ??
-    null
-  )
+const getParam = (route: RouteLocationNormalized, name: string): string => {
+  const value = route.params[name]
+  return typeof value === 'string' ? value : ''
 }
 
-const resolvePlan = (plans: PlanMetadata[], planId: string): PlanMetadata | null => {
-  const normalizedTarget = normalizePlanId(planId)
-  if (!normalizedTarget) {
-    return null
-  }
-
-  const numericTarget = /^\d+$/u.test(normalizedTarget) ? Number(normalizedTarget) : null
-
-  for (const plan of plans) {
-    const record = plan as PlanMetadata & Record<string, unknown>
-    const identifiers = [record.id, record.planId, record.number]
-
-    for (const identifier of identifiers) {
-      const normalized = normalizePlanId(identifier)
-      if (!normalized) {
-        continue
-      }
-
-      if (normalized === normalizedTarget) {
-        return plan
-      }
-
-      if (
-        numericTarget !== null &&
-        /^\d+$/u.test(normalized) &&
-        Number(normalized) === numericTarget
-      ) {
-        return plan
-      }
-    }
-  }
-
-  return null
+const resolveRepositoryTarget = (value: string): RouteTarget | null => {
+  const repository = useRepositoriesStore().resolve(value)
+  return repository ? { repository, plan: null, location: getRepositoryLocation(repository) } : null
 }
 
-const resolveTitle = (to: RouteLocationNormalized): string => {
-  const template = typeof to.meta.title === 'string' ? to.meta.title : APP_TITLE
+const resolvePlanTarget = (repositoryValue: string, planId: string): RouteTarget | null => {
+  const plansStore = usePlansStore()
+  const repository = useRepositoriesStore().resolve(repositoryValue)
+  const plan = repository ? plansStore.resolve(repository.fullName, planId) : null
+  const location =
+    repository && plan
+      ? getPlanLocation(repository, plansStore.plansByRepository(repository.fullName), plan)
+      : null
 
-  const resolved = template.replace(/:([a-zA-Z][\w-]*)/gu, (_match, key: string) => {
-    const value = normalizeParam(to.params[key])
-    return value || key
-  })
+  return repository && plan && location ? { repository, plan, location } : null
+}
 
-  return resolved.trim() || APP_TITLE
+/** Finds the repository and plan of a route, including links in the old format. */
+const resolveTarget = (route: RouteLocationNormalized): RouteTarget | null => {
+  const owner = getParam(route, 'owner')
+  const repo = getParam(route, 'repo')
+
+  switch (route.name) {
+    case 'legacy-repository':
+      return resolveRepositoryTarget(getParam(route, 'repoId'))
+    case 'repository':
+      return resolveRepositoryTarget(`${owner}/${repo}`) ?? resolvePlanTarget(owner, repo)
+    case 'plan-detail':
+      return resolvePlanTarget(`${owner}/${repo}`, getParam(route, 'planId'))
+    default:
+      return null
+  }
+}
+
+const DATA_ROUTES = new Set<unknown>(['legacy-repository', 'repository', 'plan-detail'])
+
+const resolveTitle = (route: RouteLocationNormalized): string => {
+  const target = resolveTarget(route)
+
+  if (!target) {
+    return typeof route.meta.title === 'string' ? route.meta.title : APP_TITLE
+  }
+
+  const { repository, plan } = target
+  const planTitle = (plan as { title?: unknown } | null)?.title
+
+  return plan
+    ? `${typeof planTitle === 'string' && planTitle.trim() ? planTitle.trim() : 'Untitled plan'} – ${repository.fullName}`
+    : `${repository.fullName} – ${APP_TITLE}`
 }
 
 const createDefaultHistory = (): RouterHistory =>
@@ -142,43 +137,42 @@ export const createAppRouter = (history: RouterHistory = createDefaultHistory())
   })
 
   router.beforeEach((to) => {
-    const repoParam = normalizeParam(to.params.repoId)
-
-    let repositoryFullName = ''
-
-    if (repoParam) {
-      const repository = resolveRepository(repoParam)
-
-      if (!repository) {
-        return { name: 'not-found' }
-      }
-
-      repositoryFullName = repository.fullName
+    if (!DATA_ROUTES.has(to.name)) {
+      return true
     }
 
-    const planParam = normalizeParam(to.params.planId)
+    const target = resolveTarget(to)
 
-    if (planParam && repositoryFullName) {
-      const plansStore = usePlansStore()
-      const plans = plansStore.byRepository[repositoryFullName] ?? []
+    if (!target) {
+      return { name: 'not-found' }
+    }
 
-      if (!resolvePlan(plans, planParam)) {
-        return { name: 'not-found' }
-      }
+    // One address per plan: old links and other spellings lead to the canonical path.
+    return router.resolve(target.location).path === to.path
+      ? true
+      : { ...target.location, query: to.query, hash: to.hash }
+  })
+
+  router.afterEach((to, from, failure) => {
+    if (failure) {
+      return
     }
 
     if (typeof document !== 'undefined') {
       document.title = resolveTitle(to)
     }
 
-    return true
-  })
+    // The browser has already scrolled to the section of an in-page link.
+    if (to.hash && to.path === from.path) {
+      return
+    }
 
-  router.afterEach(() => {
     if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
       window.scrollTo(0, 0)
     }
   })
+
+  recoverFromMissingChunks(router)
 
   return router
 }

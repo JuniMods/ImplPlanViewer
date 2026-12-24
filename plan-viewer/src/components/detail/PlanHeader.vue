@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 
 import type { PlanMetadata, Repository } from '../../types'
-import { isHttpUrl } from '../../utils'
+import { getRepositoryLocation, isHttpUrl } from '../../utils'
 import PlanBadge from '../plan/PlanBadge.vue'
 
 const props = defineProps<{
@@ -97,7 +98,12 @@ const copyLink = async (): Promise<void> => {
 <template>
   <header class="plan-header" data-testid="plan-header">
     <div class="plan-header__top-row">
-      <a class="plan-header__back-link" href="/" data-testid="plan-header-back">← Back to Index</a>
+      <RouterLink
+        class="plan-header__back-link"
+        :to="getRepositoryLocation(repository)"
+        data-testid="plan-header-back"
+        >← Back to Index</RouterLink
+      >
 
       <div class="plan-header__actions">
         <button

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { RouterLink, type RouteLocationRaw } from 'vue-router'
 
 import type { PlanMetadata } from '../../types'
 import { formatDate, getTypeBadgeStyle, truncateText } from '../../utils'
@@ -8,16 +9,14 @@ import PlanBadge from './PlanBadge.vue'
 const props = withDefaults(
   defineProps<{
     plan: PlanMetadata
+    to?: RouteLocationRaw | null
     compact?: boolean
   }>(),
   {
+    to: null,
     compact: false,
   }
 )
-
-const emit = defineEmits<{
-  click: []
-}>()
 
 const planRecord = computed<Record<string, unknown>>(
   () => props.plan as unknown as Record<string, unknown>
@@ -112,35 +111,25 @@ const completion = computed(() => {
 })
 
 const typeColorClass = computed(() => `plan-card--${getTypeBadgeStyle(props.plan.type).color}`)
-
-const onClick = () => emit('click')
-
-const onKeydown = (event: KeyboardEvent) => {
-  if (event.key !== 'Enter' && event.key !== ' ') {
-    return
-  }
-
-  event.preventDefault()
-  onClick()
-}
 </script>
 
 <template>
   <article
     class="plan-card"
-    :class="[typeColorClass, { 'plan-card--compact': compact }]"
+    :class="[typeColorClass, { 'plan-card--compact': compact, 'plan-card--linked': to }]"
     data-testid="plan-card"
-    role="button"
-    tabindex="0"
-    @click="onClick"
-    @keydown="onKeydown"
   >
     <header class="plan-card__header">
       <p class="plan-card__number">{{ numberText }}</p>
       <PlanBadge kind="type" :value="plan.type" />
     </header>
 
-    <h3 class="plan-card__title">{{ title }}</h3>
+    <h3 class="plan-card__title">
+      <RouterLink v-if="to" :to="to" class="plan-card__link" data-testid="plan-card-link">{{
+        title
+      }}</RouterLink>
+      <template v-else>{{ title }}</template>
+    </h3>
     <p class="plan-card__objective">{{ objective }}</p>
 
     <div class="plan-card__badges">
@@ -171,8 +160,8 @@ const onKeydown = (event: KeyboardEvent) => {
   background: var(--color-white);
   display: grid;
   gap: var(--space-3);
+  position: relative;
   text-align: left;
-  cursor: pointer;
   box-shadow: var(--shadow-sm);
   transition:
     box-shadow calc(var(--transition-normal) * 1ms) var(--ease-out),
@@ -180,14 +169,32 @@ const onKeydown = (event: KeyboardEvent) => {
     transform calc(var(--transition-normal) * 1ms) var(--ease-out);
 }
 
-.plan-card:hover,
-.plan-card:focus-visible {
+.plan-card--linked:hover,
+.plan-card--linked:focus-within {
   box-shadow: var(--shadow-md);
   border-color: var(--color-gray-300);
   transform: translateY(-2px);
 }
 
-.plan-card:focus-visible {
+.plan-card__link {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Stretches the title link over the whole card. */
+.plan-card__link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-md);
+}
+
+.plan-card__link:focus-visible {
+  box-shadow: none;
+  outline: none;
+}
+
+.plan-card__link:focus-visible::after {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
@@ -323,7 +330,8 @@ const onKeydown = (event: KeyboardEvent) => {
     transition: none;
   }
 
-  .plan-card:hover {
+  .plan-card--linked:hover,
+  .plan-card--linked:focus-within {
     transform: none;
   }
 

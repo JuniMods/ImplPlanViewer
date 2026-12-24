@@ -133,7 +133,7 @@ describe('navigation integration', () => {
     const { html, route } = await renderRoute('/alpha')
 
     expect(route.name).toBe('repository')
-    expect(globalScope.document?.title).toBe('Plans - alpha')
+    expect(globalScope.document?.title).toBe('JuniMods/Alpha – Implementation Plan Viewer')
     expect(html).toContain('data-testid="home-view"')
     expect(html).toContain('data-testid="plan-grid"')
     expect(html).toContain('Navigation integration plan')
@@ -143,7 +143,7 @@ describe('navigation integration', () => {
     const { html, route } = await renderRoute('/alpha/42')
 
     expect(route.name).toBe('plan-detail')
-    expect(globalScope.document?.title).toBe('Plan 42 - alpha')
+    expect(globalScope.document?.title).toBe('Navigation integration plan – JuniMods/Alpha')
     expect(globalScope.window?.scrollTo).toHaveBeenCalledWith(0, 0)
     expect(html).toContain('data-testid="plan-detail-view"')
     expect(html).toContain('data-testid="plan-header"')
@@ -156,5 +156,16 @@ describe('navigation integration', () => {
     expect(route.path).toBe('/404')
     expect(globalScope.document?.title).toBe('Not Found')
     expect(html).toContain('data-testid="not-found-view"')
+  })
+
+  it('leads from a plan card to the plan it shows', async () => {
+    const { html } = await renderRoute('/')
+    const href = html.match(/<a href="([^"]*)"[^>]*data-testid="plan-card-link"/u)?.[1]
+
+    expect(href).toBe('/JuniMods/Alpha/042')
+
+    const detail = await renderRoute(href ?? '')
+    expect(detail.route.name).toBe('plan-detail')
+    expect(detail.html).toContain('Implementation Plan: Navigation integration plan')
   })
 })

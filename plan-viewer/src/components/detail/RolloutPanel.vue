@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onServerPrefetch, ref, watch } from 'vue'
+import { computed } from 'vue'
 
-import { useMarkdown } from '../../composables'
+import { useMarkdown, useMarkdownHtml } from '../../composables'
 
 const props = withDefaults(
   defineProps<{
@@ -14,9 +14,6 @@ const props = withDefaults(
 
 const { render } = useMarkdown()
 
-const rolloutHtml = ref('')
-const renderError = ref<Error | null>(null)
-
 const normalizedPlan = computed(() => props.plan.trim())
 const hasPlan = computed(() => normalizedPlan.value.length > 0)
 
@@ -24,30 +21,7 @@ const fallbackMessage = computed(() =>
   hasPlan.value ? normalizedPlan.value : 'No rollout plan provided yet.'
 )
 
-const renderPlan = async (): Promise<void> => {
-  rolloutHtml.value = ''
-  renderError.value = null
-
-  if (!hasPlan.value) {
-    return
-  }
-
-  try {
-    rolloutHtml.value = await render(normalizedPlan.value)
-  } catch (error: unknown) {
-    renderError.value = error instanceof Error ? error : new Error('Failed to render markdown')
-  }
-}
-
-watch(
-  normalizedPlan,
-  () => {
-    void renderPlan()
-  },
-  { immediate: true }
-)
-
-onServerPrefetch(renderPlan)
+const { html: rolloutHtml, error: renderError } = useMarkdownHtml(render, normalizedPlan)
 </script>
 
 <template>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onServerPrefetch, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 
-import { useMarkdown } from '../../composables'
+import { useMarkdown, useMarkdownHtml } from '../../composables'
 import type { ProposedChange } from '../../types'
 
 const props = defineProps<{
@@ -19,42 +19,10 @@ const normalizedWhat = computed(() => props.change.what.trim())
 const normalizedWhy = computed(() => props.change.why.trim())
 const normalizedHow = computed(() => props.change.how.trim())
 
-const whatHtml = ref('')
-const whyHtml = ref('')
-const howHtml = ref('')
-const renderError = ref<Error | null>(null)
+const { html: whatHtml, error: whatError } = useMarkdownHtml(render, normalizedWhat)
+const { html: whyHtml, error: whyError } = useMarkdownHtml(render, normalizedWhy)
+const { html: howHtml, error: howError } = useMarkdownHtml(render, normalizedHow)
 const isOpen = ref(props.index === 0)
-
-const renderSections = async (): Promise<void> => {
-  whatHtml.value = ''
-  whyHtml.value = ''
-  howHtml.value = ''
-  renderError.value = null
-
-  try {
-    if (normalizedWhat.value.length > 0) {
-      whatHtml.value = await render(normalizedWhat.value)
-    }
-
-    if (normalizedWhy.value.length > 0) {
-      whyHtml.value = await render(normalizedWhy.value)
-    }
-
-    if (normalizedHow.value.length > 0) {
-      howHtml.value = await render(normalizedHow.value)
-    }
-  } catch (error: unknown) {
-    renderError.value = error instanceof Error ? error : new Error('Failed to render markdown')
-  }
-}
-
-watch(
-  [normalizedWhat, normalizedWhy, normalizedHow],
-  () => {
-    void renderSections()
-  },
-  { immediate: true }
-)
 
 watch(
   () => props.index,
@@ -69,8 +37,6 @@ const onToggle = (event: Event): void => {
     isOpen.value = details.open
   }
 }
-
-onServerPrefetch(renderSections)
 </script>
 
 <template>
@@ -86,7 +52,7 @@ onServerPrefetch(renderSections)
           <h3 class="ai-intent-card__label">What</h3>
           <!-- eslint-disable vue/no-v-html -->
           <div
-            v-if="whatHtml && !renderError"
+            v-if="whatHtml && !whatError"
             class="ai-intent-card__panel-body ai-intent-card__markdown"
             data-testid="ai-intent-what-content"
             v-html="whatHtml"
@@ -101,7 +67,7 @@ onServerPrefetch(renderSections)
           <h3 class="ai-intent-card__label">Why</h3>
           <!-- eslint-disable vue/no-v-html -->
           <div
-            v-if="whyHtml && !renderError"
+            v-if="whyHtml && !whyError"
             class="ai-intent-card__panel-body ai-intent-card__markdown"
             data-testid="ai-intent-why-content"
             v-html="whyHtml"
@@ -116,7 +82,7 @@ onServerPrefetch(renderSections)
           <h3 class="ai-intent-card__label">How</h3>
           <!-- eslint-disable vue/no-v-html -->
           <div
-            v-if="howHtml && !renderError"
+            v-if="howHtml && !howError"
             class="ai-intent-card__panel-body ai-intent-card__markdown"
             data-testid="ai-intent-how-content"
             v-html="howHtml"

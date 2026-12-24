@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import type { RouteLocationRaw } from 'vue-router'
 
 import type { PlanMetadata } from '../../types'
 import EmptyState from './EmptyState.vue'
@@ -8,11 +9,13 @@ import PlanCard from './PlanCard.vue'
 const props = withDefaults(
   defineProps<{
     plans: PlanMetadata[]
+    getPlanLink?: (plan: PlanMetadata) => RouteLocationRaw | null
     compact?: boolean
     emptyMessage?: string
     showClearFilters?: boolean
   }>(),
   {
+    getPlanLink: () => null,
     compact: false,
     emptyMessage: '',
     showClearFilters: false,
@@ -20,7 +23,6 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{
-  select: [plan: PlanMetadata]
   'clear-filters': []
 }>()
 
@@ -28,8 +30,12 @@ const hasPlans = computed(() => props.plans.length > 0)
 
 const getPlanKey = (plan: PlanMetadata, index: number): string => {
   const candidate = plan as unknown as Record<string, unknown>
-  const number = candidate.number
-  const title = candidate.title
+  const { id, number, title } = candidate
+
+  // Plan numbers can be missing or duplicated, IDs are unique.
+  if (typeof id === 'string' && id.trim()) {
+    return id
+  }
 
   if (typeof number === 'number' || typeof number === 'string') {
     return String(number)
@@ -42,10 +48,6 @@ const getPlanKey = (plan: PlanMetadata, index: number): string => {
   return `plan-${index}`
 }
 
-const onPlanClick = (plan: PlanMetadata): void => {
-  emit('select', plan)
-}
-
 const onClearFilters = (): void => {
   emit('clear-filters')
 }
@@ -55,7 +57,7 @@ const onClearFilters = (): void => {
   <section class="plan-grid" data-testid="plan-grid">
     <ul v-if="hasPlans" class="plan-grid__list" role="list">
       <li v-for="(plan, index) in plans" :key="getPlanKey(plan, index)" class="plan-grid__item">
-        <PlanCard :plan="plan" :compact="compact" @click="onPlanClick(plan)" />
+        <PlanCard :plan="plan" :to="getPlanLink(plan)" :compact="compact" />
       </li>
     </ul>
     <EmptyState

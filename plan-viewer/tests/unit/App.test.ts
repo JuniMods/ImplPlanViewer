@@ -2,11 +2,14 @@
 import { createPinia } from 'pinia'
 import { createSSRApp, defineComponent, type Component } from 'vue'
 import { renderToString } from 'vue/server-renderer'
+import { createMemoryHistory } from 'vue-router'
 import { describe, expect, it, vi } from 'vitest'
 
 import App from '../../src/App.vue'
+import { createAppRouter } from '../../src/router'
 
-vi.mock('vue-router', () => ({
+vi.mock('vue-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('vue-router')>()),
   RouterView: defineComponent({
     name: 'RouterViewStub',
     template: '<div data-testid="router-view" />',
@@ -16,6 +19,7 @@ vi.mock('vue-router', () => ({
 const renderApp = async (rootComponent: Component) => {
   const app = createSSRApp(rootComponent)
   app.use(createPinia())
+  app.use(createAppRouter(createMemoryHistory()))
   return renderToString(app)
 }
 

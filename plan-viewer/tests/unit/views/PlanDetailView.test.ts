@@ -1,27 +1,9 @@
-import { createPinia } from 'pinia'
-import { createSSRApp, defineComponent } from 'vue'
-import { renderToString } from 'vue/server-renderer'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { usePlansStore, useRepositoriesStore } from '../../../src/stores'
 import { PlanType, Priority, type PlanMetadata, type Repository } from '../../../src/types'
 import PlanDetailView from '../../../src/views/PlanDetailView.vue'
-
-const mockedRoute = {
-  params: {} as Record<string, string | undefined>,
-  query: {},
-}
-
-const pushSpy = vi.fn()
-
-vi.mock('vue-router', async () => {
-  const actual = await vi.importActual<typeof import('vue-router')>('vue-router')
-  return {
-    ...actual,
-    useRoute: () => mockedRoute,
-    useRouter: () => ({ push: pushSpy }),
-  }
-})
+import { renderWithRouter } from '../../support/renderWithRouter'
 
 type PlanDetailTestPlan = PlanMetadata & {
   id?: string
@@ -102,46 +84,37 @@ const plansByRepository: Record<string, PlanDetailTestPlan[]> = {
   ],
 }
 
-const renderPlanDetailView = async (configure?: () => void): Promise<string> => {
-  const root = defineComponent({
-    components: { PlanDetailView },
-    setup() {
-      const repositoriesStore = useRepositoriesStore()
-      const plansStore = usePlansStore()
+const otherRepository: Repository = {
+  ...repository,
+  id: 12,
+  name: 'Other',
+  fullName: 'JuniMods/Other',
+}
 
-      repositoriesStore.$patch({
-        all: [repository],
-        current: repository,
+const renderPlanDetailView = async (path: string): Promise<string> => {
+  const { html } = await renderWithRouter(PlanDetailView, {
+    path,
+    seed: () => {
+      useRepositoriesStore().$patch({
+        all: [otherRepository, repository],
+        current: otherRepository,
         loading: false,
         error: null,
       })
-
-      plansStore.$patch({
-        byRepository: plansByRepository,
-        currentRepository: repository.fullName,
+      usePlansStore().$patch({
+        byRepository: { ...plansByRepository, [otherRepository.fullName]: [] },
+        currentRepository: otherRepository.fullName,
         loading: false,
         error: null,
       })
-
-      configure?.()
-      return {}
     },
-    template: '<PlanDetailView />',
   })
-
-  const app = createSSRApp(root)
-  app.use(createPinia())
-  return renderToString(app)
+  return html
 }
 
 describe('PlanDetailView', () => {
-  beforeEach(() => {
-    mockedRoute.params = { repoId: '11', planId: '67' }
-    pushSpy.mockReset()
-  })
-
   it('renders full plan detail layout with parsed markdown sections', async () => {
-    const html = await renderPlanDetailView()
+    const html = await renderPlanDetailView('/JuniMods/ImplPlanViewer/67')
 
     expect(html).toContain('data-testid="plan-detail-view"')
     expect(html).toContain('data-testid="error-boundary"')
@@ -160,11 +133,19 @@ describe('PlanDetailView', () => {
   })
 
   it('renders a not-found state for invalid route params', async () => {
-    mockedRoute.params = { repoId: '11', planId: '999' }
-
-    const html = await renderPlanDetailView()
+    const html = await renderPlanDetailView('/JuniMods/ImplPlanViewer/999')
 
     expect(html).toContain('data-testid="plan-detail-not-found"')
     expect(html).not.toContain('data-testid="plan-header"')
+  })
+
+  it('selects the repository of a deep link and links back to it', async () => {
+    const html = await renderPlanDetailView('/JuniMods/ImplPlanViewer/67')
+
+    expect(useRepositoriesStore().current?.fullName).toBe('JuniMods/ImplPlanViewer')
+    expect(usePlansStore().currentRepository).toBe('JuniMods/ImplPlanViewer')
+    expect(html).toMatch(/href="\/ImplPlanViewer\/JuniMods\/ImplPlanViewer"[^>]*plan-header-back/u)
+    expect(html).toContain('Plan 1 of 2')
+    expect(html).toContain('href="/ImplPlanViewer/JuniMods/ImplPlanViewer/68"')
   })
 })

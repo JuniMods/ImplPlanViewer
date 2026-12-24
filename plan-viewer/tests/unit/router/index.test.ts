@@ -8,8 +8,10 @@ import { PlanType, Priority, type PlanMetadata, type Repository } from '../../..
 
 type RouterTestPlan = PlanMetadata & {
   id?: string
+  repository?: string
   planId?: string
   number?: number
+  title?: string
 }
 
 type WindowLike = {
@@ -41,6 +43,14 @@ const repositories: Repository[] = [
     updatedAt: '2026-01-01T00:00:00.000Z',
   },
 ]
+const alpha = repositories[0] as Repository
+
+const openPath = async (path: string) => {
+  const router = createAppRouter(createMemoryHistory('/ImplPlanViewer/'))
+  await router.push(path)
+  await router.isReady()
+  return router
+}
 
 const plansByRepository: Record<string, RouterTestPlan[]> = {
   'JuniMods/Alpha': [
@@ -48,8 +58,10 @@ const plansByRepository: Record<string, RouterTestPlan[]> = {
       type: PlanType.FEATURE,
       priority: Priority.HIGH,
       scope: 'frontend',
-      id: '42',
+      id: 'JuniMods/Alpha-042_router',
+      repository: 'JuniMods/Alpha',
       number: 42,
+      title: 'Router plan',
     },
   ],
 }
@@ -102,7 +114,7 @@ describe('router configuration', () => {
     await router.isReady()
 
     expect(router.currentRoute.value.name).toBe('repository')
-    expect(globalScope.document?.title).toBe('Plans - 1')
+    expect(globalScope.document?.title).toBe('JuniMods/Alpha – Implementation Plan Viewer')
     expect(globalScope.window?.scrollTo).toHaveBeenCalledWith(0, 0)
   })
 
@@ -134,6 +146,51 @@ describe('router configuration', () => {
     await router.isReady()
 
     expect(router.currentRoute.value.name).toBe('plan-detail')
-    expect(globalScope.document?.title).toBe('Plan 42 - 1')
+    expect(globalScope.document?.title).toBe('Router plan – JuniMods/Alpha')
+  })
+
+  it.each([
+    ['/JuniMods/Alpha', '/JuniMods/Alpha'],
+    ['/junimods/ALPHA', '/JuniMods/Alpha'],
+    ['/alpha', '/JuniMods/Alpha'],
+    ['/JuniMods%2FAlpha', '/JuniMods/Alpha'],
+    ['/JuniMods/Alpha/42', '/JuniMods/Alpha/042'],
+    ['/JuniMods/Alpha/042_router', '/JuniMods/Alpha/042'],
+    ['/1/42', '/JuniMods/Alpha/042'],
+    ['/1/JuniMods%2FAlpha-042_router', '/JuniMods/Alpha/042'],
+    ['/JuniMods%2FAlpha/42', '/JuniMods/Alpha/042'],
+    ['/alpha?type=feature#plans', '/JuniMods/Alpha?type=feature#plans'],
+  ])('leads %s to the canonical address %s', async (path, expected) => {
+    const router = await openPath(path)
+
+    expect(router.currentRoute.value.fullPath).toBe(expected)
+  })
+
+  it('rejects an ambiguous short repository name instead of picking one', async () => {
+    useRepositoriesStore().$patch({
+      all: [alpha, { ...alpha, id: 2, fullName: 'Other/Alpha' }],
+    })
+
+    expect((await openPath('/alpha')).currentRoute.value.name).toBe('not-found')
+    expect((await openPath('/other/alpha')).currentRoute.value.path).toBe('/Other/Alpha')
+  })
+
+  it('keeps the scroll position for links to a section of the shown page', async () => {
+    const router = await openPath('/JuniMods/Alpha/042')
+    await router.push('/JuniMods/Alpha/042#plan-notes')
+    expect(globalScope.window?.scrollTo).toHaveBeenCalledOnce()
+
+    await router.push('/JuniMods/Alpha')
+    expect(globalScope.window?.scrollTo).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps the title of the shown page when a navigation fails', async () => {
+    const router = await openPath('/JuniMods/Alpha')
+    router.beforeResolve(() => false)
+
+    await router.push('/JuniMods/Alpha/42')
+
+    expect(router.currentRoute.value.name).toBe('repository')
+    expect(globalScope.document?.title).toBe('JuniMods/Alpha – Implementation Plan Viewer')
   })
 })

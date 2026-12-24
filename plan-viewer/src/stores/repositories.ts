@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 
 import type { RepositoriesManifest, Repository } from '../types'
-import { assertValidRepositoriesManifest } from '../utils'
+import { assertValidRepositoriesManifest, findRepository } from '../utils'
 
 interface RepositoriesState {
   all: Repository[]
@@ -28,6 +28,12 @@ export const useRepositoriesStore = defineStore('repositories', {
       (state) =>
       (id: Repository['id']): Repository | undefined =>
         state.all.find((repository) => repository.id === id),
+
+    /** Shared lookup for routes, selectors and views: ID, full name or unique short name. */
+    resolve:
+      (state) =>
+      (value: string): Repository | null =>
+        findRepository(state.all, value),
 
     sortedByPlanCount: (state): Repository[] =>
       [...state.all].sort(

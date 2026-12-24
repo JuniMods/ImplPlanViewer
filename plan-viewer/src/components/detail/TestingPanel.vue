@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onServerPrefetch, ref, watch } from 'vue'
+import { computed } from 'vue'
 
-import { useMarkdown } from '../../composables'
+import { useMarkdown, useMarkdownHtml } from '../../composables'
 
 const props = withDefaults(
   defineProps<{
@@ -14,9 +14,6 @@ const props = withDefaults(
 
 const { render } = useMarkdown()
 
-const strategyHtml = ref('')
-const renderError = ref<Error | null>(null)
-
 const normalizedStrategy = computed(() => props.strategy.trim())
 const hasStrategy = computed(() => normalizedStrategy.value.length > 0)
 
@@ -24,30 +21,7 @@ const fallbackMessage = computed(() =>
   hasStrategy.value ? normalizedStrategy.value : 'No testing strategy provided yet.'
 )
 
-const renderStrategy = async (): Promise<void> => {
-  strategyHtml.value = ''
-  renderError.value = null
-
-  if (!hasStrategy.value) {
-    return
-  }
-
-  try {
-    strategyHtml.value = await render(normalizedStrategy.value)
-  } catch (error: unknown) {
-    renderError.value = error instanceof Error ? error : new Error('Failed to render markdown')
-  }
-}
-
-watch(
-  normalizedStrategy,
-  () => {
-    void renderStrategy()
-  },
-  { immediate: true }
-)
-
-onServerPrefetch(renderStrategy)
+const { html: strategyHtml, error: renderError } = useMarkdownHtml(render, normalizedStrategy)
 </script>
 
 <template>

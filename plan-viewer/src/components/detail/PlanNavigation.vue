@@ -1,117 +1,62 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { RouterLink, type RouteLocationRaw } from 'vue-router'
 
-import type { PlanMetadata } from '../../types'
+import type { PlanMetadata, Repository } from '../../types'
+import { getPlanLocation } from '../../utils'
 
-interface NavigationPlan {
-  id: string
+interface NavigationTarget {
   title: string
+  to: RouteLocationRaw
 }
 
-const props = withDefaults(
-  defineProps<{
-    plans: PlanMetadata[]
-    currentPlanId: string | number
-    basePath?: string
-  }>(),
-  {
-    basePath: '',
-  }
-)
+const props = defineProps<{
+  repository: Repository
+  plans: PlanMetadata[]
+  /** Position of the shown plan in `plans`, -1 if it is not part of the list. */
+  currentIndex: number
+}>()
 
-const currentId = computed(() => String(props.currentPlanId).trim())
-
-const normalizedBasePath = computed(() => props.basePath.trim().replace(/\/+$/u, ''))
-
-const getField = (plan: PlanMetadata, keys: string[]): string => {
-  const record = plan as unknown as Record<string, unknown>
-
-  for (const key of keys) {
-    const value = record[key]
-
-    if (typeof value === 'string') {
-      const normalized = value.trim()
-      if (normalized.length > 0) {
-        return normalized
-      }
-    }
-
-    if (typeof value === 'number' && Number.isFinite(value)) {
-      return String(value)
-    }
-  }
-
-  return ''
+const getTitle = (plan: PlanMetadata): string => {
+  const title = (plan as PlanMetadata & { title?: unknown }).title
+  return typeof title === 'string' && title.trim() ? title.trim() : 'Untitled plan'
 }
 
-const navigationPlans = computed<NavigationPlan[]>(() =>
-  props.plans
-    .map((plan) => {
-      const id = getField(plan, ['id', 'planId', 'number'])
+const getTarget = (index: number): NavigationTarget | null => {
+  const plan = props.currentIndex < 0 ? undefined : props.plans[index]
+  const to = plan ? getPlanLocation(props.repository, props.plans, plan) : null
+  return plan && to ? { title: getTitle(plan), to } : null
+}
 
-      if (!id) {
-        return null
-      }
-
-      const title = getField(plan, ['title', 'name']) || `Plan ${id}`
-      return { id, title }
-    })
-    .filter((plan): plan is NavigationPlan => plan !== null)
-)
-
-const currentIndex = computed(() =>
-  navigationPlans.value.findIndex((plan) => plan.id === currentId.value)
-)
-
-const previousPlan = computed(() => {
-  if (currentIndex.value <= 0) {
-    return null
-  }
-
-  return navigationPlans.value[currentIndex.value - 1] ?? null
-})
-
-const nextPlan = computed(() => {
-  if (currentIndex.value < 0 || currentIndex.value >= navigationPlans.value.length - 1) {
-    return null
-  }
-
-  return navigationPlans.value[currentIndex.value + 1] ?? null
-})
+const previousPlan = computed(() => getTarget(props.currentIndex - 1))
+const nextPlan = computed(() => getTarget(props.currentIndex + 1))
 
 const positionLabel = computed(() => {
-  const total = navigationPlans.value.length
+  const total = props.plans.length
 
   if (total === 0) {
     return 'No plans available'
   }
 
-  if (currentIndex.value < 0) {
+  if (props.currentIndex < 0) {
     return 'Plan not in current list'
   }
 
-  return `Plan ${currentIndex.value + 1} of ${total}`
+  return `Plan ${props.currentIndex + 1} of ${total}`
 })
-
-const planHref = (plan: NavigationPlan): string => {
-  const encodedPlanId = encodeURIComponent(plan.id)
-  return normalizedBasePath.value
-    ? `${normalizedBasePath.value}/${encodedPlanId}`
-    : `/${encodedPlanId}`
-}
 </script>
 
 <template>
   <nav class="plan-navigation" aria-label="Plan navigation" data-testid="plan-navigation">
     <div class="plan-navigation__controls">
-      <a
+      <RouterLink
         v-if="previousPlan"
-        :href="planHref(previousPlan)"
+        :to="previousPlan.to"
         class="plan-navigation__button"
         data-testid="plan-navigation-prev"
       >
         ← Prev: {{ previousPlan.title }}
-      </a>
+      </RouterLink>
       <span
         v-else
         class="plan-navigation__button plan-navigation__button--disabled"
@@ -120,14 +65,14 @@ const planHref = (plan: NavigationPlan): string => {
         ← Prev
       </span>
 
-      <a
+      <RouterLink
         v-if="nextPlan"
-        :href="planHref(nextPlan)"
+        :to="nextPlan.to"
         class="plan-navigation__button"
         data-testid="plan-navigation-next"
       >
         Next: {{ nextPlan.title }} →
-      </a>
+      </RouterLink>
       <span
         v-else
         class="plan-navigation__button plan-navigation__button--disabled"

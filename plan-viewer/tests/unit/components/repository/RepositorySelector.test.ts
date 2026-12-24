@@ -61,6 +61,32 @@ describe('RepositorySelector', () => {
     expect(html).toContain('Beta (5)')
   })
 
+  it.each([
+    ['beta', ['JuniMods/Beta']],
+    ['2', ['JuniMods/Beta']],
+    ['junimods/beta', ['JuniMods/Beta']],
+    // Two repositories share this name, so the input must stay as typed.
+    ['Alpha', []],
+    ['Other/Alpha', []],
+    ['missing', []],
+  ])('resolves the input "%s" like the router does', async (modelValue, expected) => {
+    const items = [
+      ...repositories,
+      { ...(repositories[0] as Repository), id: 3, fullName: 'Other/Alpha' },
+    ]
+    const updates: string[] = []
+
+    await renderToString(
+      createSSRApp(RepositorySelector, {
+        repositories: items,
+        modelValue,
+        'onUpdate:modelValue': (value: string) => updates.push(value),
+      })
+    )
+
+    expect(updates).toEqual(expected)
+  })
+
   it('renders disabled state and empty placeholder when list is empty', async () => {
     const html = await renderSelector([])
 
