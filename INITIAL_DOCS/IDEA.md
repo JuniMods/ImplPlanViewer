@@ -308,8 +308,8 @@ AI-generated implementation plans sit as raw markdown files scattered across mul
 ### Security Considerations
 - PAT (Personal Access Token) must have minimal scope: `repo` for private repos, `public_repo` for public only
 - Token stored in GitHub Actions secrets, never exposed to client
-- If exposing viewer publicly, ensure no sensitive repo names or data in manifests
-- Consider allowlist/blocklist for repositories to prevent accidental exposure
+- The viewer is public: private repositories are excluded by default and appear only if they are explicitly approved (decision of 2026-12-24: `JuniMods/JuniMods` is approved for now)
+- An exclude list can additionally keep repositories off the site
 
 ### Tradeoffs
 - **Static vs. dynamic**: Chose static (build-time fetch) over dynamic (runtime API calls) for performance and simplicity, but sacrifices real-time updates
