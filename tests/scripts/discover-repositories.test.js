@@ -41,13 +41,9 @@ const mockGitHub = (t, routes) => {
   t.mock.method(globalThis, 'fetch', async (url) => {
     requests.push(url)
     const route = routes[url] ?? 404
-    const status = typeof route === 'number' ? route : 200
-    return {
-      ok: status === 200,
-      status,
-      json: async () => route,
-      text: async () => `status ${status}`,
-    }
+    return typeof route === 'number'
+      ? new Response(`status ${route}`, { status: route })
+      : Response.json(route)
   })
   return requests
 }
@@ -105,6 +101,33 @@ test('topic mode fails on incomplete search results', async (t) => {
   })
 
   await assert.rejects(discover({ discoveryMode: 'topic' }), /incomplete/)
+})
+
+test('topic mode stops at the last result page that GitHub offers', async (t) => {
+  const items = Array.from({ length: 100 }, (_, index) => createRepository(`JuniMods/R${index}`))
+  const pages = Array.from({ length: 10 }, (_, index) =>
+    TOPIC_SEARCH_URL.replace(/&page=1$/, `&page=${index + 1}`)
+  )
+  const requests = mockGitHub(t, {
+    ...Object.fromEntries(pages.map((url) => [url, { total_count: 1000, items }])),
+    [plansUrl('JuniMods/R0')]: PLANS,
+  })
+
+  await discover({ discoveryMode: 'topic', includeRepos: ['R0'] })
+
+  assert.deepEqual(
+    requests.filter((url) => url.includes('/search/')),
+    pages
+  )
+})
+
+test('topic mode fails when GitHub cannot list all matches', async (t) => {
+  mockGitHub(t, {
+    [TOPIC_SEARCH_URL]: { total_count: 1001, items: [createRepository('JuniMods/Alpha')] },
+    [plansUrl('JuniMods/Alpha')]: PLANS,
+  })
+
+  await assert.rejects(discover({ discoveryMode: 'topic' }), /matches 1001 repositories/)
 })
 
 for (const discoveryMode of ['topic', 'org']) {
@@ -301,6 +324,22 @@ test('fails when no repository has plans', async (t) => {
   await assert.rejects(discover(), /No publishable repository/)
 })
 
+test('fails when there are more repositories than matrix jobs', async (t) => {
+  const names = Array.from({ length: 257 }, (_, index) => `JuniMods/R${index}`)
+  const pageUrl = (page) => ORG_LIST_URL.replace(/&page=1$/, `&page=${page}`)
+  mockGitHub(t, {
+    ...Object.fromEntries(names.map((name) => [plansUrl(name), PLANS])),
+    ...Object.fromEntries(
+      [1, 2, 3].map((page) => [
+        pageUrl(page),
+        names.slice((page - 1) * 100, page * 100).map((name) => createRepository(name)),
+      ])
+    ),
+  })
+
+  await assert.rejects(discover(), /at most 256/)
+})
+
 test('uses the last push as update date', async (t) => {
   mockGitHub(t, {
     [ORG_LIST_URL]: [
@@ -338,12 +377,8 @@ test('CLI writes action outputs and never prints an unapproved private repositor
   fs.writeFileSync(
     preload,
     `const routes = ${JSON.stringify(routes)}
-globalThis.fetch = async (url) => ({
-  ok: url in routes,
-  status: url in routes ? 200 : 404,
-  json: async () => routes[url],
-  text: async () => '',
-})`
+globalThis.fetch = async (url) =>
+  url in routes ? Response.json(routes[url]) : new Response('', { status: 404 })`
   )
   const outputFile = path.join(directory, 'output')
 

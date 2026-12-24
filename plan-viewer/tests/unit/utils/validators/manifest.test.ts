@@ -138,6 +138,44 @@ describe('manifest validator', () => {
     expect(isValidRepoPlansManifest(manifest)).toBe(true)
   })
 
+  // The pipeline adds these fields if a repository failed or a plan has gaps.
+  it('accepts load status and validation messages in both manifests', () => {
+    const repository = {
+      id: 1,
+      name: 'Broken',
+      fullName: 'JuniMods/Broken',
+      description: null,
+      htmlUrl: 'https://github.com/JuniMods/Broken',
+      defaultBranch: 'main',
+      private: false,
+      archived: false,
+      disabled: false,
+      topics: [],
+      planCount: 0,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      loadStatus: 'failed',
+    }
+
+    expect(
+      isValidRepositoriesManifest({
+        version: '1.0.0',
+        generatedAt: '2026-01-01T00:00:00.000Z',
+        totalRepositories: 1,
+        repositories: [repository],
+      })
+    ).toBe(true)
+    expect(
+      isValidRepoPlansManifest({
+        repository: 'JuniMods/Broken',
+        generatedAt: '2026-01-01T00:00:00.000Z',
+        loadStatus: 'failed',
+        validation: { errors: ['Plans could not be loaded.'], warnings: [] },
+        totalPlans: 0,
+        plans: [],
+      })
+    ).toBe(true)
+  })
+
   it('reports invalid repository plans manifest fields', () => {
     const result = validateRepoPlansManifest({
       repository: '',

@@ -1,63 +1,22 @@
 #!/usr/bin/env node
 
+const { requestJson } = require('./github-api.js')
+const { exitWithError } = require('./workflow-report.js')
+
 const DISCOVERY_MODES = new Set(['topic', 'org'])
 const PLAN_DIRECTORY = 'implementation-plans'
-const API_BASE_URL = 'https://api.github.com'
 const FULL_NAME_PATTERN = /^[\w.-]+\/[\w.-]+$/
-
-const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const SEARCH_PAGE_SIZE = 100
+// GitHub returns at most 1000 results per search.
+const MAX_SEARCH_RESULTS = 1000
+// The workflow runs one matrix job per repository, and GitHub allows at most 256.
+const MAX_REPOSITORIES = 256
 
 const parseCsv = (value) =>
   (value ?? '')
     .split(',')
     .map((entry) => entry.trim())
     .filter(Boolean)
-
-const createHeaders = (token) => ({
-  Accept: 'application/vnd.github+json',
-  'User-Agent': 'impl-plan-viewer-discovery',
-  ...(token ? { Authorization: `Bearer ${token}` } : {}),
-})
-
-const requestJson = async (url, token, options = {}) => {
-  const { retries = 3 } = options
-  let attempt = 0
-  let waitMs = 500
-  let lastError = null
-
-  while (attempt < retries) {
-    attempt += 1
-    try {
-      const response = await fetch(url, { headers: createHeaders(token) })
-      if (response.ok) {
-        return response.json()
-      }
-
-      if (response.status === 404) {
-        return null
-      }
-
-      if ((response.status >= 500 || response.status === 429) && attempt < retries) {
-        await delay(waitMs)
-        waitMs *= 2
-        continue
-      }
-
-      const body = await response.text()
-      throw new Error(`GitHub API ${response.status}: ${body}`)
-    } catch (error) {
-      lastError = error
-      if (attempt >= retries) {
-        throw error
-      }
-
-      await delay(waitMs)
-      waitMs *= 2
-    }
-  }
-
-  throw lastError ?? new Error(`Failed request: ${url}`)
-}
 
 const isSameName = (left, right) => left.toLowerCase() === right.toLowerCase()
 
@@ -91,7 +50,7 @@ const fetchTopicRepositories = async ({ token, org, topic }) => {
   while (true) {
     const query = encodeURIComponent(`topic:${topic} org:${org} archived:false`)
     const data = await requestJson(
-      `${API_BASE_URL}/search/repositories?q=${query}&per_page=100&page=${page}`,
+      `/search/repositories?q=${query}&per_page=${SEARCH_PAGE_SIZE}&page=${page}`,
       token
     )
 
@@ -99,9 +58,15 @@ const fetchTopicRepositories = async ({ token, org, topic }) => {
       throw new Error('GitHub returned an incomplete repository search result')
     }
 
+    if (data.total_count > MAX_SEARCH_RESULTS) {
+      throw new Error(
+        `Topic "${topic}" matches ${data.total_count} repositories, but GitHub lists only ${MAX_SEARCH_RESULTS}. Use DISCOVERY_MODE=org.`
+      )
+    }
+
     repositories.push(...data.items)
 
-    if (data.items.length < 100) {
+    if (data.items.length < SEARCH_PAGE_SIZE || repositories.length >= MAX_SEARCH_RESULTS) {
       return repositories
     }
 
@@ -115,7 +80,7 @@ const fetchOrgRepositories = async ({ token, org }) => {
 
   while (true) {
     const data = await requestJson(
-      `${API_BASE_URL}/orgs/${encodeURIComponent(org)}/repos?type=all&per_page=100&page=${page}`,
+      `/orgs/${encodeURIComponent(org)}/repos?type=all&per_page=100&page=${page}`,
       token
     )
 
@@ -135,7 +100,7 @@ const fetchOrgRepositories = async ({ token, org }) => {
 }
 
 const hasPlanDirectory = async ({ token, fullName }) => {
-  const url = `${API_BASE_URL}/repos/${fullName}/contents/${PLAN_DIRECTORY}`
+  const url = `/repos/${fullName}/contents/${PLAN_DIRECTORY}`
   const payload = await requestJson(url, token)
 
   if (payload === null) {
@@ -208,7 +173,7 @@ const assertApprovedRepositoriesVisible = async ({
       continue
     }
 
-    const repository = await requestJson(`${API_BASE_URL}/repos/${fullName}`, token)
+    const repository = await requestJson(`/repos/${fullName}`, token)
     if (repository === null || !isSameName(repository.full_name, fullName)) {
       throw new Error(
         `Approved repository ${fullName} is not accessible. Check the token, or update ALLOW_PRIVATE_REPOS if it was renamed or deleted.`
@@ -271,6 +236,12 @@ const discoverRepositories = async (options = {}) => {
     throw new Error(`No publishable repository with an ${PLAN_DIRECTORY}/ directory found`)
   }
 
+  if (discovered.length > MAX_REPOSITORIES) {
+    throw new Error(
+      `Found ${discovered.length} repositories with plans, but the workflow supports at most ${MAX_REPOSITORIES}`
+    )
+  }
+
   discovered.sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
 
   return {
@@ -299,10 +270,7 @@ const runCli = async () => {
 }
 
 if (require.main === module) {
-  runCli().catch((error) => {
-    console.error(error.message)
-    process.exitCode = 1
-  })
+  runCli().catch(exitWithError('Repository discovery failed'))
 }
 
 module.exports = {

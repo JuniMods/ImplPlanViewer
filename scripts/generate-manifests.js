@@ -3,115 +3,138 @@
 const fs = require('node:fs')
 const path = require('node:path')
 
+const { exitWithError, reportOutcomes } = require('./workflow-report.js')
+
 const VERSION = '1.0.0'
 
-const repositoryToFilename = (repository) =>
-  `${repository
+// The id keeps names like "a.b" and "a-b" apart.
+const repositoryToFilename = ({ fullName, id }) =>
+  `${fullName
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')}-plans.json`
+    .replace(/^-+|-+$/g, '')}-${id}-plans.json`
 
-const ensureDirectory = (directory) => {
-  fs.mkdirSync(directory, { recursive: true })
+const isParsedResult = (result) =>
+  typeof result?.repository === 'string' && Array.isArray(result.plans)
+
+// Decides per discovered repository what gets published. A repository without a result failed in
+// its fetch job. One broken repository or plan must not stop the others.
+const evaluateRepositories = ({ repositories, parsedResults }) => {
+  const resultsByRepository = new Map(
+    (parsedResults ?? []).filter(isParsedResult).map((result) => [result.repository, result])
+  )
+  const seenPlanIds = new Set()
+
+  return (repositories ?? []).map((repository) => {
+    const result = resultsByRepository.get(repository.fullName)
+    if (!result) {
+      return {
+        repository,
+        failed: true,
+        plans: [],
+        validation: {
+          errors: [
+            'Plans could not be loaded. See the job of this repository in the workflow run.',
+          ],
+          warnings: [],
+        },
+        statistics: {},
+      }
+    }
+
+    const errors = [...(result.validation?.errors ?? [])]
+    const plans = result.plans.filter((plan) => {
+      if (plan.id && seenPlanIds.has(plan.id)) {
+        errors.push(`${plan.path ?? plan.id}: Plan id "${plan.id}" is already in use`)
+        return false
+      }
+      seenPlanIds.add(plan.id)
+      return true
+    })
+
+    return {
+      repository,
+      failed: false,
+      plans,
+      validation: { errors, warnings: result.validation?.warnings ?? [] },
+      statistics: result.statistics ?? {},
+    }
+  })
 }
 
-const buildRepositoriesManifest = ({ repositories, plansByRepository, generatedAt }) => {
-  const normalizedRepositories = repositories
-    .filter(Boolean)
-    .map((repository) => ({
-      ...repository,
-      planCount: plansByRepository.get(repository.fullName)?.length ?? 0,
-    }))
-    .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
-
-  return {
-    version: VERSION,
-    generatedAt,
-    totalRepositories: normalizedRepositories.length,
-    repositories: normalizedRepositories,
+// Publishing replaces the whole site, so an outage must not replace it with an empty one.
+const assertPublishable = (outcomes) => {
+  const hasPlans = outcomes.some(({ plans }) => plans.length > 0)
+  const hasProblems = outcomes.some(
+    ({ failed, validation }) => failed || validation.errors.length > 0
+  )
+  if (!hasPlans && (hasProblems || outcomes.length === 0)) {
+    throw new Error('No plans could be loaded, so the published site stays as it is')
   }
 }
 
-const buildRepoManifest = ({ repository, plans, generatedAt }) => ({
-  repository,
+const buildRepositoriesManifest = ({ outcomes, generatedAt }) => ({
+  version: VERSION,
   generatedAt,
-  totalPlans: plans.length,
-  plans: [...plans].sort((left, right) => {
-    const leftNumber = Number(left.number ?? 0)
-    const rightNumber = Number(right.number ?? 0)
-    return (
-      leftNumber - rightNumber || String(left.title ?? '').localeCompare(String(right.title ?? ''))
-    )
-  }),
+  totalRepositories: outcomes.length,
+  repositories: outcomes
+    .map(({ repository, failed, plans }) => ({
+      ...repository,
+      planCount: plans.length,
+      ...(failed ? { loadStatus: 'failed' } : {}),
+    }))
+    .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)),
 })
 
-const assertNoDuplicatePlanIds = (plansByRepository) => {
-  const seen = new Map()
-  for (const [repository, plans] of plansByRepository.entries()) {
-    for (const plan of plans) {
-      if (!plan.id) {
-        continue
-      }
+const buildRepoManifest = ({ outcome, generatedAt }) => {
+  const { repository, failed, plans, validation } = outcome
+  const hasIssues = validation.errors.length + validation.warnings.length > 0
 
-      if (seen.has(plan.id)) {
-        throw new Error(
-          `Duplicate plan id "${plan.id}" found in ${seen.get(plan.id)} and ${repository}`
-        )
-      }
-
-      seen.set(plan.id, repository)
-    }
+  return {
+    repository: repository.fullName,
+    generatedAt,
+    ...(failed ? { loadStatus: 'failed' } : {}),
+    ...(hasIssues ? { validation } : {}),
+    totalPlans: plans.length,
+    plans: [...plans].sort((left, right) => {
+      const leftNumber = Number(left.number ?? 0)
+      const rightNumber = Number(right.number ?? 0)
+      return (
+        leftNumber - rightNumber ||
+        String(left.title ?? '').localeCompare(String(right.title ?? ''))
+      )
+    }),
   }
 }
 
 const generateManifests = ({ repositories, parsedResults, outputDir = 'plan-viewer/src/data' }) => {
-  const generatedAt = new Date().toISOString()
-  const plansByRepository = new Map()
+  const outcomes = evaluateRepositories({ repositories, parsedResults })
+  assertPublishable(outcomes)
 
-  for (const result of parsedResults ?? []) {
-    if (!result || typeof result.repository !== 'string' || !Array.isArray(result.plans)) {
-      continue
-    }
-    plansByRepository.set(result.repository, result.plans)
+  const generatedAt = new Date().toISOString()
+  const writtenFiles = []
+  const writeManifest = (fileName, manifest) => {
+    const filePath = path.join(outputDir, fileName)
+    fs.writeFileSync(filePath, JSON.stringify(manifest, null, 2), 'utf8')
+    writtenFiles.push(filePath)
   }
 
-  assertNoDuplicatePlanIds(plansByRepository)
-  ensureDirectory(outputDir)
-
-  const repositoriesManifest = buildRepositoriesManifest({
-    repositories: repositories ?? [],
-    plansByRepository,
-    generatedAt,
-  })
-
-  const writtenFiles = []
-  const repositoriesPath = path.join(outputDir, 'repositories.json')
-  fs.writeFileSync(repositoriesPath, JSON.stringify(repositoriesManifest, null, 2), 'utf8')
-  writtenFiles.push(repositoriesPath)
-
-  let totalPlans = 0
-  for (const repository of repositoriesManifest.repositories) {
-    const plans = plansByRepository.get(repository.fullName) ?? []
-    totalPlans += plans.length
-
-    const repoManifest = buildRepoManifest({
-      repository: repository.fullName,
-      plans,
-      generatedAt,
-    })
-
-    const repoManifestPath = path.join(outputDir, repositoryToFilename(repository.fullName))
-    fs.writeFileSync(repoManifestPath, JSON.stringify(repoManifest, null, 2), 'utf8')
-    writtenFiles.push(repoManifestPath)
+  fs.mkdirSync(outputDir, { recursive: true })
+  writeManifest('repositories.json', buildRepositoriesManifest({ outcomes, generatedAt }))
+  for (const outcome of outcomes) {
+    writeManifest(
+      repositoryToFilename(outcome.repository),
+      buildRepoManifest({ outcome, generatedAt })
+    )
   }
 
   return {
     generatedAt,
     writtenFiles,
-    repositoriesManifest,
     summary: {
-      totalRepositories: repositoriesManifest.totalRepositories,
-      totalPlans,
+      totalRepositories: outcomes.length,
+      failedRepositories: outcomes.filter(({ failed }) => failed).length,
+      totalPlans: outcomes.reduce((sum, { plans }) => sum + plans.length, 0),
     },
   }
 }
@@ -135,37 +158,19 @@ const parseInput = async () => {
   return JSON.parse(raw)
 }
 
-const writeActionOutputs = (result) => {
-  if (!process.env.GITHUB_OUTPUT) {
-    return
-  }
-
-  const output = [
-    `generated_at=${result.generatedAt}`,
-    `total_repositories=${result.summary.totalRepositories}`,
-    `total_plans=${result.summary.totalPlans}`,
-    `written_files=${JSON.stringify(result.writtenFiles)}`,
-  ].join('\n')
-
-  fs.appendFileSync(process.env.GITHUB_OUTPUT, `${output}\n`, 'utf8')
-}
-
 const runCli = async () => {
   const input = await parseInput()
-  const result = generateManifests(input)
-  writeActionOutputs(result)
-  process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
+  // Report first, so the summary also explains a run that publishes nothing.
+  reportOutcomes(evaluateRepositories(input))
+  process.stdout.write(`${JSON.stringify(generateManifests(input), null, 2)}\n`)
 }
 
 if (require.main === module) {
-  runCli().catch((error) => {
-    console.error(error.message)
-    process.exitCode = 1
-  })
+  runCli().catch(exitWithError('Generating manifests failed'))
 }
 
 module.exports = {
+  evaluateRepositories,
   generateManifests,
   repositoryToFilename,
-  assertNoDuplicatePlanIds,
 }

@@ -1,57 +1,13 @@
 #!/usr/bin/env node
 
+const { requestJson, requestRawFile } = require('./github-api.js')
+const { exitWithError } = require('./workflow-report.js')
+
 const PLAN_DIRECTORY = 'implementation-plans'
-const PLAN_FILE_PATTERN = /^\d{3}_.+\.md$/i
+// 001_name.md and 1-implementation-plan-name.md
+const PLAN_FILE_PATTERN = /^\d+[-_].+\.md$/i
 const MARKDOWN_FILE_PATTERN = /\.(md|markdown)$/i
 const TEMPLATE_FILENAME = 'template.md'
-const MAX_WARN_SIZE_BYTES = 1024 * 1024
-const API_BASE_URL = 'https://api.github.com'
-
-const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
-
-const createHeaders = (token) => ({
-  Accept: 'application/vnd.github+json',
-  'User-Agent': 'impl-plan-viewer-fetcher',
-  ...(token ? { Authorization: `Bearer ${token}` } : {}),
-})
-
-const requestJson = async (url, token, options = {}) => {
-  const { retries = 3 } = options
-  let attempt = 0
-  let waitMs = 500
-
-  while (attempt < retries) {
-    attempt += 1
-    try {
-      const response = await fetch(url, { headers: createHeaders(token) })
-      if (response.ok) {
-        return response.json()
-      }
-
-      if (response.status === 404) {
-        return null
-      }
-
-      if ((response.status >= 500 || response.status === 429) && attempt < retries) {
-        await delay(waitMs)
-        waitMs *= 2
-        continue
-      }
-
-      throw new Error(`GitHub API ${response.status}: ${await response.text()}`)
-    } catch (error) {
-      if (attempt >= retries) {
-        throw error
-      }
-      await delay(waitMs)
-      waitMs *= 2
-    }
-  }
-
-  throw new Error(`Failed request: ${url}`)
-}
-
-const decodeBase64 = (value) => Buffer.from(value, 'base64').toString('utf8')
 
 const looksBinary = (value) => /\u0000/.test(value)
 
@@ -79,23 +35,12 @@ const parseRepositoryInput = (value) => {
 const fetchPlans = async (repositoryInput, options = {}) => {
   const token = options.token ?? process.env.GITHUB_TOKEN ?? ''
   const repository = parseRepositoryInput(repositoryInput ?? process.env.REPOSITORY)
-  const cache = options.cache ?? new Map()
+  const contentsPath = `/repos/${repository}/contents`
 
-  const listing = await requestJson(
-    `${API_BASE_URL}/repos/${repository}/contents/${PLAN_DIRECTORY}`,
-    token
-  )
-
+  // Discovery has just seen the directory. If it is gone now, the plans must not silently become 0.
+  const listing = await requestJson(`${contentsPath}/${PLAN_DIRECTORY}`, token)
   if (!Array.isArray(listing)) {
-    return {
-      repository,
-      files: [],
-      metadata: {
-        fileCount: 0,
-        totalBytes: 0,
-        shaHashes: [],
-      },
-    }
+    throw new Error(`${PLAN_DIRECTORY}/ not found or not accessible in ${repository}`)
   }
 
   const candidateFiles = listing.filter(
@@ -106,95 +51,59 @@ const fetchPlans = async (repositoryInput, options = {}) => {
   )
 
   const files = []
-  const shaHashes = []
-  let totalBytes = 0
+  // An error means that the plan is missing on the site, a warning that it is shown with gaps.
+  const errors = []
+  const warnings = []
 
   for (const file of candidateFiles) {
-    if (!PLAN_FILE_PATTERN.test(file.name)) {
-      console.warn(`Plan filename does not follow NNN_name.md convention: ${file.path}`)
-    }
+    const content = await requestRawFile(`${contentsPath}/${encodeURIComponent(file.path)}`, token)
 
-    const sha = file.sha
-    const cached = cache.get(sha)
-    if (cached) {
-      files.push(cached)
-      shaHashes.push(sha)
-      totalBytes += cached.size
+    if (content === null) {
+      errors.push(`${file.path}: File not found`)
       continue
     }
 
-    if (file.size > MAX_WARN_SIZE_BYTES) {
-      console.warn(`Plan file is larger than 1MB: ${file.path}`)
-    }
-
-    const details = await requestJson(
-      `${API_BASE_URL}/repos/${repository}/contents/${encodeURIComponent(file.path)}`,
-      token
-    )
-
-    if (!details || typeof details.content !== 'string') {
-      console.warn(`Skipping unreadable file: ${file.path}`)
-      continue
-    }
-
-    const content = decodeBase64(details.content.replace(/\n/g, ''))
     if (looksBinary(content)) {
-      console.warn(`Skipping binary file: ${file.path}`)
+      errors.push(`${file.path}: Binary file`)
       continue
     }
 
-    const entry = {
+    if (!PLAN_FILE_PATTERN.test(file.name)) {
+      warnings.push(`${file.path}: File name does not start with a plan number`)
+    }
+
+    files.push({
       path: file.path,
       name: file.name,
-      sha,
+      sha: file.sha,
       size: file.size,
       content,
-      htmlUrl: details.html_url,
-    }
-
-    files.push(entry)
-    cache.set(sha, entry)
-    shaHashes.push(sha)
-    totalBytes += file.size
+      htmlUrl: file.html_url,
+    })
   }
 
   return {
     repository,
     files,
+    validation: {
+      errors,
+      warnings,
+    },
     metadata: {
+      foundCount: candidateFiles.length,
       fileCount: files.length,
-      totalBytes,
-      shaHashes,
+      totalBytes: files.reduce((sum, file) => sum + file.size, 0),
     },
   }
 }
 
-const writeActionOutputs = (result) => {
-  if (!process.env.GITHUB_OUTPUT) {
-    return
-  }
-
-  const payload = [
-    `repository=${result.repository}`,
-    `file_count=${result.metadata.fileCount}`,
-    `total_bytes=${result.metadata.totalBytes}`,
-    `plans=${JSON.stringify(result.files)}`,
-  ].join('\n')
-
-  require('node:fs').appendFileSync(process.env.GITHUB_OUTPUT, `${payload}\n`, 'utf8')
-}
-
 const runCli = async () => {
   const result = await fetchPlans()
-  writeActionOutputs(result)
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
 }
 
 if (require.main === module) {
-  runCli().catch((error) => {
-    console.error(error.message)
-    process.exitCode = 1
-  })
+  runCli().catch(exitWithError('Fetching plans failed'))
 }
 
 module.exports = {

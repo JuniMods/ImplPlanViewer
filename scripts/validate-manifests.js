@@ -40,6 +40,9 @@ const validateRepository = (repository, index, errors) => {
   if (!isNonNegativeInteger(repository.planCount)) {
     errors.push(`${prefix}.planCount must be a non-negative integer`)
   }
+  if (repository.loadStatus !== undefined && repository.loadStatus !== 'failed') {
+    errors.push(`${prefix}.loadStatus must be "failed" or missing`)
+  }
   if (!isNonEmptyString(repository.updatedAt))
     errors.push(`${prefix}.updatedAt must be a non-empty string`)
 }
@@ -97,7 +100,7 @@ const validateManifests = ({ dataDir = 'plan-viewer/src/data' } = {}) => {
     }
     seenIds.add(repository.id)
 
-    const fileName = repositoryToFilename(repository.fullName)
+    const fileName = repositoryToFilename(repository)
     const repoManifestPath = path.join(dataDir, fileName)
     referencedFiles.add(fileName)
 
@@ -113,6 +116,13 @@ const validateManifests = ({ dataDir = 'plan-viewer/src/data' } = {}) => {
     if (!Array.isArray(repoManifest.plans)) {
       errors.push(`${fileName}: plans must be an array`)
       continue
+    }
+
+    if (repoManifest.loadStatus !== repository.loadStatus) {
+      errors.push(`${fileName}: loadStatus does not match repositories.json`)
+    }
+    if (repository.loadStatus === 'failed' && repoManifest.plans.length > 0) {
+      errors.push(`${fileName}: failed repository must not have plans`)
     }
 
     if (!isNonNegativeInteger(repoManifest.totalPlans)) {

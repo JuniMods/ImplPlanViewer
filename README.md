@@ -71,6 +71,7 @@ When AI agents generate implementation plans as structured markdown files, they'
 1. **Source repositories** contain implementation plans in `implementation-plans/` folder
 2. When plans change, source repos trigger this viewer via **repository_dispatch** webhook
 3. **GitHub Actions** in this repo:
+   - Runs on every notification and once a day
    - Discovers all repositories tagged with specific topic or in organization
    - Fetches implementation plan files via GitHub API (with token for approved private repos)
    - Parses markdown to extract metadata and content
@@ -234,6 +235,9 @@ REPOSITORY=owner/repo node scripts/fetch-plans.js
 # Parse plans to structured JSON (reads stdin or PARSE_INPUT)
 node scripts/parse-plans.js < parsed-input.json
 
+# Combine discovery and parsed results (a folder with one JSON file per repository)
+node scripts/collect-parsed-results.js discovery.json parsed/ > manifest-input.json
+
 # Generate manifests (reads stdin or MANIFEST_INPUT)
 node scripts/generate-manifests.js < manifest-input.json
 
@@ -306,15 +310,16 @@ So it will prefer `GH_PAT` for private org reads.
 
 ### 5) (Optional) Configure source repositories to push updates automatically
 
-This is optional because ImplPlanViewer can still be rebuilt manually from the Actions tab.
-Add this only if you want automatic rebuilds whenever plans change in source repositories.
+This is optional because ImplPlanViewer rebuilds the site once a day and can be rebuilt manually from the Actions tab.
+Add this if you want a rebuild as soon as plans change in source repositories.
 
 For each source repo in `JuniMods`:
 
 1. Ensure plans are in `implementation-plans/`.
 2. Add topic `impl-plan-viewer` (if using `topic` discovery).
 3. In the source repo, go to **Settings → Secrets and variables → Actions → New repository secret**, create `PLAN_VIEWER_TOKEN`, and set it to a PAT that can call `POST /repos/JuniMods/ImplPlanViewer/dispatches` (fine-grained token with access to `JuniMods/ImplPlanViewer`, or classic `repo` scope).
-4. Add a workflow that triggers `repository_dispatch` to ImplPlanViewer when plans change. You can copy this example from this repository: `notify-plan-viewer.yml` (save it in the source repo as `.github/workflows/notify-plan-viewer.yml`).
+4. Add a workflow that triggers `repository_dispatch` to ImplPlanViewer when plans change. You can copy this example from this repository: `notify-plan-viewer.yml` (save it in the source repo as `.github/workflows/notify-plan-viewer.yml`). It works with any default branch name.
+5. Note the expiry date of the token. Once it has expired, the notify workflow fails and the site is only updated by its daily run.
 
 ### 6) Verify end-to-end
 

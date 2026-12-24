@@ -10,6 +10,10 @@ on:
       - '.github/workflows/build-and-deploy.yml'
   repository_dispatch:
     types: [plans_updated, manual_rebuild]
+  # Picks up missed notifications and retries after a failed run. Not on the hour, when GitHub may
+  # delay or drop scheduled runs.
+  schedule:
+    - cron: '23 4 * * *'
   workflow_dispatch:
 
 permissions:
@@ -29,15 +33,18 @@ jobs:
   discover-repositories:
     name: Discover Repositories
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     outputs:
       repositories: ${{ steps.discover.outputs.repositories }}
       count: ${{ steps.discover.outputs.count }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
 
@@ -55,16 +62,19 @@ jobs:
         run: node scripts/discover-repositories.js > discovery.json
 
       - name: Upload discovery artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: discovery
           path: discovery.json
+          if-no-files-found: error
 
   fetch-and-parse:
-    name: Fetch & Parse Plans
+    # A failed job marks only its repository as failed, see build-app.
+    name: Fetch & Parse Plans (${{ matrix.repository.fullName }})
     needs: discover-repositories
     if: needs.discover-repositories.outputs.count != '0'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       max-parallel: 5
@@ -72,10 +82,12 @@ jobs:
         repository: ${{ fromJson(needs.discover-repositories.outputs.repositories) }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
 
@@ -86,47 +98,55 @@ jobs:
         run: node scripts/fetch-plans.js > fetched.json
 
       - name: Parse plan files
-        run: node scripts/parse-plans.js < fetched.json > parsed.json
+        run: node scripts/parse-plans.js < fetched.json > "parsed-${{ matrix.repository.id }}.json"
 
       - name: Upload parsed result
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: parsed-${{ matrix.repository.id }}
-          path: parsed.json
+          path: parsed-${{ matrix.repository.id }}.json
+          if-no-files-found: error
 
   build-app:
     name: Build Vue Application
     needs: [checks, discover-repositories, fetch-and-parse]
-    if: always() && needs.checks.result == 'success' && needs.discover-repositories.result == 'success' && needs.fetch-and-parse.result == 'success'
+    # Also runs if fetch-and-parse failed for some repositories: generate-manifests.js publishes the
+    # others, marks the failed ones, and stops if no plans are left.
+    if: ${{ !cancelled() && needs.checks.result == 'success' && needs.discover-repositories.result == 'success' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      pages-artifact: ${{ steps.pages-artifact.outputs.name }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: plan-viewer/package-lock.json
 
       - name: Download discovery artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: discovery
           path: .artifacts/discovery
 
+      # Without merge-multiple, a single artifact lands in `path` itself but several land in one
+      # folder each. The file names are unique, so nothing is overwritten.
       - name: Download parsed artifacts
-        continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: parsed-*
           merge-multiple: true
           path: .artifacts/parsed
 
       - name: Build manifest input
-        run: |
-          node -e "const fs=require('node:fs');const path=require('node:path');const discovery=JSON.parse(fs.readFileSync('.artifacts/discovery/discovery.json','utf8'));const parsedDir='.artifacts/parsed';const parsed=[];if(fs.existsSync(parsedDir)){for(const file of fs.readdirSync(parsedDir)){if(file.endsWith('.json')){parsed.push(JSON.parse(fs.readFileSync(path.join(parsedDir,file),'utf8')));}}}fs.writeFileSync('manifest-input.json',JSON.stringify({repositories:discovery.repositories,parsedResults:parsed}));"
+        run: node scripts/collect-parsed-results.js .artifacts/discovery/discovery.json .artifacts/parsed > manifest-input.json
 
       - name: Generate manifests
         run: node scripts/generate-manifests.js < manifest-input.json
@@ -143,18 +163,25 @@ jobs:
         working-directory: plan-viewer
 
       - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+
+      # deploy-pages rejects two artifacts with the same name, which "Re-run failed jobs" would create.
+      - name: Name Pages artifact
+        id: pages-artifact
+        run: echo "name=github-pages-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
+          name: ${{ steps.pages-artifact.outputs.name }}
           path: plan-viewer/dist
 
   deploy:
     name: Deploy to GitHub Pages
     needs: build-app
-    if: always() && needs.build-app.result == 'success'
+    if: ${{ !cancelled() && needs.build-app.result == 'success' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       pages: write
       id-token: write
@@ -164,4 +191,6 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        with:
+          artifact_name: ${{ needs.build-app.outputs.pages-artifact }}

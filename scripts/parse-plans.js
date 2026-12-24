@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 
+const { exitWithError } = require('./workflow-report.js')
+
 const PLAN_TYPES = new Set(['feature', 'enhancement', 'bug fix', 'refactor', 'chore'])
 const PRIORITIES = new Set(['critical', 'high', 'medium', 'low'])
 
@@ -19,6 +21,8 @@ const SECTION_HEADERS = [
   'Success Criteria',
   'Notes',
 ]
+
+const OPTIONAL_SECTIONS = new Set(['Notes'])
 
 const clamp = (value) => (Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 0)
 
@@ -127,12 +131,25 @@ const extractTitle = (content, fallbackPath) => {
 
 const parsePlanNumber = (path) => Number(path.match(/(\d{3})_/)?.[1] ?? 0)
 
+// "Not recognized" because the section may exist in a form this parser does not support.
+const findContentIssues = ({ hasTitle, sections, implementationSteps }) => [
+  ...(hasTitle ? [] : ['Title not recognized']),
+  ...SECTION_HEADERS.filter((header) => !OPTIONAL_SECTIONS.has(header) && !sections[header]).map(
+    (header) => `Section missing or empty: ${header}`
+  ),
+  ...(sections['Implementation Steps'] && implementationSteps.length === 0
+    ? ['No checkboxes recognized in Implementation Steps']
+    : []),
+]
+
 const parsePlanFile = (file, repository) => {
   const frontmatter = parseFrontmatter(file.content)
   const sections = parseSections(file.content)
   const proposedChanges = parseProposedChanges(sections['Proposed Changes'])
   const implementationSteps = parseCheckboxes(sections['Implementation Steps'])
   const successCriteria = parseCheckboxes(sections['Success Criteria'])
+
+  const title = extractTitle(file.content, file.path)
 
   const allChecklistItems = [...implementationSteps, ...successCriteria]
   const completedCount = allChecklistItems.filter((entry) => entry.completed).length
@@ -143,7 +160,7 @@ const parsePlanFile = (file, repository) => {
     id: `${repository}-${file.name.replace(/\.md$/i, '')}`,
     repository,
     number: parsePlanNumber(file.path),
-    title: extractTitle(file.content, file.path),
+    title,
     path: file.path,
     type: frontmatter.type,
     scope: frontmatter.scope,
@@ -153,22 +170,26 @@ const parsePlanFile = (file, repository) => {
     implementationSteps,
     successCriteria,
     scopeAreas: parseScopeAreas(frontmatter.scope, proposedChanges),
-    validationIssues: frontmatter.issues.filter(Boolean),
+    validationIssues: [
+      ...frontmatter.issues,
+      ...findContentIssues({ hasTitle: title !== file.path, sections, implementationSteps }),
+    ],
   }
 }
 
-const parsePlans = ({ repository, files }) => {
+// `validation` and `metadata` come from fetch-plans.js and are passed on with the results.
+const parsePlans = ({ repository, files, validation = {}, metadata = {} }) => {
   if (!repository || !Array.isArray(files)) {
     throw new Error('parsePlans requires { repository, files[] } input')
   }
 
   const plans = []
-  const errors = []
-  const warnings = []
+  const errors = [...(validation.errors ?? [])]
+  const warnings = [...(validation.warnings ?? [])]
 
   for (const file of files) {
     if (!file || typeof file.content !== 'string' || typeof file.path !== 'string') {
-      errors.push(`Invalid file payload encountered: ${JSON.stringify(file)}`)
+      errors.push(`${file?.path ?? 'Unknown file'}: Invalid file payload`)
       continue
     }
 
@@ -198,6 +219,8 @@ const parsePlans = ({ repository, files }) => {
       warnings,
     },
     statistics: {
+      foundFiles: metadata.foundCount ?? files.length,
+      loadedFiles: files.length,
       totalPlans: plans.length,
       averageCompletion: Number(averageCompletion.toFixed(2)),
     },
@@ -211,20 +234,6 @@ const parseInput = (raw) => {
 
   const parsed = JSON.parse(raw)
   return parsed
-}
-
-const writeActionOutputs = (result) => {
-  if (!process.env.GITHUB_OUTPUT) {
-    return
-  }
-
-  const output = [
-    `repository=${result.repository}`,
-    `plan_count=${result.statistics.totalPlans}`,
-    `parsed=${JSON.stringify(result.plans)}`,
-  ].join('\n')
-
-  require('node:fs').appendFileSync(process.env.GITHUB_OUTPUT, `${output}\n`, 'utf8')
 }
 
 const runCli = async () => {
@@ -241,15 +250,11 @@ const runCli = async () => {
   const raw = process.env.PARSE_INPUT || stdin
   const payload = parseInput(raw)
   const result = parsePlans(payload)
-  writeActionOutputs(result)
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
 }
 
 if (require.main === module) {
-  runCli().catch((error) => {
-    console.error(error.message)
-    process.exitCode = 1
-  })
+  runCli().catch(exitWithError('Parsing plans failed'))
 }
 
 module.exports = {
