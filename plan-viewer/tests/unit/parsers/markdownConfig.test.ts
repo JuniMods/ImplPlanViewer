@@ -71,15 +71,23 @@ describe('createMarkdownRenderer', () => {
     )
   })
 
-  it.each(['README.md', 'setup.py', 'src/main.rs', '//main.rs', 'www.example.com'])(
-    'does not turn text without a protocol into a link: %s',
-    async (text) => {
-      const renderer = createMarkdownRenderer()
+  it.each([
+    'README.md',
+    'setup.py',
+    'src/main.rs',
+    '//main.rs',
+    'www.example.com',
+    'vue@3.5.47',
+    'actions/checkout@v4.2.1',
+    'eslint@10.x',
+    'vite@next.js',
+    'team@example.com',
+  ])('does not turn text without a protocol into a link: %s', async (text) => {
+    const renderer = createMarkdownRenderer()
 
-      expect(renderer.renderInline(`Update ${text} first`)).toBe(`Update ${text} first`)
-      expect(await renderer.render(`Update ${text} first`)).toBe(`<p>Update ${text} first</p>\n`)
-    }
-  )
+    expect(renderer.renderInline(`Update ${text} first`)).toBe(`Update ${text} first`)
+    expect(await renderer.render(`Update ${text} first`)).toBe(`<p>Update ${text} first</p>\n`)
+  })
 
   it.each(['https://example.com/docs/README.md?a=1', 'http://example.com'])(
     'links written-out addresses: %s',
@@ -91,6 +99,18 @@ describe('createMarkdownRenderer', () => {
       expect(await renderer.render(`See ${url}.`)).toBe(`<p>${link}</p>\n`)
     }
   )
+
+  it.each([
+    ['autolink', '<team@example.com>', 'team@example.com'],
+    ['Markdown link', '[the team](mailto:team@example.com)', 'the team'],
+    ['written-out address', 'mailto:team@example.com', 'mailto:team@example.com'],
+  ])('links explicit email addresses: %s', async (_name, content, label) => {
+    const renderer = createMarkdownRenderer()
+    const link = `Ask <a href="mailto:team@example.com" target="_blank" rel="noopener noreferrer">${label}</a>`
+
+    expect(renderer.renderInline(`Ask ${content}`)).toBe(link)
+    expect(await renderer.render(`Ask ${content}`)).toBe(`<p>${link}</p>\n`)
+  })
 
   describe('untrusted plan content', () => {
     const HTML_PAYLOAD = '<img src=x onerror="void 0"><b>raw</b>'
