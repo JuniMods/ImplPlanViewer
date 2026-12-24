@@ -2,6 +2,8 @@
 import { computed } from 'vue'
 
 import type { Criterion } from '../../types'
+import { BaseCard } from '../ui'
+import InlineMarkdown from './InlineMarkdown.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -30,9 +32,9 @@ const progressLabel = computed(() =>
 </script>
 
 <template>
-  <section class="success-criteria" data-testid="success-criteria">
-    <header class="success-criteria__header">
-      <h2 class="success-criteria__title">Success Criteria</h2>
+  <BaseCard class="success-criteria" data-testid="success-criteria">
+    <header>
+      <h2>Success Criteria</h2>
       <p class="success-criteria__progress" data-testid="success-criteria-progress">
         {{ progressLabel }}
       </p>
@@ -72,73 +74,50 @@ const progressLabel = computed(() =>
         <span class="success-criteria__item-state" aria-hidden="true">
           {{ criterion.completed ? '✓' : '○' }}
         </span>
-        <span>{{ criterion.text || 'Untitled criterion' }}</span>
+        <InlineMarkdown :content="criterion.text || 'Untitled criterion'" />
       </li>
     </ul>
-  </section>
+  </BaseCard>
 </template>
 
 <style scoped>
-.success-criteria {
-  border: 1px solid var(--border);
-  border-radius: 0.75rem;
-  background: var(--bg);
-  padding: 1rem;
-  display: grid;
-  gap: 0.85rem;
-}
-
-.success-criteria__header {
-  display: grid;
-  gap: 0.25rem;
-}
-
-.success-criteria__title {
-  margin: 0;
-  color: var(--text-h);
-  font-size: 1.1rem;
-}
-
 .success-criteria__progress,
 .success-criteria__empty {
-  margin: 0;
-  color: var(--text-m, var(--text));
+  color: var(--color-text-secondary);
 }
 
 .success-criteria__progressbar {
-  height: 0.65rem;
-  border-radius: 0.2rem;
-  background: color-mix(in srgb, var(--accent) 12%, var(--border));
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--color-border);
   overflow: hidden;
 }
 
 .success-criteria__progressbar-fill {
   display: block;
   height: 100%;
-  background: color-mix(in srgb, var(--accent) 74%, #2d4a86);
-  transition: width 200ms ease-in-out;
+  background: var(--color-primary);
+  transition: width var(--transition-moderate);
 }
 
 .success-criteria__list {
-  margin: 0;
   padding: 0;
   list-style: none;
   display: grid;
-  gap: 0.45rem;
+  gap: var(--space-2);
 }
 
 .success-criteria__item {
   display: flex;
-  gap: 0.45rem;
-  color: var(--text);
+  gap: var(--space-2);
 }
 
 .success-criteria__item-state {
-  color: color-mix(in srgb, var(--accent) 80%, var(--text));
+  color: var(--color-primary);
 }
 
 .success-criteria__item--completed {
-  color: var(--text-m, var(--text));
+  color: var(--color-text-secondary);
   text-decoration: line-through;
 }
 </style>

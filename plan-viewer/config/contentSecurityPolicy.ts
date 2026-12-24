@@ -9,13 +9,10 @@ export const buildContentSecurityPolicy = ({
 }: ContentSecurityPolicyOptions = {}): string => {
   const directives: Record<string, string[]> = {
     'default-src': ["'self'"],
-    // Shiki compiles its bundled Oniguruma engine to WebAssembly. This does not allow JavaScript eval.
-    'script-src': ["'self'", "'wasm-unsafe-eval'"],
-    // Shiki colours code with style attributes and Vuetify injects its theme as a <style> element.
-    'style-src': ["'self'", "'unsafe-inline'"],
+    'script-src': ["'self'"],
+    'style-src': ["'self'"],
     'img-src': ["'self'", 'data:'],
-    // Vite inlines small font files as data: URLs.
-    'font-src': ["'self'", 'data:'],
+    'font-src': ["'self'"],
     'connect-src': ["'self'"],
     'frame-src': ["'none'"],
     'object-src': ["'none'"],
@@ -50,12 +47,7 @@ export const contentSecurityPolicyPlugin = (): Plugin => {
     configResolved(config) {
       analytics = String(config.env.VITE_ANALYTICS_ENABLED ?? '').toLowerCase() === 'true'
     },
-    transformIndexHtml(_html, context) {
-      // Storybook reuses this config, but its iframe.html needs inline scripts.
-      if (context.path !== '/index.html') {
-        return []
-      }
-
+    transformIndexHtml() {
       return [
         {
           tag: 'meta',

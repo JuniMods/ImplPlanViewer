@@ -4,8 +4,10 @@ import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import ErrorBoundary from '../components/common/ErrorBoundary.vue'
+import LoadingSpinner from '../components/common/LoadingSpinner.vue'
 import { PlanFilters, PlanGrid, PlanSearch } from '../components/plan'
 import { RepositoryCard, RepositorySelector, RepositoryStats } from '../components/repository'
+import { BaseCard } from '../components/ui'
 import { useFiltersStore, usePlansStore, useRepositoriesStore } from '../stores'
 import type { PlanMetadata } from '../types'
 import { getPlanLocation, getRepositoryNotFoundMessage } from '../utils'
@@ -123,9 +125,9 @@ const getPlanLink = (plan: PlanMetadata) => planLinks.value.get(plan) ?? null
 
 <template>
   <section id="plans" class="home-view" data-testid="home-view">
-    <header class="home-view__header">
+    <BaseCard as="header" class="home-view__header">
       <div>
-        <h1 class="home-view__title">Plans Overview</h1>
+        <h1>Plans Overview</h1>
         <p class="home-view__subtitle">
           Browse implementation plans by repository, filters, and search.
         </p>
@@ -139,7 +141,7 @@ const getPlanLink = (plan: PlanMetadata) => planLinks.value.get(plan) ?? null
         />
         <RepositoryStats :repository="currentRepository" />
       </div>
-    </header>
+    </BaseCard>
 
     <ErrorBoundary
       title="Unable to render plans"
@@ -152,15 +154,13 @@ const getPlanLink = (plan: PlanMetadata) => planLinks.value.get(plan) ?? null
       <p v-if="combinedError" class="home-view__error" data-testid="home-view-error">
         {{ combinedError }}
       </p>
-      <p v-if="isLoading" class="home-view__loading" data-testid="home-view-loading">
-        Loading plans…
-      </p>
+      <LoadingSpinner v-if="isLoading" label="Loading plans…" data-testid="home-view-loading" />
 
       <div class="home-view__content">
-        <aside class="home-view__filters">
+        <aside>
           <PlanFilters />
         </aside>
-        <div class="home-view__results">
+        <div>
           <PlanGrid
             :plans="filteredPlans"
             :get-plan-link="getPlanLink"
@@ -176,72 +176,42 @@ const getPlanLink = (plan: PlanMetadata) => planLinks.value.get(plan) ?? null
 
 <style scoped>
 .home-view {
-  padding: 0.25rem;
   display: grid;
-  gap: 1.25rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
 }
 
 .home-view__header {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  gap: 1.25rem;
-  border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
-  border-radius: 0.5rem;
-  padding: 1.1rem 1.25rem;
-  background: color-mix(in srgb, var(--surface-2) 94%, transparent);
-  box-shadow: var(--shadow-sm);
-}
-
-.home-view__title {
-  margin: 0;
-  font-size: clamp(1.45rem, 3.2vw, 2.1rem);
-  letter-spacing: -0.02em;
-  color: var(--text-h);
+  gap: var(--space-4);
 }
 
 .home-view__subtitle {
-  margin: 0.35rem 0 0;
-  color: var(--text-m, var(--text));
-  max-width: 56ch;
+  margin-top: var(--space-1);
+  color: var(--color-text-secondary);
 }
 
 .home-view__header-controls {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 0.8rem;
+  gap: var(--space-3);
   align-items: center;
 }
 
 .home-view__error {
-  margin: 0;
-  border: 1px solid color-mix(in srgb, #ef4444 35%, var(--border));
-  border-radius: 0.4rem;
-  padding: 0.8rem 0.9rem;
-  color: color-mix(in srgb, #ef4444 78%, var(--text-h));
-  background: color-mix(in srgb, #ef4444 10%, transparent);
-}
-
-.home-view__loading {
-  margin: 0;
-  color: var(--text-m, var(--text));
+  border-radius: var(--radius-default);
+  padding: var(--space-3);
+  background: var(--color-error-tint);
+  color: var(--color-on-error-tint);
 }
 
 .home-view__content {
   display: grid;
-  gap: 1.25rem;
-  grid-template-columns: minmax(0, 18rem) minmax(0, 1fr);
+  gap: var(--space-4);
+  grid-template-columns: 256px minmax(0, 1fr);
   align-items: start;
-}
-
-.home-view__filters,
-.home-view__results {
-  min-width: 0;
-}
-
-@media (max-width: 980px) {
-  .home-view__content {
-    grid-template-columns: 1fr;
-  }
 }
 </style>

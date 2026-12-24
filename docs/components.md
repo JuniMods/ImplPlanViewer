@@ -270,13 +270,47 @@ This document lists every Vue component in `plan-viewer/src/components`, includi
   <MetadataFooter :plan="plan" :repository="repository" :generated-at="manifestGeneratedAt" />
   ```
 
-## Legacy Component
-
-### `HelloWorld.vue`
-- **Props:** none
+### `detail/InlineMarkdown.vue`
+- **Props:**
+  - `content: string`
 - **Emits:** none
+- **Usage:** a single line of Markdown, e.g. a step or criterion
+  ```vue
+  <InlineMarkdown :content="step.text" />
+  ```
+
+## Base Components
+
+Every button, card and text field uses these components. Colors and sizes come from `src/assets/styles/design-tokens.css`, see [DESIGN.md](../DESIGN.md).
+
+### `ui/BaseButton.vue`
+- **Props:**
+  - `to?: RouteLocationRaw` renders a router link
+  - `href?: string` renders a plain link
+  - `disabled?: boolean` (default: `false`)
+  - `icon?: boolean` (default: `false`), square button that needs an `aria-label`
 - **Usage:**
   ```vue
-  <HelloWorld />
+  <BaseButton @click="copyLink">Copy Link</BaseButton>
+  <BaseButton :to="{ name: 'home' }">Home</BaseButton>
   ```
-- **Notes:** Vite starter/demo component; not part of the plan viewer feature surface.
+
+### `ui/BaseCard.vue`
+- **Props:**
+  - `as?: string` (default: `'section'`), the HTML element
+  - `padding?: 'compact' | 'default'` (default: `'default'`)
+- **Usage:**
+  ```vue
+  <BaseCard as="article" padding="compact">…</BaseCard>
+  ```
+
+### `ui/BaseInput.vue`
+- **Props:**
+  - `modelValue: string`, other attributes go to the `<input>`
+- **Emits:**
+  - `update:modelValue(value: string)`
+- **Exposes:** `focus()` focuses the field and selects its text
+- **Usage:**
+  ```vue
+  <BaseInput id="search" v-model="query" type="search" placeholder="Search plans" />
+  ```

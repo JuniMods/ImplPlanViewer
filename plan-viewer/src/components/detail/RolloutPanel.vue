@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 
 import { useMarkdown, useMarkdownHtml } from '../../composables'
+import { BaseCard } from '../ui'
 
 const props = withDefaults(
   defineProps<{
@@ -25,9 +26,9 @@ const { html: rolloutHtml, error: renderError } = useMarkdownHtml(render, normal
 </script>
 
 <template>
-  <section class="rollout-panel" data-testid="rollout-panel">
-    <header class="rollout-panel__header">
-      <h2 class="rollout-panel__title">Rollout</h2>
+  <BaseCard class="rollout-panel" data-testid="rollout-panel">
+    <header>
+      <h2>Rollout</h2>
       <p class="rollout-panel__subtitle">
         Deployment and release safeguards for this implementation.
       </p>
@@ -36,79 +37,20 @@ const { html: rolloutHtml, error: renderError } = useMarkdownHtml(render, normal
     <!-- eslint-disable vue/no-v-html -->
     <div
       v-if="rolloutHtml && !renderError"
-      class="rollout-panel__content rollout-panel__markdown"
+      class="inset markdown"
       data-testid="rollout-panel-content"
       v-html="rolloutHtml"
     />
     <!-- eslint-enable vue/no-v-html -->
-    <p
-      v-else
-      class="rollout-panel__content rollout-panel__fallback"
-      data-testid="rollout-panel-fallback"
-    >
+    <p v-else class="inset rollout-panel__fallback" data-testid="rollout-panel-fallback">
       {{ fallbackMessage }}
     </p>
-  </section>
+  </BaseCard>
 </template>
 
 <style scoped>
-.rollout-panel {
-  border: 1px solid var(--border);
-  border-radius: 0.75rem;
-  background: var(--bg);
-  padding: 1rem;
-  display: grid;
-  gap: 0.85rem;
-}
-
-.rollout-panel__header {
-  display: grid;
-  gap: 0.25rem;
-}
-
-.rollout-panel__title {
-  margin: 0;
-  color: var(--text-h);
-  font-size: 1.1rem;
-}
-
-.rollout-panel__subtitle {
-  margin: 0;
-  color: var(--text-m, var(--text));
-}
-
-.rollout-panel__content {
-  margin: 0;
-  border: 1px solid color-mix(in srgb, var(--accent) 12%, var(--border));
-  background: color-mix(in srgb, var(--accent) 5%, var(--bg));
-  border-radius: 0.6rem;
-  padding: 0.85rem;
-}
-
+.rollout-panel__subtitle,
 .rollout-panel__fallback {
-  color: var(--text-m, var(--text));
-}
-
-.rollout-panel__markdown :deep(p:first-child) {
-  margin-top: 0;
-}
-
-.rollout-panel__markdown :deep(p:last-child) {
-  margin-bottom: 0;
-}
-
-.rollout-panel__markdown :deep(a) {
-  color: var(--accent);
-}
-
-.rollout-panel__markdown :deep(pre) {
-  overflow-x: auto;
-  border-radius: 0.5rem;
-}
-
-.rollout-panel__markdown :deep(code.inline-code) {
-  border-radius: 0.3rem;
-  background: color-mix(in srgb, var(--text-h) 12%, transparent);
-  padding: 0.08rem 0.3rem;
+  color: var(--color-text-secondary);
 }
 </style>

@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 
 import { useMarkdown, useMarkdownHtml } from '../../composables'
+import { BaseCard } from '../ui'
 
 const props = defineProps<{
   objective: string
@@ -27,21 +28,17 @@ const { html: currentStateHtml, error: currentStateError } = useMarkdownHtml(
 </script>
 
 <template>
-  <section class="objective-block" data-testid="objective-block">
-    <h2 class="objective-block__title">Problem / Objective</h2>
+  <BaseCard class="objective-block" data-testid="objective-block">
+    <h2>Problem / Objective</h2>
 
     <!-- eslint-disable vue/no-v-html -->
     <div
       v-if="objectiveHtml && !objectiveError"
-      class="objective-block__panel objective-block__markdown"
+      class="inset markdown"
       data-testid="objective-content"
       v-html="objectiveHtml"
     />
-    <p
-      v-else
-      class="objective-block__panel objective-block__fallback"
-      data-testid="objective-content-fallback"
-    >
+    <p v-else class="inset objective-block__fallback" data-testid="objective-content-fallback">
       {{ objectiveFallback }}
     </p>
 
@@ -50,87 +47,34 @@ const { html: currentStateHtml, error: currentStateError } = useMarkdownHtml(
       class="objective-block__current-state"
       data-testid="current-state-block"
     >
-      <h3 class="objective-block__subtitle">Current State</h3>
+      <h3>Current State</h3>
 
       <div
         v-if="currentStateHtml && !currentStateError"
-        class="objective-block__panel objective-block__markdown"
+        class="inset markdown"
         data-testid="current-state-content"
         v-html="currentStateHtml"
       />
       <!-- eslint-enable vue/no-v-html -->
       <p
         v-else
-        class="objective-block__panel objective-block__fallback"
+        class="inset objective-block__fallback"
         data-testid="current-state-content-fallback"
       >
         {{ normalizedCurrentState }}
       </p>
     </section>
-  </section>
+  </BaseCard>
 </template>
 
 <style scoped>
-.objective-block {
-  border: 1px solid var(--border);
-  border-radius: 0.75rem;
-  background: var(--bg);
-  padding: 1rem;
-  display: grid;
-  gap: 0.85rem;
-}
-
-.objective-block__title,
-.objective-block__subtitle {
-  margin: 0;
-  color: var(--text-h);
-}
-
-.objective-block__title {
-  font-size: 1.1rem;
-}
-
-.objective-block__subtitle {
-  font-size: 1rem;
-}
-
 .objective-block__current-state {
   display: grid;
-  gap: 0.65rem;
-}
-
-.objective-block__panel {
-  margin: 0;
-  border: 1px solid color-mix(in srgb, var(--accent) 12%, var(--border));
-  background: color-mix(in srgb, var(--accent) 5%, var(--bg));
-  border-radius: 0.6rem;
-  padding: 0.85rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
 }
 
 .objective-block__fallback {
-  color: var(--text-m, var(--text));
-}
-
-.objective-block__markdown :deep(p:first-child) {
-  margin-top: 0;
-}
-
-.objective-block__markdown :deep(p:last-child) {
-  margin-bottom: 0;
-}
-
-.objective-block__markdown :deep(a) {
-  color: var(--accent);
-}
-
-.objective-block__markdown :deep(pre) {
-  overflow-x: auto;
-  border-radius: 0.5rem;
-}
-
-.objective-block__markdown :deep(code.inline-code) {
-  border-radius: 0.3rem;
-  background: color-mix(in srgb, var(--text-h) 12%, transparent);
-  padding: 0.08rem 0.3rem;
+  color: var(--color-text-secondary);
 }
 </style>

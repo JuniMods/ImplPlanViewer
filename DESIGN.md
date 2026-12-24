@@ -6,6 +6,7 @@ A comprehensive design specification for a professional, sleek desktop managemen
 
 ## Table of Contents
 
+0. [Validity and Decisions](#validity-and-decisions)
 1. [Design Philosophy](#design-philosophy)
 2. [Color System](#color-system)
 3. [Typography](#typography)
@@ -18,6 +19,26 @@ A comprehensive design specification for a professional, sleek desktop managemen
 10. [Animation & Transitions](#animation--transitions)
 11. [Responsive Breakpoints](#responsive-breakpoints)
 12. [Accessibility](#accessibility)
+
+---
+
+## Validity and Decisions
+
+This document decides how the app looks. Where the planning documents in `INITIAL_DOCS` differ (Vuetify, Material colors, Roboto, layouts below 1024px), this document applies. The [contrast minimums](#color-contrast) come first: if a color misses them, the color changes.
+
+| Question | Decision | Reason |
+|----------|----------|--------|
+| UI library | None. Vuetify and its icon font are removed | No Vuetify component was in use, but every page loaded it |
+| Colors | The palette below, not the Material palette | The app already used it, and it was the only complete definition |
+| Fonts | Inter and JetBrains Mono, not Roboto | Already in use. Self-hosted, Latin characters only; other characters use the system font |
+| Badge text | Darker than the semantic colors | Success, Warning, Info and Primary reached only 2.9:1 to 4.2:1 on their light backgrounds |
+| Placeholders | Gray 500 instead of Gray 400 | Gray 400 reaches only 2.5:1 on white |
+| Input borders | Gray 500 instead of Gray 300 | The border is what marks the field, so it needs 3:1 |
+| Focus | Ring only, without the additional shadow | The ring alone reaches 3:1, and the shadow replaced the shadow of cards |
+| Screen sizes | 1024px and wider, no phone or tablet layouts | The app is a desktop tool |
+| Components | Only what the app uses is built | Unused variants were untested and broke unnoticed |
+
+The code has exactly one place for these values: `plan-viewer/src/assets/styles/design-tokens.css`. Components use its tokens and contain no fixed colors. `tests/unit/styles/designSystem.test.ts` checks this and the contrast in both themes. The tables below also describe elements that do not exist yet (e.g. modals, tabs, select); they apply once such an element is needed.
 
 ---
 
@@ -48,11 +69,11 @@ A comprehensive design specification for a professional, sleek desktop managemen
 |------|-----|-----|-------|
 | Gray 900 | `#111827` | `17, 24, 39` | Primary text, headings |
 | Gray 700 | `#374151` | `55, 65, 81` | Secondary text |
-| Gray 500 | `#6B7280` | `107, 114, 128` | Placeholder text, disabled |
-| Gray 400 | `#9CA3AF` | `156, 163, 175` | Borders, dividers |
+| Gray 500 | `#6B7280` | `107, 114, 128` | Muted text, placeholders, input borders |
+| Gray 300 | `#D1D5DB` | `209, 213, 219` | Button borders |
 | Gray 200 | `#E5E7EB` | `229, 231, 235` | Light borders, separators |
-| Gray 100 | `#F3F4F6` | `243, 244, 246` | Background secondary |
-| Gray 50 | `#F9FAFB` | `249, 250, 251` | Background tertiary |
+| Gray 100 | `#F3F4F6` | `243, 244, 246` | Pressed buttons, neutral badges |
+| Gray 50 | `#F9FAFB` | `249, 250, 251` | Areas within cards, hover |
 | White | `#FFFFFF` | `255, 255, 255` | Cards, panels, primary background |
 
 ### Semantic Colors
@@ -68,16 +89,44 @@ A comprehensive design specification for a professional, sleek desktop managemen
 | Info | `#0284C7` | Informational states |
 | Info Light | `#E0F2FE` | Info backgrounds |
 
-### Dark Mode Palette (Optional)
+These colors are for icons, lines and charts. Text on the light backgrounds uses the darker colors from the badge table.
 
-| Name | Hex | Usage |
-|------|-----|-------|
-| Background Primary | `#0F172A` | Main background |
-| Background Secondary | `#1E293B` | Cards, panels |
-| Background Tertiary | `#334155` | Elevated surfaces |
-| Text Primary | `#F1F5F9` | Primary text |
-| Text Secondary | `#94A3B8` | Secondary text |
-| Border | `#475569` | Borders, dividers |
+### Theme Colors
+
+The theme follows the operating system until the user picks one. Every token has a value for both themes, so a component never has to know which one is active.
+
+| Token | Light | Dark | Usage |
+|-------|-------|------|-------|
+| `color-bg` | `#FFFFFF` | `#0F172A` | Page |
+| `color-surface` | `#FFFFFF` | `#1E293B` | Cards, header, footer, inputs, buttons |
+| `color-surface-inset` | `#F9FAFB` | `#0F172A` | Areas within a card |
+| `color-surface-hover` | `#F9FAFB` | `#334155` | Hovered buttons |
+| `color-surface-active` | `#F3F4F6` | `#475569` | Pressed buttons |
+| `color-text` | `#111827` | `#F1F5F9` | Text, headings |
+| `color-text-secondary` | `#374151` | `#94A3B8` | Descriptions |
+| `color-text-muted` | `#6B7280` | `#94A3B8` | Metadata, placeholders |
+| `color-border` | `#E5E7EB` | `#475569` | Cards, dividers |
+| `color-border-strong` | `#D1D5DB` | `#64748B` | Buttons |
+| `color-border-input` | `#6B7280` | `#64748B` | Inputs |
+| `color-primary` | `#2563EB` | `#60A5FA` | Links, focus ring, progress |
+| `color-primary-hover` | `#1D4ED8` | `#93C5FD` | Hovered links |
+| `color-primary-active` | `#1E40AF` | `#BFDBFE` | Pressed links |
+| `color-primary-solid` | `#2563EB` | `#2563EB` | Filled area below white text |
+| `color-success` | `#059669` | `#34D399` | Icons, lines, charts |
+| `color-warning` | `#D97706` | `#FBBF24` | Icons, lines, charts |
+| `color-error` | `#DC2626` | `#F87171` | Icons, lines, charts |
+
+Secondary and muted text is only for `color-bg`, `color-surface` and `color-surface-inset`. On `color-surface-hover` the dark theme reaches 4.0:1 with it.
+
+### Code Colors
+
+| Token | Light | Dark |
+|-------|-------|------|
+| `color-code-comment` | `#6B7280` | `#94A3B8` |
+| `color-code-keyword` | `#1D4ED8` | `#93C5FD` |
+| `color-code-string` | `#047857` | `#6EE7B7` |
+| `color-code-constant` | `#B45309` | `#FCD34D` |
+| `color-code-function` | `#7C3AED` | `#C4B5FD` |
 
 ---
 
@@ -196,8 +245,8 @@ All spacing values are multiples of the base unit for consistent rhythm.
 ### Grid System
 
 - **Columns**: 12-column grid
-- **Gutter**: `24px` (desktop), `16px` (tablet)
-- **Margin**: `32px` (desktop), `24px` (tablet), `16px` (mobile)
+- **Gutter**: `24px`
+- **Margin**: `24px`, `16px` at `1024px`
 
 ### Layout Regions
 
@@ -283,14 +332,13 @@ All spacing values are multiples of the base unit for consistent rhythm.
 |----------|-------|
 | Height | `32px` (small), `36px` (default), `40px` (large) |
 | Padding | `8px 12px` |
-| Border | `1px solid Gray 300` |
+| Border | `1px solid Gray 500` |
 | Border Radius | `6px` |
 | Font Size | `13px` (small), `14px` (default) |
 | Background | `White` |
 | Focus Border | `Primary (#2563EB)` |
-| Focus Shadow | `0 0 0 3px Primary Light` |
 | Error Border | `Error (#DC2626)` |
-| Placeholder Color | `Gray 400` |
+| Placeholder Color | `Gray 500` |
 
 #### Select / Dropdown
 
@@ -544,14 +592,17 @@ All spacing values are multiples of the base unit for consistent rhythm.
 
 #### Badge Variants
 
-| Variant | Background | Text Color | Border |
-|---------|------------|------------|--------|
-| Default | `Gray 100` | `Gray 700` | `none` |
-| Primary | `Primary Light` | `Primary` | `none` |
-| Success | `Success Light` | `Success` | `none` |
-| Warning | `Warning Light` | `Warning` | `none` |
-| Error | `Error Light` | `Error` | `none` |
-| Outline | `transparent` | `Gray 600` | `1px solid Gray 300` |
+Text on background, with the measured contrast.
+
+| Variant | Light | Dark | Used for |
+|---------|-------|------|----------|
+| Neutral | `#374151` on `#F3F4F6` (9.4:1) | `#E2E8F0` on `#334155` (8.4:1) | Chore |
+| Primary | `#1D4ED8` on `#DBEAFE` (5.5:1) | `#BFDBFE` on `#1E3A8A` (7.3:1) | Enhancement, scope |
+| Success | `#047857` on `#D1FAE5` (4.8:1) | `#6EE7B7` on `#064E3B` (6.4:1) | Feature, low priority |
+| Warning | `#92400E` on `#FEF3C7` (6.4:1) | `#FCD34D` on `#78350F` (6.3:1) | Refactor, high priority |
+| Error | `#B91C1C` on `#FEE2E2` (5.3:1) | `#FCA5A5` on `#7F1D1D` (5.3:1) | Bug fix, critical priority, error messages |
+| Info | `#0369A1` on `#E0F2FE` (5.2:1) | `#7DD3FC` on `#0C4A6E` (5.7:1) | Medium priority |
+| Outline | `color-text-secondary` on the card (10.3:1) | `color-text-secondary` on the card (5.7:1) | Unknown values, `1px` border |
 
 ---
 
@@ -881,13 +932,12 @@ transition: color 100ms ease-out;
 
 ## Responsive Breakpoints
 
-| Name | Min Width | Max Width | Target |
-|------|-----------|-----------|--------|
-| Mobile | `0px` | `639px` | Phones |
-| Tablet | `640px` | `1023px` | Tablets |
-| Desktop | `1024px` | `1279px` | Laptops |
-| Wide | `1280px` | `1535px` | Monitors |
-| Ultra Wide | `1536px` | `∞` | Large displays |
+| Name | Width | Layout |
+|------|-------|--------|
+| Desktop | from `1024px` | Two plan cards per row, detail sections below each other |
+| Wide | from `1280px` | Three plan cards per row, detail sections side by side |
+
+Styles without a media query apply from `1024px`. There are no breakpoints below that.
 
 ### Desktop-First Considerations
 
@@ -917,14 +967,12 @@ Since this is a desktop management UI:
 | Focus Ring Width | `2px` |
 | Focus Ring Offset | `2px` |
 | Focus Ring Style | `solid` |
-| Focus Shadow | `0 0 0 3px Primary Light` |
 
 ### Interactive Element Sizes
 
 | Element | Minimum Size |
 |---------|--------------|
 | Click targets | `32px × 32px` |
-| Touch targets (if mobile) | `44px × 44px` |
 | Button min-width | `64px` |
 
 ### Keyboard Navigation
@@ -939,61 +987,11 @@ Since this is a desktop management UI:
 
 ## Implementation Notes
 
-### CSS Variables Example
-
-```css
-:root {
-  /* Colors */
-  --color-primary: #2563EB;
-  --color-primary-hover: #1D4ED8;
-  --color-primary-light: #DBEAFE;
-  --color-gray-900: #111827;
-  --color-gray-700: #374151;
-  --color-gray-500: #6B7280;
-  --color-gray-400: #9CA3AF;
-  --color-gray-200: #E5E7EB;
-  --color-gray-100: #F3F4F6;
-  --color-gray-50: #F9FAFB;
-  
-  /* Typography */
-  --font-primary: 'Inter', sans-serif;
-  --text-xs: 11px;
-  --text-sm: 12px;
-  --text-base: 13px;
-  --text-md: 14px;
-  --text-lg: 16px;
-  --text-xl: 20px;
-  --text-2xl: 24px;
-  --text-3xl: 32px;
-  
-  /* Spacing */
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 20px;
-  --space-6: 24px;
-  --space-8: 32px;
-  
-  /* Border Radius */
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 12px;
-  --radius-full: 9999px;
-  
-  /* Shadows */
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.1);
-  --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.1);
-  --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.1);
-  --shadow-xl: 0 20px 25px rgba(0, 0, 0, 0.1);
-  
-  /* Transitions */
-  --transition-fast: 100ms ease-out;
-  --transition-normal: 150ms ease-out;
-  --transition-slow: 300ms ease-out;
-}
-```
+- All values are CSS variables in `plan-viewer/src/assets/styles/design-tokens.css`. The file replaces the example that used to be here.
+- `light-dark(<light>, <dark>)` holds both theme values of a color. `useTheme` sets `data-theme`, which switches `color-scheme` and with it also native controls and scrollbars.
+- Transition variables contain duration and easing: `transition: color var(--transition-fast)`.
+- `BaseButton`, `BaseCard` and `BaseInput` in `plan-viewer/src/components/ui` are the only buttons, cards and text fields. `BaseButton` is the secondary button; the app has no action that needs another variant.
+- Rendered Markdown gets its styles from `plan-viewer/src/assets/styles/markdown.css`.
 
 ---
 
@@ -1032,5 +1030,5 @@ Since this is a desktop management UI:
 
 ---
 
-*Document Version: 1.0*  
-*Last Updated: 2026-04-05*
+*Document Version: 1.1*  
+*Last Updated: 2026-12-24*

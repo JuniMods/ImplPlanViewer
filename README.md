@@ -117,7 +117,7 @@ Rich structured rendering of each plan:
 - Light and dark modes
 - System preference detection as default
 - Persistent toggle switch
-- Material Design 3 components via Vuetify
+- Colors, fonts and spacing follow [DESIGN.md](DESIGN.md)
 
 ### ⌨️ Keyboard Navigation
 - `←` / `→` to navigate between plans
@@ -170,6 +170,7 @@ npm run lint
 npm run format # Check formatting, fix with: npm run format:write
 npm run test   # Pipeline tests, then app tests
 npm run build
+npm run check:bundle # Size of what every page loads, needs a build without plan data
 ```
 
 Optional, from `plan-viewer/`:
@@ -180,7 +181,6 @@ npm run perf:bundle  # Optional: alias for bundle analysis build
 npm run perf:lighthouse # Optional: builds, serves, and runs Lighthouse
 npm run test:cross-browser # Optional: smoke checks chromium/firefox/webkit
 npm run test:responsive # Optional: smoke checks multiple viewport sizes
-npm run build-storybook # Optional: validates Storybook static build
 ```
 
 ## 🔧 Configuration
@@ -410,7 +410,7 @@ Files in `implementation-plans/` must follow: `NNN_descriptive_name.md`
 | **Framework** | Vue 3 | Reactive UI components |
 | **Language** | TypeScript | Type safety and IDE support |
 | **Build Tool** | Vite | Fast dev server and optimized builds |
-| **UI Library** | Vuetify 3 | Material Design components |
+| **Styling** | Scoped CSS + design tokens | Own components, see [DESIGN.md](DESIGN.md) |
 | **Routing** | Vue Router | Client-side navigation |
 | **State** | Pinia | Centralized state management |
 | **Markdown** | vue-markdown-render | Vue-integrated markdown parsing |

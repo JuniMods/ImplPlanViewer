@@ -50,14 +50,14 @@ const normalizedSkeletonLines = computed(() =>
   display: grid;
   justify-items: center;
   gap: var(--space-3);
-  color: var(--color-text-primary);
+  color: var(--color-text);
   padding: var(--space-6);
 }
 
 .loading-spinner__indicator {
   width: 24px;
   height: 24px;
-  border: 2px solid var(--color-gray-200);
+  border: 2px solid var(--color-border);
   border-top-color: var(--color-primary);
   border-radius: 50%;
   animation: loading-spinner-rotate 0.75s linear infinite;
@@ -73,7 +73,7 @@ const normalizedSkeletonLines = computed(() =>
   height: 14px;
   width: var(--line-width);
   border-radius: var(--radius-sm);
-  background: var(--color-gray-100);
+  background: var(--color-neutral-tint);
   animation: loading-spinner-shimmer 1.2s ease-in-out infinite;
 }
 

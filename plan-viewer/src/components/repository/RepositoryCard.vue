@@ -3,6 +3,7 @@ import { computed } from 'vue'
 
 import type { Repository } from '../../types'
 import { formatDate } from '../../utils'
+import { BaseButton, BaseCard } from '../ui'
 
 const props = withDefaults(
   defineProps<{
@@ -31,9 +32,10 @@ const visibilityLabel = computed(() => (props.repository?.private ? 'Private' : 
 </script>
 
 <template>
-  <article
+  <BaseCard
+    as="article"
+    :padding="compact ? 'compact' : 'default'"
     class="repository-card"
-    :class="{ 'repository-card--compact': compact }"
     data-testid="repository-card"
   >
     <template v-if="hasRepository && repository">
@@ -43,7 +45,7 @@ const visibilityLabel = computed(() => (props.repository?.private ? 'Private' : 
       </header>
 
       <p class="repository-card__full-name">{{ repository.fullName }}</p>
-      <p class="repository-card__description">{{ repositoryDescription }}</p>
+      <p>{{ repositoryDescription }}</p>
 
       <dl class="repository-card__meta">
         <div>
@@ -70,127 +72,75 @@ const visibilityLabel = computed(() => (props.repository?.private ? 'Private' : 
         <li v-for="topic in repositoryTopics" :key="topic">{{ topic }}</li>
       </ul>
 
-      <a
+      <BaseButton
         :href="repository.htmlUrl"
         target="_blank"
         rel="noreferrer noopener"
         class="repository-card__link"
       >
         Open repository
-      </a>
+      </BaseButton>
     </template>
 
     <p v-else class="repository-card__empty">Select a repository to view details.</p>
-  </article>
+  </BaseCard>
 </template>
 
 <style scoped>
-.repository-card {
-  border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
-  border-radius: 0.5rem;
-  padding: 1.1rem;
-  background: color-mix(in srgb, var(--surface-2) 95%, transparent);
-  display: grid;
-  gap: 0.95rem;
-  box-shadow: var(--shadow-sm);
-}
-
-.repository-card--compact {
-  gap: 0.5rem;
-  padding: 0.75rem;
-}
-
 .repository-card__header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
 .repository-card__name {
-  margin: 0;
-  font-size: 1.05rem;
-  color: var(--text-h);
-}
-
-.repository-card__badge {
-  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
-  border-radius: 0.3rem;
-  padding: 0.12rem 0.52rem;
-  font-size: 0.75rem;
-  color: var(--text-h);
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  font-size: var(--text-h3);
+  line-height: var(--line-height-h3);
 }
 
 .repository-card__full-name,
-.repository-card__description,
 .repository-card__topics-empty,
 .repository-card__empty {
-  margin: 0;
-  color: var(--text-m);
-}
-
-.repository-card__description {
-  color: var(--text-h);
+  color: var(--color-text-secondary);
 }
 
 .repository-card__meta {
-  margin: 0;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .repository-card__meta dt {
-  font-size: 0.75rem;
-  color: var(--text-m);
+  font-size: var(--text-caption);
+  color: var(--color-text-secondary);
 }
 
 .repository-card__meta dd {
-  margin: 0.1rem 0 0;
-  color: var(--text-h);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 .repository-card__states,
 .repository-card__topics {
-  margin: 0;
   padding: 0;
   list-style: none;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
+  gap: var(--space-2);
 }
 
+.repository-card__badge,
 .repository-card__states li,
 .repository-card__topics li {
-  border: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
-  border-radius: 0.3rem;
-  padding: 0.18rem 0.52rem;
-  font-size: 0.75rem;
-  color: var(--text-m);
-  background: color-mix(in srgb, var(--surface-1) 90%, transparent);
+  border-radius: var(--radius-sm);
+  padding: 0 var(--space-2);
+  font-size: var(--text-caption);
+  line-height: 22px;
+  background: var(--color-neutral-tint);
+  color: var(--color-on-neutral-tint);
 }
 
 .repository-card__link {
   justify-self: start;
-  color: var(--text-h);
-  font-weight: 600;
-  text-decoration: none;
-  border: 1px solid color-mix(in srgb, var(--border) 76%, transparent);
-  border-radius: 0.35rem;
-  padding: 0.3rem 0.62rem;
-  background: color-mix(in srgb, var(--surface-1) 90%, transparent);
-}
-
-.repository-card__link:hover {
-  border-color: var(--border-strong);
-  box-shadow: none;
-}
-
-@media (max-width: 520px) {
-  .repository-card__meta {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 </style>

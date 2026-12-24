@@ -9,8 +9,7 @@
     "dev": "vite",
     "build": "vue-tsc -b && vite build",
     "build:analyze": "BUNDLE_ANALYZE=true npm run build",
-    "storybook": "storybook dev -p 6006 --ci",
-    "build-storybook": "storybook build",
+    "check:bundle": "node ./scripts/check-bundle-size.mjs",
     "perf:bundle": "npm run build:analyze",
     "perf:lighthouse": "npm run build && node ./scripts/run-lighthouse.mjs",
     "test:cross-browser": "npm run build && node ./scripts/run-cross-browser.mjs",
@@ -25,18 +24,15 @@
   "dependencies": {
     "@fontsource/inter": "^5.2.8",
     "@fontsource/jetbrains-mono": "^5.2.8",
-    "@mdi/font": "^7.4.47",
     "d3": "^7.9.0",
     "markdown-it": "^14.1.0",
     "markdown-it-task-lists": "^2.1.1",
     "pinia": "^3.0.3",
     "shiki": "^3.14.0",
     "vue": "^3.5.30",
-    "vue-router": "^4.5.1",
-    "vuetify": "^3.10.7"
+    "vue-router": "^4.5.1"
   },
   "devDependencies": {
-    "@storybook/vue3-vite": "^10.3.4",
     "@types/d3": "^7.4.3",
     "@types/markdown-it": "^14.1.2",
     "@types/node": "^24.12.0",
@@ -51,11 +47,8 @@
     "lighthouse": "^12.6.1",
     "prettier": "^3.5.3",
     "rollup-plugin-visualizer": "^6.0.3",
-    "storybook": "^10.3.4",
-    "svgo": "^4.0.1",
     "typescript": "~5.9.3",
     "vite": "^8.0.1",
-    "vite-plugin-vuetify": "^2.1.2",
     "vitest": "^4.1.2",
     "vue-eslint-parser": "^9.4.3",
     "vue-tsc": "^3.2.5"

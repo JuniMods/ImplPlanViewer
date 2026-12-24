@@ -14,11 +14,6 @@ type MediaQueryListLike = {
   removeEventListener?: (type: 'change', listener: ThemeChangeHandler) => void
 }
 
-export interface UseThemeOptions {
-  applyTheme?: (theme: ThemePreferenceType) => void
-  syncDocument?: boolean
-}
-
 const getMatchMedia = (): MediaQueryListLike | null => {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
     return null
@@ -33,20 +28,11 @@ const applyThemeToDocument = (theme: ThemePreferenceType): void => {
   }
 
   document.documentElement.setAttribute('data-theme', theme)
-  document.documentElement.classList.toggle('dark', theme === ThemePreference.DARK)
 }
 
-export const useTheme = (options: UseThemeOptions = {}) => {
+export const useTheme = () => {
   const themeStore = useThemeStore()
   const { mode, systemPreference, effectiveTheme } = storeToRefs(themeStore)
-
-  const applyTheme = (theme: ThemePreferenceType): void => {
-    if (options.syncDocument !== false) {
-      applyThemeToDocument(theme)
-    }
-
-    options.applyTheme?.(theme)
-  }
 
   const syncSystemPreference = (event: { matches: boolean }): void => {
     if (themeStore.mode !== ThemeMode.SYSTEM) {
@@ -65,11 +51,9 @@ export const useTheme = (options: UseThemeOptions = {}) => {
     mediaQuery.addEventListener('change', syncSystemPreference)
   }
 
-  applyTheme(effectiveTheme.value)
+  applyThemeToDocument(effectiveTheme.value)
 
-  const stopWatchingTheme = watch(effectiveTheme, (theme) => {
-    applyTheme(theme)
-  })
+  const stopWatchingTheme = watch(effectiveTheme, applyThemeToDocument)
 
   const cleanup = (): void => {
     stopWatchingTheme()
@@ -91,7 +75,6 @@ export const useTheme = (options: UseThemeOptions = {}) => {
     setMode: themeStore.setMode,
     toggleMode: themeStore.toggleMode,
     detectSystemPreference: themeStore.detectSystemPreference,
-    applyTheme,
     cleanup,
   }
 }

@@ -54,4 +54,9 @@ jobs:
 
       - name: Build app
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        id: build
         run: npm run build
+
+      - name: Check bundle size
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: npm run check:bundle

@@ -44,7 +44,7 @@ const onToggle = (event: Event): void => {
     <details class="ai-intent-card__panel" :open="isOpen" @toggle="onToggle">
       <summary class="ai-intent-card__summary" data-testid="ai-intent-card-summary">
         <span class="ai-intent-card__heading">{{ index + 1 }}. {{ headingText }}</span>
-        <span v-if="emoji" class="ai-intent-card__emoji">{{ emoji }}</span>
+        <span v-if="emoji">{{ emoji }}</span>
       </summary>
 
       <div class="ai-intent-card__content">
@@ -53,12 +53,12 @@ const onToggle = (event: Event): void => {
           <!-- eslint-disable vue/no-v-html -->
           <div
             v-if="whatHtml && !whatError"
-            class="ai-intent-card__panel-body ai-intent-card__markdown"
+            class="inset markdown"
             data-testid="ai-intent-what-content"
             v-html="whatHtml"
           />
           <!-- eslint-enable vue/no-v-html -->
-          <p v-else class="ai-intent-card__panel-body ai-intent-card__fallback">
+          <p v-else class="inset ai-intent-card__fallback">
             {{ normalizedWhat || 'No details provided.' }}
           </p>
         </section>
@@ -68,12 +68,12 @@ const onToggle = (event: Event): void => {
           <!-- eslint-disable vue/no-v-html -->
           <div
             v-if="whyHtml && !whyError"
-            class="ai-intent-card__panel-body ai-intent-card__markdown"
+            class="inset markdown"
             data-testid="ai-intent-why-content"
             v-html="whyHtml"
           />
           <!-- eslint-enable vue/no-v-html -->
-          <p v-else class="ai-intent-card__panel-body ai-intent-card__fallback">
+          <p v-else class="inset ai-intent-card__fallback">
             {{ normalizedWhy || 'No details provided.' }}
           </p>
         </section>
@@ -83,12 +83,12 @@ const onToggle = (event: Event): void => {
           <!-- eslint-disable vue/no-v-html -->
           <div
             v-if="howHtml && !howError"
-            class="ai-intent-card__panel-body ai-intent-card__markdown"
+            class="inset markdown"
             data-testid="ai-intent-how-content"
             v-html="howHtml"
           />
           <!-- eslint-enable vue/no-v-html -->
-          <p v-else class="ai-intent-card__panel-body ai-intent-card__fallback">
+          <p v-else class="inset ai-intent-card__fallback">
             {{ normalizedHow || 'No details provided.' }}
           </p>
         </section>
@@ -99,13 +99,12 @@ const onToggle = (event: Event): void => {
 
 <style scoped>
 .ai-intent-card {
-  border: 1px solid var(--border);
-  border-radius: 0.75rem;
-  background: var(--bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
 }
 
 .ai-intent-card__panel {
-  padding: 0.8rem 0.9rem;
+  padding: var(--space-3) var(--space-4);
 }
 
 .ai-intent-card__summary {
@@ -113,9 +112,7 @@ const onToggle = (event: Event): void => {
   cursor: pointer;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  font-weight: 600;
-  color: var(--text-h);
+  gap: var(--space-2);
 }
 
 .ai-intent-card__summary::-webkit-details-marker {
@@ -123,70 +120,30 @@ const onToggle = (event: Event): void => {
 }
 
 .ai-intent-card__heading {
-  font-size: 1rem;
-}
-
-.ai-intent-card__emoji {
-  font-size: 1rem;
+  font-size: var(--text-h4);
+  font-weight: var(--font-weight-semibold);
 }
 
 .ai-intent-card__content {
-  margin-top: 0.85rem;
+  margin-top: var(--space-3);
   display: grid;
-  gap: 0.7rem;
-  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: var(--space-3);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .ai-intent-card__section {
   display: grid;
-  gap: 0.45rem;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-2);
 }
 
 .ai-intent-card__label {
-  margin: 0;
-  color: var(--text-h);
-  font-size: 0.95rem;
-}
-
-.ai-intent-card__panel-body {
-  margin: 0;
-  border: 1px solid color-mix(in srgb, var(--accent) 12%, var(--border));
-  background: color-mix(in srgb, var(--accent) 5%, var(--bg));
-  border-radius: 0.6rem;
-  padding: 0.75rem;
-  color: var(--text);
+  font-size: var(--text-body-small);
+  line-height: var(--line-height-body-small);
 }
 
 .ai-intent-card__fallback {
-  color: var(--text-m, var(--text));
-}
-
-.ai-intent-card__markdown :deep(p:first-child) {
-  margin-top: 0;
-}
-
-.ai-intent-card__markdown :deep(p:last-child) {
-  margin-bottom: 0;
-}
-
-.ai-intent-card__markdown :deep(a) {
-  color: var(--accent);
-}
-
-.ai-intent-card__markdown :deep(pre) {
-  overflow-x: auto;
-  border-radius: 0.5rem;
-}
-
-.ai-intent-card__markdown :deep(code.inline-code) {
-  border-radius: 0.3rem;
-  background: color-mix(in srgb, var(--text-h) 12%, transparent);
-  padding: 0.08rem 0.3rem;
-}
-
-@media (min-width: 900px) {
-  .ai-intent-card__content {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+  color: var(--color-text-secondary);
 }
 </style>

@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useSearch } from '../../composables'
 import { useFiltersStore, usePlansStore } from '../../stores'
 import type { PlanMetadata } from '../../types'
+import { BaseButton, BaseCard, BaseInput } from '../ui'
 
 const emit = defineEmits<{
   'update:query': [query: string]
@@ -12,7 +13,7 @@ const emit = defineEmits<{
 const plansStore = usePlansStore()
 const filtersStore = useFiltersStore()
 const { query, searchQuery, clearQuery, flush } = useSearch({ debounceMs: 300 })
-const searchInput = ref<HTMLInputElement | null>(null)
+const searchInput = ref<InstanceType<typeof BaseInput> | null>(null)
 
 const filteredResultCount = computed(
   () =>
@@ -25,7 +26,6 @@ const resultLabel = computed(
 
 const focusSearchInput = (): void => {
   searchInput.value?.focus()
-  searchInput.value?.select()
 }
 
 const clearSearch = (): void => {
@@ -82,31 +82,28 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="plan-search" data-testid="plan-search">
+  <BaseCard padding="compact" class="plan-search" data-testid="plan-search">
     <div class="plan-search__input-wrapper">
-      <span class="plan-search__icon" aria-hidden="true">🔍</span>
+      <span aria-hidden="true">🔍</span>
       <label class="sr-only" for="plan-search-input">Search plans</label>
-      <input
+      <BaseInput
         id="plan-search-input"
         ref="searchInput"
         v-model="query"
         type="search"
-        class="plan-search__input"
         data-testid="plan-search-input"
         placeholder="Search title, objective, scope, or change areas"
         autocomplete="off"
         @keydown.enter="flush"
       />
-      <button
+      <BaseButton
         v-if="query"
-        type="button"
-        class="plan-search__clear"
         data-testid="plan-search-clear"
         aria-label="Clear search"
         @click="clearSearch"
       >
         Clear
-      </button>
+      </BaseButton>
     </div>
 
     <div class="plan-search__meta">
@@ -115,73 +112,30 @@ onBeforeUnmount(() => {
       }}</span>
       <kbd class="plan-search__shortcut" aria-label="Keyboard shortcut">/</kbd>
     </div>
-  </section>
+  </BaseCard>
 </template>
 
 <style scoped>
-.plan-search {
-  border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
-  border-radius: 0.5rem;
-  padding: 0.95rem 1.1rem;
-  background: color-mix(in srgb, var(--surface-2) 94%, transparent);
-  display: grid;
-  gap: 0.75rem;
-  box-shadow: var(--shadow-sm);
-}
-
-.plan-search__input-wrapper {
+.plan-search__input-wrapper,
+.plan-search__meta {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-}
-
-.plan-search__icon {
-  font-size: 0.95rem;
-  opacity: 0.8;
-}
-
-.plan-search__input {
-  flex: 1;
-  min-width: 0;
-  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
-  border-radius: 0.35rem;
-  padding: 0.52rem 0.72rem;
-  background: color-mix(in srgb, var(--surface-1) 90%, transparent);
-  color: var(--text-h);
-}
-
-.plan-search__clear {
-  border: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
-  border-radius: 0.35rem;
-  padding: 0.35rem 0.6rem;
-  font-size: 0.8rem;
-  background: color-mix(in srgb, var(--surface-1) 90%, transparent);
-  color: var(--text-h);
-  cursor: pointer;
-}
-
-.plan-search__clear:hover {
-  border-color: var(--border-strong);
+  gap: var(--space-2);
 }
 
 .plan-search__meta {
-  display: flex;
   justify-content: space-between;
-  align-items: center;
-  gap: 0.5rem;
 }
 
 .plan-search__count {
-  font-size: 0.85rem;
-  color: var(--text-m, var(--text));
+  font-size: var(--text-body-small);
+  color: var(--color-text-secondary);
 }
 
 .plan-search__shortcut {
-  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
-  border-radius: 0.4rem;
-  padding: 0.15rem 0.4rem;
-  font-size: 0.75rem;
-  color: var(--text-h);
-  background: color-mix(in srgb, var(--surface-1) 90%, transparent);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  padding: 0 var(--space-2);
+  color: var(--color-text-secondary);
 }
 </style>

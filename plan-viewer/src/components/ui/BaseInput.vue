@@ -1,155 +1,48 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { ref } from 'vue'
 
-export interface BaseInputProps {
-  modelValue?: string | number
-  type?: string
-  placeholder?: string
-  disabled?: boolean
-  readonly?: boolean
-  error?: boolean
-  size?: 'sm' | 'default' | 'lg'
-  id?: string
-  name?: string
-  autocomplete?: string
+const model = defineModel<string>({ required: true })
+
+const input = ref<HTMLInputElement | null>(null)
+
+/** Focuses the field and selects its text, so typing replaces it. */
+const focus = (): void => {
+  input.value?.focus()
+  input.value?.select()
 }
 
-const props = withDefaults(defineProps<BaseInputProps>(), {
-  modelValue: undefined,
-  type: 'text',
-  placeholder: undefined,
-  size: 'default',
-  error: false,
-  disabled: false,
-  readonly: false,
-  id: undefined,
-  name: undefined,
-  autocomplete: undefined,
-})
-
-const emit = defineEmits<{
-  'update:modelValue': [value: string]
-  blur: [event: FocusEvent]
-  focus: [event: FocusEvent]
-  enter: []
-}>()
-
-const inputClasses = computed(() => [
-  'base-input',
-  `base-input--${props.size}`,
-  {
-    'base-input--error': props.error,
-    'base-input--disabled': props.disabled,
-    'base-input--readonly': props.readonly,
-  },
-])
-
-const handleInput = (event: Event) => {
-  const target = event.target as HTMLInputElement
-  emit('update:modelValue', target.value)
-}
-
-const handleKeydown = (event: KeyboardEvent) => {
-  if (event.key === 'Enter') {
-    emit('enter')
-  }
-}
+defineExpose({ focus })
 </script>
 
 <template>
-  <input
-    :id="id"
-    :name="name"
-    :type="type"
-    :value="modelValue"
-    :placeholder="placeholder"
-    :disabled="disabled"
-    :readonly="readonly"
-    :autocomplete="autocomplete"
-    :class="inputClasses"
-    :aria-invalid="error ? 'true' : undefined"
-    @input="handleInput"
-    @blur="emit('blur', $event)"
-    @focus="emit('focus', $event)"
-    @keydown="handleKeydown"
-  />
+  <input ref="input" v-model="model" class="base-input" />
 </template>
 
 <style scoped>
 .base-input {
-  font-family: var(--font-primary);
-  font-size: var(--text-body);
-  line-height: var(--line-height-body);
-  font-weight: var(--font-weight-regular);
-  color: var(--color-text-primary);
-  background: var(--color-white);
-  border: 1px solid var(--color-gray-300);
-  border-radius: var(--radius-default);
-  transition:
-    border-color calc(var(--transition-fast) * 1ms) var(--ease-out),
-    box-shadow calc(var(--transition-fast) * 1ms) var(--ease-out);
   width: 100%;
-}
-
-/* Size Variants */
-.base-input--sm {
-  height: 32px;
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--text-body-small);
-}
-
-.base-input--default {
+  min-width: 0;
   height: 36px;
-  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-default);
+  padding: 0 var(--space-3);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--text-body);
 }
 
-.base-input--lg {
-  height: 40px;
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--text-body-large);
-}
-
-/* Placeholder */
 .base-input::placeholder {
-  color: var(--color-gray-400);
+  color: var(--color-text-muted);
+  opacity: 1;
 }
 
-/* Focus State */
-.base-input:focus {
-  outline: none;
+.base-input:hover:not(:disabled) {
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px var(--color-primary-light);
 }
 
-/* Error State */
-.base-input--error {
-  border-color: var(--color-error);
-}
-
-.base-input--error:focus {
-  border-color: var(--color-error);
-  box-shadow: 0 0 0 3px var(--color-error-light);
-}
-
-/* Disabled State */
-.base-input:disabled,
-.base-input--disabled {
-  background: var(--color-gray-50);
-  color: var(--color-gray-500);
+.base-input:disabled {
+  background: var(--color-surface-inset);
+  color: var(--color-text-muted);
   cursor: not-allowed;
-  opacity: 0.6;
-}
-
-/* Readonly State */
-.base-input--readonly {
-  background: var(--color-gray-50);
-  cursor: default;
-}
-
-/* Reduced Motion */
-@media (prefers-reduced-motion: reduce) {
-  .base-input {
-    transition: none;
-  }
 }
 </style>

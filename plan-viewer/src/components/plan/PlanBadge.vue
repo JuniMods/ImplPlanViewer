@@ -66,72 +66,43 @@ const badgeStyle = computed<BadgeStyle>(() => {
   text-transform: uppercase;
 }
 
-.plan-badge--tonal {
-  border-color: transparent;
+.plan-badge--plan-feature,
+.plan-badge--priority-low {
+  color: var(--color-on-success-tint);
+  background: var(--color-success-tint);
 }
 
-.plan-badge--outlined {
-  background: transparent;
+.plan-badge--plan-enhancement,
+.plan-badge--plan-scope {
+  color: var(--color-on-primary-tint);
+  background: var(--color-primary-tint);
 }
 
-/* Type badges */
-.plan-badge--plan-feature {
-  color: var(--color-success);
-  background: var(--color-success-light);
-}
-
-.plan-badge--plan-enhancement {
-  color: var(--color-primary);
-  background: var(--color-primary-light);
-}
-
-.plan-badge--plan-bug {
-  color: var(--color-error);
-  background: var(--color-error-light);
-}
-
-.plan-badge--plan-refactor {
-  color: var(--color-warning);
-  background: var(--color-warning-light);
-}
-
-.plan-badge--plan-chore {
-  color: var(--color-gray-700);
-  background: var(--color-gray-100);
-}
-
-/* Priority badges */
+.plan-badge--plan-bug,
 .plan-badge--priority-critical {
-  color: var(--color-error);
-  background: var(--color-error-light);
+  color: var(--color-on-error-tint);
+  background: var(--color-error-tint);
 }
 
+.plan-badge--plan-refactor,
 .plan-badge--priority-high {
-  color: var(--color-warning);
-  background: var(--color-warning-light);
+  color: var(--color-on-warning-tint);
+  background: var(--color-warning-tint);
 }
 
 .plan-badge--priority-medium {
-  color: var(--color-info);
-  background: var(--color-info-light);
+  color: var(--color-on-info-tint);
+  background: var(--color-info-tint);
 }
 
-.plan-badge--priority-low {
-  color: var(--color-success);
-  background: var(--color-success-light);
+.plan-badge--plan-chore {
+  color: var(--color-on-neutral-tint);
+  background: var(--color-neutral-tint);
 }
 
-/* Scope badge */
-.plan-badge--plan-scope {
-  color: var(--color-primary);
-  border-color: var(--color-primary-light);
-  background: var(--color-primary-light);
-}
-
-/* Grey/Unknown */
+/* Unknown values */
 .plan-badge--grey {
-  color: var(--color-gray-600);
-  border-color: var(--color-gray-200);
-  background: var(--color-gray-100);
+  color: var(--color-text-secondary);
+  border-color: var(--color-border-strong);
 }
 </style>

@@ -51,20 +51,18 @@ describe('scaleNodeRadii', () => {
 
 describe('getNodeFill', () => {
   it('returns semantic colors for plan and change types', () => {
-    expect(getNodeFill(nodes[0]!)).toBe('var(--accent)')
-    expect(getNodeFill(nodes[1]!)).toBe('#16a34a')
-    expect(getNodeFill(nodes[2]!)).toBe('#f59e0b')
+    expect(getNodeFill(nodes[0]!)).toBe('var(--color-primary)')
+    expect(getNodeFill(nodes[1]!)).toBe('var(--color-success)')
+    expect(getNodeFill(nodes[2]!)).toBe('var(--color-warning)')
     expect(
       getNodeFill({
         ...nodes[2]!,
         changeType: ScopeAreaChangeType.REMOVE,
       })
-    ).toBe('#dc2626')
+    ).toBe('var(--color-error)')
   })
 
   it('falls back to the default area color when change type is absent', () => {
-    expect(getNodeFill({ ...nodes[1]!, changeType: undefined })).toBe(
-      'color-mix(in srgb, var(--accent) 55%, var(--bg))'
-    )
+    expect(getNodeFill({ ...nodes[1]!, changeType: undefined })).toBe('var(--color-text-muted)')
   })
 })

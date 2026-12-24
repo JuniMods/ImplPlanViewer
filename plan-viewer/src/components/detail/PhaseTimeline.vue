@@ -2,6 +2,8 @@
 import { computed } from 'vue'
 
 import type { Phase } from '../../types'
+import { BaseCard } from '../ui'
+import InlineMarkdown from './InlineMarkdown.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -35,9 +37,9 @@ const progressLabel = computed(() =>
 </script>
 
 <template>
-  <section class="phase-timeline" data-testid="phase-timeline">
-    <header class="phase-timeline__header">
-      <h2 class="phase-timeline__title">Phase Timeline</h2>
+  <BaseCard class="phase-timeline" data-testid="phase-timeline">
+    <header>
+      <h2>Phase Timeline</h2>
       <p class="phase-timeline__progress" data-testid="phase-timeline-progress">
         {{ progressLabel }}
       </p>
@@ -54,9 +56,9 @@ const progressLabel = computed(() =>
         class="phase-timeline__item"
         data-testid="phase-timeline-phase"
       >
-        <article class="phase-timeline__card">
+        <article class="phase-timeline__card inset">
           <p class="phase-timeline__phase-label">Phase {{ phase.number }}</p>
-          <h3 class="phase-timeline__phase-name">{{ phase.name || 'Untitled phase' }}</h3>
+          <h3>{{ phase.name || 'Untitled phase' }}</h3>
           <p class="phase-timeline__phase-summary">
             {{ phase.steps.filter((step) => step.completed).length }}/{{ phase.steps.length }} steps
             complete
@@ -77,153 +79,95 @@ const progressLabel = computed(() =>
               <span class="phase-timeline__step-state" aria-hidden="true">{{
                 step.completed ? '✓' : '○'
               }}</span>
-              <span>{{ step.text }}</span>
+              <InlineMarkdown :content="step.text" />
             </li>
           </ul>
         </article>
       </li>
     </ol>
-  </section>
+  </BaseCard>
 </template>
 
 <style scoped>
-.phase-timeline {
-  border: 1px solid var(--border);
-  border-radius: 0.75rem;
-  background: var(--bg);
-  padding: 1rem;
-  display: grid;
-  gap: 1rem;
-}
-
-.phase-timeline__header {
-  display: grid;
-  gap: 0.3rem;
-}
-
-.phase-timeline__title,
-.phase-timeline__phase-name {
-  margin: 0;
-  color: var(--text-h);
-}
-
-.phase-timeline__title {
-  font-size: 1.1rem;
-}
-
 .phase-timeline__progress,
 .phase-timeline__phase-summary,
 .phase-timeline__empty,
 .phase-timeline__step-empty {
-  margin: 0;
-  color: var(--text-m, var(--text));
+  color: var(--color-text-secondary);
 }
 
 .phase-timeline__list {
   list-style: none;
-  margin: 0;
   padding: 0;
   display: grid;
-  gap: 0.9rem;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-4);
 }
 
 .phase-timeline__item {
   position: relative;
-  padding-left: 1rem;
+  min-width: 0;
+  padding-top: var(--space-4);
 }
 
+/* Line and dot above each phase */
 .phase-timeline__item::before {
   content: '';
   position: absolute;
   left: 0;
-  top: 0.3rem;
-  bottom: -0.9rem;
-  width: 2px;
-  background: color-mix(in srgb, var(--accent) 45%, var(--border));
+  right: calc(-1 * var(--space-4));
+  top: 4px;
+  height: 2px;
+  background: var(--color-primary);
+}
+
+.phase-timeline__item:last-child::before {
+  right: 0;
 }
 
 .phase-timeline__item::after {
   content: '';
   position: absolute;
-  left: -0.25rem;
-  top: 0.25rem;
-  width: 0.6rem;
-  height: 0.6rem;
-  border-radius: 0.2rem;
-  background: var(--accent);
-}
-
-.phase-timeline__item:last-child::before {
-  bottom: 0.3rem;
+  left: 0;
+  top: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
 }
 
 .phase-timeline__card {
-  border: 1px solid color-mix(in srgb, var(--accent) 15%, var(--border));
-  border-radius: 0.65rem;
-  background: color-mix(in srgb, var(--accent) 4%, var(--bg));
-  padding: 0.75rem;
   display: grid;
-  gap: 0.55rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
 }
 
 .phase-timeline__phase-label {
-  margin: 0;
-  color: var(--accent);
-  font-weight: 600;
-  font-size: 0.82rem;
-  letter-spacing: 0.03em;
+  color: var(--color-primary);
+  font-size: var(--text-overline);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-wider);
   text-transform: uppercase;
 }
 
 .phase-timeline__steps {
-  margin: 0;
   padding: 0;
   list-style: none;
   display: grid;
-  gap: 0.4rem;
+  gap: var(--space-2);
 }
 
 .phase-timeline__step {
   display: flex;
-  gap: 0.45rem;
-  color: var(--text);
+  gap: var(--space-2);
 }
 
 .phase-timeline__step-state {
-  color: color-mix(in srgb, var(--accent) 80%, var(--text));
+  color: var(--color-primary);
 }
 
 .phase-timeline__step--completed {
-  color: var(--text-m, var(--text));
+  color: var(--color-text-secondary);
   text-decoration: line-through;
-}
-
-@media (min-width: 900px) {
-  .phase-timeline__list {
-    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-  }
-
-  .phase-timeline__item {
-    padding-left: 0;
-    padding-top: 1rem;
-  }
-
-  .phase-timeline__item::before {
-    left: 0;
-    right: -0.9rem;
-    top: 0;
-    bottom: auto;
-    width: auto;
-    height: 2px;
-  }
-
-  .phase-timeline__item::after {
-    left: 0.1rem;
-    top: -0.25rem;
-  }
-
-  .phase-timeline__item:last-child::before {
-    right: 0.3rem;
-  }
 }
 </style>

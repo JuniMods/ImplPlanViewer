@@ -25,41 +25,25 @@ const currentYear = new Date().getFullYear()
   justify-content: space-between;
   gap: var(--space-2) var(--space-3);
   align-items: center;
+  padding: var(--space-4) var(--space-6);
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
   font-size: var(--text-body-small);
   line-height: var(--line-height-body-small);
-  padding: var(--space-4) var(--space-6);
-  background: var(--color-white);
-  border-top: 1px solid var(--color-gray-200);
 }
 
 .app-footer__tagline {
-  color: var(--color-text-primary);
-  font-weight: var(--font-weight-regular);
+  font-size: inherit;
 }
 
 .app-footer__meta {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  color: var(--color-gray-600);
-}
-
-.app-footer__meta a {
-  color: var(--color-primary);
-  text-decoration: none;
-  transition: color calc(var(--transition-fast) * 1ms) var(--ease-out);
+  color: var(--color-text-secondary);
 }
 
 .app-footer__meta a:hover {
-  color: var(--color-primary-hover);
   text-decoration: underline;
-}
-
-@media (max-width: 700px) {
-  .app-footer {
-    flex-direction: column;
-    align-items: flex-start;
-    padding: var(--space-3) var(--space-4);
-  }
 }
 </style>

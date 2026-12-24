@@ -79,17 +79,11 @@ const onClearFilters = (): void => {
   padding: 0;
   list-style: none;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--card-gap);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
 }
 
-@media (min-width: 768px) {
-  .plan-grid__list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 1200px) {
+@media (min-width: 1280px) {
   .plan-grid__list {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
