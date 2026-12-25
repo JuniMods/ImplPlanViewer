@@ -19,9 +19,19 @@ const reportDuplicateNumbers = (plans) => {
   }
 }
 
-// `validation` and `metadata` come from fetch-plans.js and are passed on with the results.
-// Artifacts, manifests and the site are made from the result. So it leaves out what the parser says
-// about withheld text and hands it only to `onWithheldIssues`.
+/**
+ * `validation` and `metadata` come from fetch-plans.js and are passed on with the results.
+ * Artifacts, manifests and the site are made from the result. So it leaves out what the parser says
+ * about withheld text and hands it only to `onWithheldIssues`.
+ *
+ * @param {{
+ *   repository: string
+ *   files: any[]
+ *   validation?: { errors?: string[], warnings?: string[] }
+ *   metadata?: { foundCount?: number }
+ * }} input
+ * @param {{ publishFreeText?: boolean, onWithheldIssues?: (message: string) => void }} [options]
+ */
 const parsePlans = (
   { repository, files, validation = {}, metadata = {} },
   { publishFreeText = false, onWithheldIssues = () => {} } = {}

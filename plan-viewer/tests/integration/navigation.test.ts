@@ -9,19 +9,6 @@ import { usePlansStore, useRepositoriesStore } from '../../src/stores'
 import type { PlanMetadata, Repository } from '../../src/types'
 import { createPlan } from '../support/createPlan'
 
-type WindowLike = {
-  scrollTo?: (x: number, y: number) => void
-}
-
-type DocumentLike = {
-  title: string
-}
-
-const globalScope = globalThis as typeof globalThis & {
-  window?: WindowLike
-  document?: DocumentLike
-}
-
 const repositories: Repository[] = [
   {
     id: 1,
@@ -78,33 +65,20 @@ const renderRoute = async (path: string) => {
 }
 
 describe('navigation integration', () => {
-  const originalWindow = globalScope.window
-  const originalDocument = globalScope.document
-
   beforeEach(() => {
-    globalScope.document = { title: '' }
-    globalScope.window = { scrollTo: vi.fn() }
+    vi.stubGlobal('document', { title: '' })
+    vi.stubGlobal('window', { scrollTo: vi.fn() })
   })
 
   afterEach(() => {
-    if (originalWindow === undefined) {
-      delete globalScope.window
-    } else {
-      globalScope.window = originalWindow
-    }
-
-    if (originalDocument === undefined) {
-      delete globalScope.document
-    } else {
-      globalScope.document = originalDocument
-    }
+    vi.unstubAllGlobals()
   })
 
   it('renders the repository list view for repository deep links', async () => {
     const { html, route } = await renderRoute('/alpha')
 
     expect(route.name).toBe('repository')
-    expect(globalScope.document?.title).toBe('JuniMods/Alpha – Implementation Plan Viewer')
+    expect(document.title).toBe('JuniMods/Alpha – Implementation Plan Viewer')
     expect(html).toContain('data-testid="home-view"')
     expect(html).toContain('data-testid="plan-grid"')
     expect(html).toContain('Navigation integration plan')
@@ -114,7 +88,7 @@ describe('navigation integration', () => {
     const { html, route } = await renderRoute('/alpha/42')
 
     expect(route.name).toBe('plan-detail')
-    expect(globalScope.document?.title).toBe('Navigation integration plan – JuniMods/Alpha')
+    expect(document.title).toBe('Navigation integration plan – JuniMods/Alpha')
     expect(html).toContain('data-testid="plan-detail-view"')
     expect(html).toContain('data-testid="plan-header"')
   })
@@ -124,7 +98,7 @@ describe('navigation integration', () => {
 
     expect(route.name).toBe('not-found')
     expect(route.path).toBe('/404')
-    expect(globalScope.document?.title).toBe('Not Found')
+    expect(document.title).toBe('Not Found')
     expect(html).toContain('data-testid="not-found-view"')
   })
 

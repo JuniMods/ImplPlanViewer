@@ -1,5 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
+const { spawnSync } = require('node:child_process')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
@@ -131,6 +132,32 @@ test('marks a repository without a result as failed and publishes the others', (
   assert.deepEqual(validation.errors, [])
 })
 
+test('puts the latest repository and the lowest number first', (t) => {
+  const before = Date.now()
+  const { index, manifests } = generate(t, {
+    repositories: [
+      { ...createRepository(1, 'o/old'), updatedAt: '2026-01-01T00:00:00Z' },
+      { ...createRepository(2, 'o/new'), updatedAt: '2026-01-02T00:00:00Z' },
+    ],
+    parsedResults: [
+      { repository: 'o/old', plans: [10, 2].map((number) => createPlan('o/old', number)) },
+      { repository: 'o/new', plans: [] },
+    ],
+  })
+
+  assert.deepEqual(
+    index.repositories.map(({ fullName }) => fullName),
+    ['o/new', 'o/old']
+  )
+  assert.deepEqual(
+    manifests['o/old'].plans.map(({ number }) => number),
+    [2, 10]
+  )
+  for (const { generatedAt } of [index, manifests['o/old']]) {
+    assert.ok(Date.parse(generatedAt) >= before && Date.parse(generatedAt) <= Date.now())
+  }
+})
+
 test('passes errors and warnings of a repository on to its manifest', (t) => {
   const reported = { errors: ['x.md: Binary file'], warnings: ['y.md: Missing Scope frontmatter'] }
   const { manifests } = generate(t, {
@@ -189,9 +216,7 @@ test('generateManifests removes plans of repositories that are gone, but no othe
   const input = (repository) => ({
     outputDir,
     repositories: [repository],
-    parsedResults: [
-      { repository: repository.fullName, plans: [createPlan({ repository: repository.fullName })] },
-    ],
+    parsedResults: [{ repository: repository.fullName, plans: [createPlan(repository.fullName)] }],
   })
   fs.writeFileSync(path.join(outputDir, 'notes.json'), '{}')
 
@@ -203,4 +228,27 @@ test('generateManifests removes plans of repositories that are gone, but no othe
     'notes.json',
     'repositories.json',
   ])
+})
+
+test('the script also takes its input from the environment', (t) => {
+  const outputDir = createOutputDir(t)
+  const { status, stderr } = spawnSync(
+    process.execPath,
+    [path.join(__dirname, '../../scripts/generate-manifests.js')],
+    {
+      env: {
+        PATH: process.env.PATH,
+        MANIFEST_DATA_DIR: outputDir,
+        MANIFEST_INPUT: JSON.stringify({
+          repositories: [createRepository(1, 'o/a')],
+          parsedResults: [{ repository: 'o/a', plans: [createPlan('o/a')] }],
+        }),
+      },
+      input: '',
+      encoding: 'utf8',
+    }
+  )
+
+  assert.equal(status, 0, stderr)
+  assert.deepEqual(fs.readdirSync(outputDir).sort(), ['o-a-1-plans.json', 'repositories.json'])
 })

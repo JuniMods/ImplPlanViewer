@@ -50,7 +50,12 @@ jobs:
 
       - name: Test app
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: npm run test:app
+        run: npm run test:coverage
+
+      # Invented plans, so that the browser tests have something to show.
+      - name: Create demo plans
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run data:demo
 
       - name: Build app
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -60,3 +65,13 @@ jobs:
       - name: Check bundle size
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: npm run check:bundle
+
+      - name: Install browser
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        id: browser
+        run: npx playwright install --only-shell chromium
+        working-directory: plan-viewer
+
+      - name: Test in the browser
+        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        run: npm run test:browser

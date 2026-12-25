@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.node.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.scripts.tsbuildinfo",
+    "lib": ["ES2024", "DOM"],
+    "module": "Preserve",
+    "verbatimModuleSyntax": false,
+    "allowJs": true,
+    "checkJs": true,
+    /* Plain JavaScript with few annotations. What comes from the TypeScript files has its types. */
+    "noImplicitAny": false,
+    "useUnknownInCatchVariables": false,
+    "typeRoots": ["./node_modules/@types"]
+  },
+  "include": ["scripts/**/*.mjs", "../scripts/**/*.js", "../tests/**/*.js"]
+}

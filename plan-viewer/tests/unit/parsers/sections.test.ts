@@ -145,6 +145,15 @@ Change it.
     expect(unknownHeadings).toEqual([])
   })
 
+  it('reads headings underlined with equal signs', () => {
+    const { sections } = parseSections(
+      'Party\n===\n\nRollout\n===\nInvite everyone\n\nTesting\n===\nLook at it.'
+    )
+
+    expect(sections.rollout).toBe('Invite everyone')
+    expect(sections.testingStrategy).toBe('Look at it.')
+  })
+
   it('joins the content if a supported section appears multiple times', () => {
     const { sections } = parseSections('## Notes\nFirst note.\n\n## Notes\nSecond note.')
 

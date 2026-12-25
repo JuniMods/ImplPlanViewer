@@ -178,19 +178,23 @@ From the repository root. Every pull request runs the same commands:
 ```bash
 npm run lint
 npm run format # Check formatting, fix with: npm run format:write
-npm run test   # Pipeline tests, then app tests
+npm run test:pipeline
+npm run test:coverage # App tests. Fails if too little of the app is covered, limits: vitest.config.ts
+npm run data:demo # The browser tests need the invented plans
 npm run build
 npm run check:bundle # Size of what every page loads. The plans are not part of it
+npm run test:browser # Tests the build in Chromium
 ```
+
+`npm test` runs the pipeline and app tests without coverage. The browser tests need a browser once: `npx playwright install --only-shell chromium` in `plan-viewer/`.
 
 Optional, from `plan-viewer/`:
 
 ```bash
 npm run build:analyze # Optional: generates dist/bundle-analysis.html
 npm run perf:bundle  # Optional: alias for bundle analysis build
-npm run perf:lighthouse # Optional: builds, serves, and runs Lighthouse
-npm run test:cross-browser # Optional: smoke checks chromium/firefox/webkit
-npm run test:responsive # Optional: smoke checks multiple viewport sizes
+npm run perf:lighthouse # Optional: builds and measures the start page with Lighthouse, needs Chrome
+npm run test:cross-browser # Optional: browser tests in Chromium, Firefox and WebKit (npx playwright install)
 ```
 
 ## 🔧 Configuration
@@ -471,7 +475,7 @@ The number at the start, followed by `_` or `-`, is the plan number, with or wit
 | **Routing** | Vue Router | Client-side navigation |
 | **State** | Pinia | Centralized state management |
 | **Markdown** | vue-markdown-render | Vue-integrated markdown parsing |
-| **Testing** | Vitest + Vue Test Utils | Unit and component tests |
+| **Testing** | Vitest + jsdom, Playwright | Unit and DOM tests, tests of the build in a browser |
 | **Linting** | ESLint + Prettier | Code quality and formatting |
 | **CI/CD** | GitHub Actions | Automated build and deploy |
 

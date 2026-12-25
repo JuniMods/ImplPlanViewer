@@ -232,6 +232,14 @@ test('the script publishes the free text only for the value "true"', () => {
   }
 })
 
+test('the script also takes its input from the environment', () => {
+  const PARSE_INPUT = JSON.stringify({ repository: REPOSITORY, files: [createFile('001_shed.md')] })
+  const { status, stdout, stderr } = runScript('', { PARSE_INPUT })
+
+  assert.equal(status, 0, stderr)
+  assert.equal(JSON.parse(stdout).plans[0].title, 'Paint the shed')
+})
+
 test('the script does not quote input that is no JSON', () => {
   const { status, stderr } = runScript('{"files": The shed is grey.}')
 

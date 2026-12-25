@@ -5,28 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAppRouter } from '../../../src/router'
 import { showNavigationTarget } from '../../../src/router/navigationTarget'
 import { usePlansStore, useRepositoriesStore } from '../../../src/stores'
-import { PlanType, Priority, type PlanMetadata, type Repository } from '../../../src/types'
-
-type RouterTestPlan = PlanMetadata & {
-  id?: string
-  repository?: string
-  planId?: string
-  number?: number
-  title?: string
-}
-
-type WindowLike = {
-  scrollTo?: (x: number, y: number) => void
-}
-
-type DocumentLike = {
-  title: string
-}
-
-const globalScope = globalThis as typeof globalThis & {
-  window?: WindowLike
-  document?: DocumentLike
-}
+import type { PlanMetadata, Repository } from '../../../src/types'
+import { createPlan } from '../../support/createPlan'
 
 const repositories: Repository[] = [
   {
@@ -53,24 +33,13 @@ const openPath = async (path: string) => {
   return router
 }
 
-const plansByRepository: Record<string, RouterTestPlan[]> = {
+const plansByRepository: Record<string, PlanMetadata[]> = {
   'JuniMods/Alpha': [
-    {
-      type: PlanType.FEATURE,
-      priority: Priority.HIGH,
-      scope: 'frontend',
-      id: 'JuniMods/Alpha-042_router',
-      repository: 'JuniMods/Alpha',
-      number: 42,
-      title: 'Router plan',
-    },
+    createPlan({ id: 'JuniMods/Alpha-042_router', number: 42, title: 'Router plan' }),
   ],
 }
 
 describe('router configuration', () => {
-  const originalWindow = globalScope.window
-  const originalDocument = globalScope.document
-
   beforeEach(() => {
     setActivePinia(createPinia())
 
@@ -84,22 +53,12 @@ describe('router configuration', () => {
       byRepository: plansByRepository,
     })
 
-    globalScope.document = { title: '' }
-    globalScope.window = { scrollTo: vi.fn() }
+    vi.stubGlobal('document', { title: '' })
+    vi.stubGlobal('window', { scrollTo: vi.fn() })
   })
 
   afterEach(() => {
-    if (originalWindow === undefined) {
-      delete globalScope.window
-    } else {
-      globalScope.window = originalWindow
-    }
-
-    if (originalDocument === undefined) {
-      delete globalScope.document
-    } else {
-      globalScope.document = originalDocument
-    }
+    vi.unstubAllGlobals()
   })
 
   it('sets route title on successful repository navigation', async () => {
@@ -109,7 +68,7 @@ describe('router configuration', () => {
     await router.isReady()
 
     expect(router.currentRoute.value.name).toBe('repository')
-    expect(globalScope.document?.title).toBe('JuniMods/Alpha – Implementation Plan Viewer')
+    expect(document.title).toBe('JuniMods/Alpha – Implementation Plan Viewer')
   })
 
   it('waits for the data before it decides which addresses exist', async () => {
@@ -145,7 +104,7 @@ describe('router configuration', () => {
 
     expect(router.currentRoute.value.name).toBe('not-found')
     expect(router.currentRoute.value.path).toBe('/404')
-    expect(globalScope.document?.title).toBe('Not Found')
+    expect(document.title).toBe('Not Found')
   })
 
   it('redirects unknown plans to not-found', async () => {
@@ -165,7 +124,7 @@ describe('router configuration', () => {
     await router.isReady()
 
     expect(router.currentRoute.value.name).toBe('plan-detail')
-    expect(globalScope.document?.title).toBe('Router plan – JuniMods/Alpha')
+    expect(document.title).toBe('Router plan – JuniMods/Alpha')
   })
 
   it.each([
@@ -207,6 +166,6 @@ describe('router configuration', () => {
     await router.push('/JuniMods/Alpha/42')
 
     expect(router.currentRoute.value.name).toBe('repository')
-    expect(globalScope.document?.title).toBe('JuniMods/Alpha – Implementation Plan Viewer')
+    expect(document.title).toBe('JuniMods/Alpha – Implementation Plan Viewer')
   })
 })

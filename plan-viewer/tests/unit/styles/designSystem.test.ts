@@ -8,20 +8,20 @@ import { getPriorityBadgeStyle, getTypeBadgeStyle } from '../../../src/utils/for
 
 type Theme = 'light' | 'dark'
 
+// Rules of DESIGN.md that no page shows as a whole. Whether the styles arrive in the browser is
+// checked in tests/browser/appearance.spec.ts.
 const read = (file: string): string => readFileSync(resolve(process.cwd(), file), 'utf-8')
 
 const TOKENS_FILE = 'src/assets/styles/design-tokens.css'
 const tokensCss = read(TOKENS_FILE)
-const entry = read('src/main.ts')
 
 const sources = globSync('src/**/*.{vue,css,ts}')
   .filter((file) => file !== TOKENS_FILE)
   .map((file) => ({ file, source: read(file) }))
-const vueFiles = sources.filter(({ file }) => file.endsWith('.vue'))
 
 const colors = new Map(
   [...tokensCss.matchAll(/(--color-[\w-]+):\s*([^;]+);/gu)].map(([, name, value]) => {
-    const [light, dark = light] = value.match(/#[0-9a-f]{6}/gu) ?? []
+    const [light = '', dark = light] = value.match(/#[0-9a-f]{6}/gu) ?? []
     return [name, { light, dark }]
   })
 )
@@ -61,15 +61,6 @@ const findLowContrast = (foregrounds: string[], backgrounds: string[], minimum: 
   )
 
 describe('design tokens', () => {
-  it('loads the tokens before all other app styles', () => {
-    const styles = [...entry.matchAll(/^import '\.\/(assets\/styles\/[^']+)'/gmu)].map(
-      ([, file]) => `src/${file}`
-    )
-
-    expect(styles[0]).toBe(TOKENS_FILE)
-    expect([...styles].sort()).toEqual(globSync('src/assets/styles/*.css').sort())
-  })
-
   it('defines every custom property that the app uses', () => {
     const defined = new Set(
       [tokensCss, ...sources.map(({ source }) => source)].flatMap((source) =>
@@ -104,22 +95,9 @@ describe('design tokens', () => {
 
     expect(fixedColors).toEqual([])
   })
-
-  it('has valid transitions', () => {
-    // Multiplying two times is invalid, and the browser then drops the whole transition.
-    expect(sources.filter(({ source }) => source.includes('* 1ms'))).toEqual([])
-    expect(tokensCss).toMatch(/--transition-fast: \d+ms cubic-bezier\(/u)
-  })
 })
 
 describe('component styles', () => {
-  it('are scoped', () => {
-    const unscoped = vueFiles.filter(({ source }) => /<style(?! scoped>)/u.test(source))
-
-    expect(vueFiles).not.toEqual([])
-    expect(unscoped).toEqual([])
-  })
-
   it('only use the breakpoints from DESIGN.md', () => {
     const breakpoints = sources.flatMap(({ source }) =>
       [...source.matchAll(/\((?:min|max)-width:\s*([^)]+)\)/gu)].map(([, width]) => width)

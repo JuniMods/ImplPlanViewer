@@ -1,16 +1,32 @@
 import type { HighlighterCore, LanguageInput, ShikiTransformer } from 'shiki/core'
 
-/** Returns the HTML of a code block, or `null` if its language is not supported. */
+/** Returns the HTML of a code block, or `null` if the block stays without colors. */
 export type HighlightCode = (code: string, language: string) => string | null
 
-const LANGUAGES: Record<string, { aliases: string[]; load: LanguageInput }> = {
+interface Language {
+  aliases: string[]
+  load: LanguageInput
+  /**
+   * Runs of characters that take the grammar cubic time or worse. No time limit helps, because
+   * a single regular expression needs all of it. A block with such a run stays without colors.
+   */
+  slowRun?: RegExp
+}
+
+const LANGUAGES: Record<string, Language> = {
   bash: {
     aliases: ['sh', 'shell', 'shellscript', 'zsh'],
+    slowRun: /<{20}/u,
     load: () => import('shiki/langs/bash.mjs'),
   },
   javascript: { aliases: ['js', 'cjs', 'mjs'], load: () => import('shiki/langs/javascript.mjs') },
   json: { aliases: [], load: () => import('shiki/langs/json.mjs') },
-  markdown: { aliases: ['md'], load: () => import('shiki/langs/markdown.mjs') },
+  markdown: {
+    aliases: ['md'],
+    // `<` because of Bash inside Markdown.
+    slowRun: /[`~<][`~<*_]{19}/u,
+    load: () => import('shiki/langs/markdown.mjs'),
+  },
   typescript: { aliases: ['ts', 'cts', 'mts'], load: () => import('shiki/langs/typescript.mjs') },
   yaml: { aliases: ['yml'], load: () => import('shiki/langs/yaml.mjs') },
 }
@@ -22,8 +38,12 @@ const LANGUAGE_NAMES = new Map(
 )
 
 const THEME = 'css-variables'
-/** Longer lines stay without colors. Shiki needs seconds for them and blocks the page meanwhile. */
-const MAX_LINE_LENGTH = 2000
+/**
+ * Lines of this length and above stay without colors, because Shiki blocks the page meanwhile.
+ * Shorter lines need at most about 25 ms each, whatever they contain. Twice the length can take
+ * eight times as long.
+ */
+const MAX_LINE_LENGTH = 500
 const TOKEN_VARIABLE = /--shiki-token-([a-z-]+)/u
 
 /**
@@ -78,12 +98,15 @@ export const loadCodeHighlighter = async (languages: string[]): Promise<Highligh
 
   return (code, language) => {
     const lang = LANGUAGE_NAMES.get(language)
-    return lang
+    return lang && !LANGUAGES[lang].slowRun?.test(code)
       ? highlighter.codeToHtml(code, {
           lang,
           theme: THEME,
           transformers: [useTokenClasses],
           tokenizeMaxLineLength: MAX_LINE_LENGTH,
+          // By default Shiki leaves the rest of a line without colors after 500 ms. On a slow device
+          // preparing the language already takes that long. The limits above keep every line short.
+          tokenizeTimeLimit: 0,
         })
       : null
   }

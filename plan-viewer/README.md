@@ -7,6 +7,7 @@ npm run dev     # Development server
 npm test        # Unit and integration tests
 npm run lint
 npm run build
+npm run test:browser # Tests the build, needs the demo plans
 ```
 
 - Setup, configuration and all checks: [README](../README.md#-getting-started)

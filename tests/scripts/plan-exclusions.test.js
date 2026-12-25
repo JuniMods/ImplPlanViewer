@@ -27,6 +27,10 @@ const INVALID_VALUES = [
   ';',
 ]
 
+/**
+ * @param {string} script
+ * @param {{ args?: string[], env?: Record<string, string> }} [options]
+ */
 const runScript = (script, { args = [], env = {} } = {}) =>
   spawnSync(process.execPath, [path.join(__dirname, '../../scripts', script), ...args], {
     encoding: 'utf8',
@@ -54,6 +58,7 @@ const collect = (t, result, EXCLUDE_PLANS) => {
   })
 }
 
+/** @param {{ files?: string[], errors?: string[], warnings?: string[] }} parts */
 const createResult = ({ files = [], errors = [], warnings = [] }) => ({
   repository: 'acme/garden',
   plans: files.map((name) => ({ path: `implementation-plans/${name}` })),

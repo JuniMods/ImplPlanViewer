@@ -169,6 +169,55 @@ test('fails when an include entry matches no publishable repository', async (t) 
   await assert.rejects(discover({ includeRepos: ['Alpha', 'Alhpa'] }), /INCLUDE_REPOS.*Alhpa/)
 })
 
+test('a file with the name of the plan folder does not count', async (t) => {
+  mockGitHub(t, {
+    [ORG_LIST_URL]: [createRepository('JuniMods/Alpha'), createRepository('JuniMods/Beta')],
+    [plansUrl('JuniMods/Alpha')]: PLANS,
+    [plansUrl('JuniMods/Beta')]: { type: 'file' },
+  })
+
+  assert.deepEqual(namesOf(await discover()), ['JuniMods/Alpha'])
+})
+
+test('passes on that a repository is disabled', async (t) => {
+  mockGitHub(t, {
+    [ORG_LIST_URL]: [createRepository('JuniMods/Alpha', { disabled: true })],
+    [plansUrl('JuniMods/Alpha')]: PLANS,
+  })
+
+  assert.equal((await discover()).repositories[0].disabled, true)
+})
+
+test('reads its settings from the environment', async (t) => {
+  t.mock.property(process, 'env', {
+    DISCOVERY_MODE: 'TOPIC',
+    GITHUB_ORG: 'acme',
+    GITHUB_TOPIC: 'garden',
+    INCLUDE_REPOS: 'one, two',
+    EXCLUDE_REPOS: 'three',
+    ALLOW_PRIVATE_REPOS: 'acme/two',
+  })
+  const url = `${API}/search/repositories?q=topic%3Agarden%20org%3Aacme%20archived%3Afalse&per_page=100&page=1`
+  const names = ['acme/one', 'acme/two', 'acme/three', 'acme/four']
+  const requests = mockGitHub(t, {
+    [url]: {
+      items: names.map((name) => createRepository(name, { private: name === 'acme/two' })),
+    },
+    ...Object.fromEntries(names.map((name) => [plansUrl(name), PLANS])),
+  })
+
+  assert.deepEqual(namesOf(await discoverRepositories()).sort(), ['acme/one', 'acme/two'])
+  assert.equal(requests[0], url)
+
+  // The other two were not included, so this time the exclusion decides.
+  process.env.INCLUDE_REPOS = ''
+  assert.deepEqual(namesOf(await discoverRepositories()).sort(), [
+    'acme/four',
+    'acme/one',
+    'acme/two',
+  ])
+})
+
 test('skips archived repositories in org mode', async (t) => {
   mockGitHub(t, {
     [ORG_LIST_URL]: [
@@ -265,11 +314,14 @@ test('fails without naming the new repository when an approved repository was re
     [plansUrl('JuniMods/Alpha')]: PLANS,
   })
 
-  await assert.rejects(discover({ allowPrivateRepos: ['JuniMods/Approved'] }), (error) => {
-    assert.match(error.message, /JuniMods\/Approved is not accessible/)
-    assert.doesNotMatch(error.message, /NewSecretName/)
-    return true
-  })
+  await assert.rejects(
+    discover({ allowPrivateRepos: ['JuniMods/Approved'] }),
+    (/** @type {Error} */ error) => {
+      assert.match(error.message, /JuniMods\/Approved is not accessible/)
+      assert.doesNotMatch(error.message, /NewSecretName/)
+      return true
+    }
+  )
 })
 
 test('topic mode skips an approved repository without the topic', async (t) => {
@@ -287,9 +339,14 @@ test('topic mode skips an approved repository without the topic', async (t) => {
   assert.deepEqual(namesOf(result), ['JuniMods/Alpha'])
 })
 
-test('ignores approvals for other owners', async (t) => {
+test('ignores approvals for other owners, even if the repository has the same name', async (t) => {
+  t.mock.method(console, 'warn', () => {})
   mockGitHub(t, {
-    [ORG_LIST_URL]: [createRepository('JuniMods/Alpha')],
+    [ORG_LIST_URL]: [
+      createPrivateRepository('JuniMods/Approved'),
+      createRepository('JuniMods/Alpha'),
+    ],
+    [plansUrl('JuniMods/Approved')]: PLANS,
     [plansUrl('JuniMods/Alpha')]: PLANS,
   })
 

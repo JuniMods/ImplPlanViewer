@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { createMarkdownRenderer } from '../../../src/utils/parsers/markdownConfig'
 
@@ -36,6 +36,15 @@ describe('createMarkdownRenderer', () => {
     expect(html).toContain('<span class="token-constant"> 42</span>')
   })
 
+  it('highlights the whole line on a slow device', async () => {
+    let now = 0
+    vi.spyOn(Date, 'now').mockImplementation(() => (now += 1000))
+
+    const html = await createMarkdownRenderer().render('```ts\nconst value = 42\n```')
+
+    expect(html).toContain('<span class="token-constant"> 42</span>')
+  })
+
   it.each(['ts', 'js', 'json', 'bash', 'sh', 'md', 'yaml', 'yml', 'TypeScript'])(
     'highlights code blocks in %s',
     async (language) => {
@@ -54,6 +63,49 @@ describe('createMarkdownRenderer', () => {
 
     expect(html.match(/token-keyword">const/gu)).toHaveLength(1)
     expect(html).toContain('x'.repeat(20_000))
+  })
+
+  it('colors lines of an ordinary length completely', async () => {
+    const { render } = createMarkdownRenderer()
+    const line = `const a = "${'x'.repeat(480)}"`
+    expect(line).toHaveLength(492)
+
+    expect(await render(`\`\`\`ts\n${line}\n\`\`\``)).toContain('token-keyword">const')
+    expect(await render(`\`\`\`ts\n${line}; let b = 1\n\`\`\``)).not.toContain('class="token-')
+  })
+
+  it.each([
+    ['md', '# Title\n~~~~js\n**~~old~~** `` a`b `` _c_\n***\n____________________________'],
+    ['bash', 'cat <<< "$a"\n<<<<<<< HEAD\n# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~'],
+  ])('colors ordinary runs of characters in %s', async (language, code) => {
+    const html = await createMarkdownRenderer().render(`~~~~~~${language}\n${code}\n~~~~~~`)
+
+    expect(html).toMatch(/class="token-/u)
+  })
+
+  // These need cubic time or worse. The time of the processor counts, not the one on the clock, so
+  // that a busy machine makes no difference. With the limits, all lines together need a few
+  // milliseconds. Without them, a single one of 1990 characters needs seconds.
+  it.each([
+    ['md', 1990, 'x = ', '~', '!'],
+    ['md', 1990, 'x = ', '`', '!'],
+    ['md', 499, '- _', '`', '!'],
+    ['bash', 1990, '', '<', ']('],
+    // Not a single character, so only the limit for the length helps.
+    ['md', 1990, '.', '*<<\\', '&%'],
+  ])('does not block the page with %s lines of %i characters: %s%s…%s', async (...parameters) => {
+    const [language, length, start, unit, end] = parameters
+    const { render } = createMarkdownRenderer()
+    const line = `${start}${unit.repeat(length)}`.slice(0, length - end.length) + end
+    const block = `~~~~~~${language}\n${`${line}\n`.repeat(3)}~~~~~~\n\n`
+    await render(`~~~~~~${language}\na\n~~~~~~`)
+
+    const before = process.cpuUsage()
+    const html = await render(block.repeat(2))
+    const { user, system } = process.cpuUsage(before)
+
+    expect(html.match(/<pre class="shiki"/gu)).toHaveLength(2)
+    expect((user + system) / 1000).toBeLessThan(1000)
   })
 
   it('never uses style attributes, which the content security policy blocks', async () => {

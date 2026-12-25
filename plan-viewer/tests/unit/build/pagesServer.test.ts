@@ -4,7 +4,6 @@ import { join } from 'node:path'
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-// @ts-expect-error Plain JavaScript helper without type declarations.
 import { startPagesServer } from '../../../scripts/pages-server.mjs'
 
 describe('GitHub Pages like server', () => {

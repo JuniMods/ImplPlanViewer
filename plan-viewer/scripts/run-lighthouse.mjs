@@ -1,82 +1,53 @@
-import { spawn } from 'node:child_process'
-import { setTimeout as delay } from 'node:timers/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
 
-import lighthouse from 'lighthouse'
 import { launch } from 'chrome-launcher'
+import lighthouse, { desktopConfig } from 'lighthouse'
 
-const HOST = '127.0.0.1'
-const PORT = Number(process.env.LIGHTHOUSE_PORT ?? '4173')
-const TARGET_URL = `http://${HOST}:${PORT}`
+import { BASE_PATH, DIST_DIRECTORY, startPagesServer } from './pages-server.mjs'
 
-const startPreviewServer = () =>
-  spawn('npm', ['run', 'preview', '--', '--host', HOST, '--port', String(PORT), '--strictPort'], {
-    stdio: ['ignore', 'inherit', 'inherit'],
-    shell: process.platform === 'win32',
-  })
-
-const isServerReady = async () => {
-  try {
-    const response = await fetch(TARGET_URL, { method: 'HEAD' })
-    return response.ok
-  } catch {
-    return false
-  }
+/** The lowest accepted scores. Speed depends on the machine, everything else does not. */
+const MINIMUM_SCORES = {
+  performance: 90,
+  accessibility: 100,
+  'best-practices': 100,
+  seo: 100,
 }
 
-const waitForServer = async () => {
-  for (let attempt = 0; attempt < 20; attempt += 1) {
-    if (await isServerReady()) {
-      return
-    }
+const REPORT_DIRECTORY = resolve(import.meta.dirname, '../reports/lighthouse')
 
-    await delay(500)
-  }
+const server = await startPagesServer({ root: DIST_DIRECTORY, basePath: BASE_PATH })
 
-  throw new Error(`Timed out waiting for preview server at ${TARGET_URL}`)
-}
-
-const stopProcess = (processHandle) => {
-  if (processHandle.exitCode === null) {
-    process.kill(processHandle.pid)
-  }
-}
-
-const run = async () => {
-  const previewServer = startPreviewServer()
+try {
+  const chrome = await launch({ chromeFlags: ['--headless=new'] })
 
   try {
-    await waitForServer()
-
-    let chrome
-    try {
-      chrome = await launch({
-        chromeFlags: ['--headless=new', '--no-sandbox', '--disable-dev-shm-usage'],
-      })
-    } catch (error) {
-      console.warn('Skipping Lighthouse profile: no Chrome/Chromium runtime available.')
-      console.warn(error instanceof Error ? error.message : String(error))
-      return
+    const result = await lighthouse(
+      server.url,
+      { port: chrome.port, output: ['html', 'json'], logLevel: 'error' },
+      desktopConfig
+    )
+    if (!result || result.lhr.runtimeError) {
+      throw new Error(result?.lhr.runtimeError?.message ?? 'Lighthouse returned no result')
     }
 
-    try {
-      const result = await lighthouse(TARGET_URL, {
-        port: chrome.port,
-        output: ['html', 'json'],
-        logLevel: 'error',
-      })
+    const [html, json] = result.report
+    await mkdir(REPORT_DIRECTORY, { recursive: true })
+    await writeFile(join(REPORT_DIRECTORY, 'report.html'), html)
+    await writeFile(join(REPORT_DIRECTORY, 'report.json'), json)
 
-      const categoryScores = result?.lhr.categories ?? {}
-      console.log('Lighthouse scores:')
-      for (const [category, details] of Object.entries(categoryScores)) {
-        const score = typeof details.score === 'number' ? Math.round(details.score * 100) : 0
-        console.log(`- ${category}: ${score}`)
+    console.log(`Lighthouse scores of ${result.lhr.finalDisplayedUrl}`)
+    for (const [category, minimum] of Object.entries(MINIMUM_SCORES)) {
+      const score = Math.round((result.lhr.categories[category]?.score ?? 0) * 100)
+      console.log(`- ${category}: ${score} (at least ${minimum})`)
+      if (score < minimum) {
+        process.exitCode = 1
       }
-    } finally {
-      await chrome.kill()
     }
+    console.log(`Report: ${join(REPORT_DIRECTORY, 'report.html')}`)
   } finally {
-    stopProcess(previewServer)
+    chrome.kill()
   }
+} finally {
+  await server.close()
 }
-
-void run()

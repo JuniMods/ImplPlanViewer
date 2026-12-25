@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const createHighlighterCore = vi.hoisted(() => vi.fn())
 
@@ -15,6 +15,12 @@ const loadUseMarkdown = async () =>
   (await import('../../../src/composables/useMarkdown')).useMarkdown
 
 describe('useMarkdown composable', () => {
+  // Reading Shiki and its grammars from the disk takes long on a busy machine. Without this step
+  // the first test with a code block pays for it and exceeds its time limit.
+  beforeAll(async () => {
+    await (await loadUseMarkdown())().render(CODE_BLOCK)
+  }, 60_000)
+
   beforeEach(() => {
     vi.resetModules()
     createHighlighterCore.mockClear()

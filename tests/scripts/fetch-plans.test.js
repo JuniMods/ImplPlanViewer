@@ -1,5 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
+const path = require('node:path')
 
 const { fetchPlans, parseRepositoryInput } = require('../../scripts/fetch-plans.js')
 
@@ -39,7 +40,7 @@ const mockGitHub = (t, entries, contents = {}, commits = {}) => {
 
     const { pathname, searchParams } = new URL(url)
     if (pathname === '/repos/JuniMods/Repo/commits') {
-      const list = commits[searchParams.get('path').split('/').pop()] ?? []
+      const list = commits[path.posix.basename(searchParams.get('path') ?? '')] ?? []
       if (typeof list === 'number') {
         return new Response('', { status: list })
       }
@@ -81,8 +82,16 @@ test('fetchPlans returns markdown plans and metadata', async (t) => {
     result.files.map((file) => file.name),
     ['001_test.md', '2-implementation-plan-test.md', 'auth_plan.md']
   )
-  assert.equal(result.files[0].content, '# Implementation Plan: Tést')
-  assert.match(result.files[0].htmlUrl, /blob\/main\/implementation-plans\/001_test\.md$/)
+  assert.deepEqual(result.files[0], {
+    path: 'implementation-plans/001_test.md',
+    name: '001_test.md',
+    sha: 'sha-001_test.md',
+    size: 12,
+    content: '# Implementation Plan: Tést',
+    htmlUrl: 'https://github.com/JuniMods/Repo/blob/main/implementation-plans/001_test.md',
+    createdAt: undefined,
+    updatedAt: undefined,
+  })
   assert.deepEqual(result.metadata, { foundCount: 3, fileCount: 3, totalBytes: 36 })
   assert.deepEqual(result.validation, { errors: [], warnings: [] })
   // Listing, contents, commits

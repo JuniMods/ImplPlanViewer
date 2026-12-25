@@ -22,6 +22,8 @@ export interface ManifestData {
   issues: DataIssue[]
 }
 
+const REPOSITORIES_FILE = 'repositories.json'
+
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null
 
@@ -134,6 +136,10 @@ export const readManifests = (files: ManifestFile[]): ManifestData => {
     } else {
       report([{ path: '', message: 'has neither a list of repositories nor of plans' }])
     }
+  }
+
+  if (!files.some(({ file }) => file === REPOSITORIES_FILE)) {
+    createReport(REPOSITORIES_FILE, null)([{ path: '', message: 'is missing' }])
   }
 
   return { repositories, plansManifests: [...plansManifests.values()], issues }

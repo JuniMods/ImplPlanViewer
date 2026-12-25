@@ -1,211 +1,99 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+// @vitest-environment jsdom
 import { createPinia, setActivePinia } from 'pinia'
-import { effectScope, nextTick } from 'vue'
+import { effectScope, nextTick, type EffectScope } from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useTheme } from '../../../src/composables/useTheme'
 import { ThemeMode, ThemePreference } from '../../../src/types'
+import { stubSystemTheme } from '../../support/stubSystemTheme'
 
 const STORAGE_KEY = 'impl-viewer-theme'
 
-type ThemeChangeHandler = (event: { matches: boolean }) => void
-
-type MediaQueryListLike = {
-  matches: boolean
-  addEventListener: (type: 'change', listener: ThemeChangeHandler) => void
-  removeEventListener: (type: 'change', listener: ThemeChangeHandler) => void
-}
-
-type WindowLike = {
-  matchMedia?: (query: string) => MediaQueryListLike
-  localStorage?: Storage
-}
-
-type DocumentLike = {
-  documentElement: {
-    setAttribute: (name: string, value: string) => void
-  }
-}
-
-const globalScope = globalThis as typeof globalThis & {
-  window?: WindowLike
-  document?: DocumentLike
-}
-
-const createStorageMock = (seed?: Record<string, string>): Storage => {
-  const store = new Map(Object.entries(seed ?? {}))
-
-  return {
-    length: store.size,
-    clear: () => store.clear(),
-    getItem: (key: string) => store.get(key) ?? null,
-    key: (index: number) => Array.from(store.keys())[index] ?? null,
-    removeItem: (key: string) => {
-      store.delete(key)
-    },
-    setItem: (key: string, value: string) => {
-      store.set(key, value)
-    },
-  } as Storage
-}
-
-const createMatchMediaMock = (initial = false) => {
-  const listeners = new Set<ThemeChangeHandler>()
-
-  const mediaQueryList: MediaQueryListLike = {
-    matches: initial,
-    addEventListener: (_type, listener) => {
-      listeners.add(listener)
-    },
-    removeEventListener: (_type, listener) => {
-      listeners.delete(listener)
-    },
-  }
-
-  return {
-    mediaQueryList,
-    emit: (matches: boolean) => {
-      mediaQueryList.matches = matches
-      for (const listener of listeners) {
-        listener({ matches })
-      }
-    },
-    listenerCount: () => listeners.size,
-  }
-}
-
-const createDocumentMock = () => {
-  const attributes = new Map<string, string>()
-
-  return {
-    document: {
-      documentElement: {
-        setAttribute: (name: string, value: string) => {
-          attributes.set(name, value)
-        },
-      },
-    } satisfies DocumentLike,
-    getAttribute: (name: string) => attributes.get(name) ?? null,
-  }
-}
+const getShownTheme = () => document.documentElement.getAttribute('data-theme')
 
 describe('useTheme composable', () => {
-  const originalWindow = globalScope.window
-  const originalDocument = globalScope.document
+  let scope: EffectScope
+
+  const runUseTheme = () => {
+    const theme = scope.run(useTheme)
+    if (!theme) {
+      throw new Error('The scope did not run.')
+    }
+    return theme
+  }
 
   beforeEach(() => {
     setActivePinia(createPinia())
+    scope = effectScope()
   })
 
   afterEach(() => {
-    if (originalWindow === undefined) {
-      delete globalScope.window
-    } else {
-      globalScope.window = originalWindow
-    }
-
-    if (originalDocument === undefined) {
-      delete globalScope.document
-    } else {
-      globalScope.document = originalDocument
-    }
+    scope.stop()
+    vi.unstubAllGlobals()
+    localStorage.clear()
+    document.documentElement.removeAttribute('data-theme')
   })
 
   it('loads stored mode, resolves theme, and applies it to document', () => {
-    const mediaQuery = createMatchMediaMock(false)
-    const documentMock = createDocumentMock()
+    stubSystemTheme()
+    localStorage.setItem(STORAGE_KEY, ThemeMode.DARK)
 
-    globalScope.window = {
-      matchMedia: () => mediaQuery.mediaQueryList,
-      localStorage: createStorageMock({ [STORAGE_KEY]: ThemeMode.DARK }),
-    }
-    globalScope.document = documentMock.document
+    const theme = runUseTheme()
 
-    const scope = effectScope()
-    const theme = scope.run(() => useTheme())
-
-    expect(theme?.mode.value).toBe(ThemeMode.DARK)
-    expect(theme?.effectiveTheme.value).toBe(ThemePreference.DARK)
-    expect(documentMock.getAttribute('data-theme')).toBe(ThemePreference.DARK)
-
-    scope.stop()
+    expect(theme.mode.value).toBe(ThemeMode.DARK)
+    expect(theme.effectiveTheme.value).toBe(ThemePreference.DARK)
+    expect(getShownTheme()).toBe(ThemePreference.DARK)
   })
 
   it('reacts to mode changes and persists selection through the store', async () => {
-    const mediaQuery = createMatchMediaMock(false)
-    const documentMock = createDocumentMock()
+    stubSystemTheme()
+    const theme = runUseTheme()
 
-    globalScope.window = {
-      matchMedia: () => mediaQuery.mediaQueryList,
-      localStorage: createStorageMock(),
-    }
-    globalScope.document = documentMock.document
-
-    const scope = effectScope()
-    const theme = scope.run(() => useTheme())
-
-    theme?.setMode(ThemeMode.LIGHT)
+    theme.setMode(ThemeMode.LIGHT)
     await nextTick()
-    expect(globalScope.window.localStorage?.getItem(STORAGE_KEY)).toBe(ThemeMode.LIGHT)
-    expect(documentMock.getAttribute('data-theme')).toBe(ThemePreference.LIGHT)
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(ThemeMode.LIGHT)
+    expect(getShownTheme()).toBe(ThemePreference.LIGHT)
 
-    theme?.toggleMode()
+    theme.toggleMode()
     await nextTick()
-    expect(theme?.mode.value).toBe(ThemeMode.DARK)
-    expect(documentMock.getAttribute('data-theme')).toBe(ThemePreference.DARK)
-
-    scope.stop()
+    expect(theme.mode.value).toBe(ThemeMode.DARK)
+    expect(getShownTheme()).toBe(ThemePreference.DARK)
   })
 
   it('follows the system only in system mode, but always knows its current theme', async () => {
-    const mediaQuery = createMatchMediaMock(false)
-    const documentMock = createDocumentMock()
+    const system = stubSystemTheme()
+    const theme = runUseTheme()
 
-    globalScope.window = {
-      matchMedia: () => mediaQuery.mediaQueryList,
-      localStorage: createStorageMock(),
-    }
-    globalScope.document = documentMock.document
-
-    const scope = effectScope()
-    const theme = scope.run(() => useTheme())
-
-    mediaQuery.emit(true)
+    system.change(true)
     await nextTick()
-    expect(theme?.systemPreference.value).toBe(ThemePreference.DARK)
-    expect(documentMock.getAttribute('data-theme')).toBe(ThemePreference.DARK)
+    expect(theme.systemPreference.value).toBe(ThemePreference.DARK)
+    expect(getShownTheme()).toBe(ThemePreference.DARK)
 
-    theme?.setMode(ThemeMode.LIGHT)
+    theme.setMode(ThemeMode.LIGHT)
     await nextTick()
-    expect(documentMock.getAttribute('data-theme')).toBe(ThemePreference.LIGHT)
+    expect(getShownTheme()).toBe(ThemePreference.LIGHT)
 
-    theme?.setMode(ThemeMode.DARK)
-    mediaQuery.emit(false)
+    theme.setMode(ThemeMode.DARK)
+    system.change(false)
     await nextTick()
-    expect(documentMock.getAttribute('data-theme')).toBe(ThemePreference.DARK)
+    expect(getShownTheme()).toBe(ThemePreference.DARK)
 
-    theme?.setMode(ThemeMode.SYSTEM)
+    theme.setMode(ThemeMode.SYSTEM)
     await nextTick()
-    expect(documentMock.getAttribute('data-theme')).toBe(ThemePreference.LIGHT)
-
-    scope.stop()
+    expect(getShownTheme()).toBe(ThemePreference.LIGHT)
   })
 
-  it('removes system listener on cleanup', () => {
-    const mediaQuery = createMatchMediaMock(false)
+  it.each(['cleanup', 'the end of its scope'])('stops following the system after %s', (reason) => {
+    const system = stubSystemTheme()
+    const theme = runUseTheme()
 
-    globalScope.window = {
-      matchMedia: () => mediaQuery.mediaQueryList,
-      localStorage: createStorageMock(),
+    if (reason === 'cleanup') {
+      theme.cleanup()
+    } else {
+      scope.stop()
     }
+    system.change(true)
 
-    const scope = effectScope()
-    const theme = scope.run(() => useTheme())
-
-    expect(mediaQuery.listenerCount()).toBe(1)
-
-    theme?.cleanup()
-    expect(mediaQuery.listenerCount()).toBe(0)
-
-    scope.stop()
+    expect(theme.systemPreference.value).toBe(ThemePreference.LIGHT)
   })
 })

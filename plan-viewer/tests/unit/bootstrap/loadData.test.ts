@@ -104,6 +104,12 @@ describe('reading the manifests', () => {
     ])
   })
 
+  it('says that the list of repositories is missing', () => {
+    expect(readManifests([alphaPlans]).issues).toEqual([
+      { repository: null, message: 'repositories.json: is missing' },
+    ])
+  })
+
   it('reads manifests of the previous pipeline version and treats new fields as unknown', () => {
     const oldPlan = {
       id: `${ALPHA}-001_shed`,

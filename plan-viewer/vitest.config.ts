@@ -1,19 +1,28 @@
-import { fileURLToPath, URL } from 'node:url'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   plugins: [vue()],
-  resolve: {
-    alias: {
-      '@': fileURLToPath(new URL('./src', import.meta.url)),
-    },
-  },
   test: {
     include: ['tests/**/*.test.ts'],
     exclude: ['tests/**/fixtures/**', 'node_modules/**', 'dist/**'],
     environment: 'node',
     clearMocks: true,
     restoreMocks: true,
+    coverage: {
+      include: ['src/**/*.{ts,vue}'],
+      reporter: ['text-summary', 'html'],
+      reportsDirectory: 'coverage',
+      // A lower limit, set just below the current values: it shows new code without any test. Whether
+      // the tests notice faults is a different question.
+      thresholds: {
+        lines: 94,
+        branches: 88,
+        'src/components/**': { lines: 95, branches: 84 },
+        'src/stores/**': { lines: 97, branches: 93 },
+        'src/utils/**': { lines: 91, branches: 90 },
+        'src/utils/parsers/**': { lines: 90, branches: 88 },
+      },
+    },
   },
 })

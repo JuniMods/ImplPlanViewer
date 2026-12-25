@@ -196,8 +196,9 @@ describe('sorting', () => {
       createPlan({ repository: 'acme/alpha', number: 0, title: 'alpha b' }),
       createPlan({ repository: 'acme/alpha', number: 0, title: 'alpha a' }),
       createPlan({ repository: 'acme/alpha', number: 3, title: 'alpha 3' }),
+      createPlan({ repository: 'acme/alpha', number: 2, title: 'alpha z' }),
     ]
-    const expected = ['alpha 3', 'alpha a', 'alpha b', 'beta 1']
+    const expected = ['alpha z', 'alpha 3', 'alpha a', 'alpha b', 'beta 1']
 
     expect(select(plans, { sort: 'priority-desc' })).toEqual(expected)
     expect(select([...plans].reverse(), { sort: 'priority-asc' })).toEqual(expected)

@@ -56,6 +56,10 @@ describe('parseFrontmatter', () => {
     expect(parseFrontmatter(`> **Scope:** ${scope}`).scope).toBe(expected)
   })
 
+  it('uses the first value if a field appears twice', () => {
+    expect(parseFrontmatter('> **Scope:** Shed\n> **Scope:** Pond').scope).toBe('Shed')
+  })
+
   it('reads only the block above the first section', () => {
     expect(parseFrontmatter('## Notes\n> **Scope:** Quoted example').scope).toBeNull()
     expect(parseFrontmatter('```\n> **Scope:** Example\n```\n> **Scope:** Real').scope).toBe('Real')
