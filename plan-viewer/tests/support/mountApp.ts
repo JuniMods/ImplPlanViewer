@@ -21,6 +21,8 @@ export interface MountAppOptions {
   path?: string
   repositories?: Repository[]
   plans?: PlanMetadata[]
+  /** May fail, then the app starts with an error. */
+  loadData?: () => Promise<void>
 }
 
 /** Lets pending promises and the rendering that follows them finish. */
@@ -45,6 +47,7 @@ export const mountApp = async ({
   path = '/',
   repositories = [],
   plans = [],
+  loadData,
 }: MountAppOptions = {}) => {
   stubBrowser()
   document.body.innerHTML = '<div id="app"></div>'
@@ -57,7 +60,7 @@ export const mountApp = async ({
     PlanMetadata[]
   >
 
-  const router = createAppRouter({ history: createMemoryHistory(BASE_PATH) })
+  const router = createAppRouter({ history: createMemoryHistory(BASE_PATH), loadData })
   const app: App = createApp(AppRoot).use(pinia).use(router)
   app.config.errorHandler = (error) => useAppStatusStore().failUnexpectedly(error)
 
@@ -69,7 +72,14 @@ export const mountApp = async ({
     sessionStorage.clear()
   })
 
-  await router.push(path)
+  try {
+    await router.push(path)
+  } catch (error) {
+    // The router has reported it to the app. Without `loadData` no test expects an error.
+    if (!loadData) {
+      throw error
+    }
+  }
   app.mount('#app')
   await settle()
 

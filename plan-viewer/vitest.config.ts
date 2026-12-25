@@ -16,11 +16,11 @@ export default defineConfig({
       // A lower limit, set just below the current values: it shows new code without any test. Whether
       // the tests notice faults is a different question.
       thresholds: {
-        lines: 88,
-        branches: 82,
-        'src/components/**': { lines: 80, branches: 67 },
-        'src/stores/**': { lines: 95, branches: 90 },
-        'src/utils/**': { lines: 91, branches: 89 },
+        lines: 94,
+        branches: 88,
+        'src/components/**': { lines: 95, branches: 84 },
+        'src/stores/**': { lines: 97, branches: 93 },
+        'src/utils/**': { lines: 91, branches: 90 },
         'src/utils/parsers/**': { lines: 90, branches: 88 },
       },
     },

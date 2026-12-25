@@ -105,6 +105,39 @@ describe('links on the page of a plan', () => {
   })
 })
 
+describe('the list of areas', () => {
+  it('opens the change of the selected area and continues there with the keyboard', async () => {
+    const createChange = (heading: string) => ({ heading, what: 'Add it', why: '', how: '' })
+    await mountApp({
+      path: '/acme/garden/001',
+      repositories: [createRepository(1, GARDEN)],
+      plans: [
+        createPlan({
+          repository: GARDEN,
+          proposedChanges: [createChange('Fence'), createChange('Pump')],
+          scopeAreas: [
+            { name: 'Fence', source: 'heading', mentions: 1 },
+            { name: 'Pump', source: 'heading', mentions: 1 },
+          ],
+        }),
+      ],
+    })
+    await vi.waitFor(() => query('h1'))
+    const getChange = (number: number) =>
+      query<HTMLDetailsElement>(`#plan-change-${number} details`)
+    getChange(1).open = false
+    getChange(2).open = false
+
+    await click(getControl('Pump', get('scope-impact-map')))
+    expect([getChange(1).open, getChange(2).open]).toEqual([false, true])
+    expect(isFocused(query('summary', getChange(2)))).toBe(true)
+
+    await click(getControl('Fence', get('scope-impact-map')))
+    expect(getChange(1).open).toBe(true)
+    expect(isFocused(query('summary', getChange(1)))).toBe(true)
+  })
+})
+
 describe('copying the link', () => {
   const getStatus = () => query('.plan-header__copy-status').textContent.trim()
 

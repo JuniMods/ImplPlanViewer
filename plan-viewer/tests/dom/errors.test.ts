@@ -178,4 +178,30 @@ describe('errors in the app', () => {
     expect(getAddress()).toBe('/?repo=all')
     expect(exists('error-view')).toBe(false)
   })
+
+  describe('moves the focus to the heading of the list', () => {
+    const goBack = async () => {
+      get('error-view-home-link').focus()
+      await click(get('error-view-home-link'))
+      await vi.waitFor(() => get('home-view'))
+      expect(isFocused(query('h1'))).toBe(true)
+    }
+
+    it('if the list was there before the error', async () => {
+      await openApp()
+      useAppStatusStore().fail({ kind: 'unexpected' })
+      await settle()
+
+      await goBack()
+    })
+
+    it('if the app started with the error', async () => {
+      const loadData = vi.fn(() => Promise.resolve())
+      loadData.mockRejectedValueOnce(new Error('No data'))
+      await mountApp({ repositories: [createRepository(1, GARDEN)], loadData })
+      expect(query('h1').textContent).toBe('Something went wrong')
+
+      await goBack()
+    })
+  })
 })
