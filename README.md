@@ -407,8 +407,8 @@ Write each plan with the structure that `TEMPLATE.md` shows below its first line
 1. Only if the repository is private: add it to the **Repository access** of [`GH_PAT`](#3-create-the-tokens). This does not publish anything yet.
 2. Push the plans to the default branch. **For a public repository, this publishes them**, unless step 4 or 5 of this list applies.
 3. Only if it is private: add it to `IMPLPLAN_ALLOW_PRIVATE_REPOS`, for example `acme/kitchen,acme/garden`. **This publishes the plans**, unless step 4 or 5 of this list applies. If `GH_PAT` cannot read the repository yet, every run fails.
-4. Only if `IMPLPLAN_INCLUDE_REPOS` is set: add the repository there. The list only limits what discovery finds. A private repository that is not approved yet makes every run fail.
-5. Only with `IMPLPLAN_DISCOVERY_MODE=topic`: add the topic from `IMPLPLAN_TOPIC` (`impl-plan-viewer`) to the source repository. `IMPLPLAN_INCLUDE_REPOS` does not replace it.
+4. Only with `IMPLPLAN_DISCOVERY_MODE=topic`: add the topic from `IMPLPLAN_TOPIC` (`impl-plan-viewer`) to the source repository. `IMPLPLAN_INCLUDE_REPOS` does not replace it.
+5. Only if `IMPLPLAN_INCLUDE_REPOS` is set: add the repository there. The list only limits what discovery finds, so every run fails if the approval or the topic is still missing.
 
 > ⚠️ **From now on, new plans are published on their own** as soon as they are on the default branch and the next run starts. If a new plan must not appear, add its number to `IMPLPLAN_EXCLUDE_PLANS` **before** you push it.
 
