@@ -13,6 +13,8 @@
     "test": "npm run test:pipeline && npm run test:app",
     "test:pipeline": "node --test \"tests/scripts/*.test.js\"",
     "test:app": "npm --prefix plan-viewer test",
+    "test:coverage": "npm --prefix plan-viewer run test:coverage",
+    "test:browser": "npm --prefix plan-viewer run test:browser",
     "build": "npm --prefix plan-viewer run build",
     "check:bundle": "npm --prefix plan-viewer run check:bundle"
   }
