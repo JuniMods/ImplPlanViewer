@@ -3,6 +3,9 @@ import { stat } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { extname, join, resolve, sep } from 'node:path'
 
+export const BASE_PATH = '/ImplPlanViewer/'
+export const DIST_DIRECTORY = resolve(import.meta.dirname, '../dist')
+
 const CONTENT_TYPES = {
   '.css': 'text/css',
   '.html': 'text/html; charset=utf-8',
@@ -61,17 +64,27 @@ export const startPagesServer = async ({ root, basePath, host = '127.0.0.1', por
     }
   })
 
-  await new Promise((resolveListening, rejectListening) => {
-    server.once('error', rejectListening)
-    server.listen(port, host, resolveListening)
-  })
+  await new Promise(
+    (/** @type {(value?: unknown) => void} */ resolveListening, rejectListening) => {
+      server.once('error', rejectListening)
+      server.listen(port, host, resolveListening)
+    }
+  )
+
+  const address = /** @type {import('node:net').AddressInfo} */ (server.address())
 
   return {
-    url: `http://${host}:${server.address().port}${basePath}`,
+    url: `http://${host}:${address.port}${basePath}`,
     close: () =>
       new Promise((resolveClosed) => {
         server.close(resolveClosed)
         server.closeAllConnections()
       }),
   }
+}
+
+if (import.meta.main) {
+  const port = Number(process.argv[2] ?? 0)
+  const { url } = await startPagesServer({ root: DIST_DIRECTORY, basePath: BASE_PATH, port })
+  console.log(`Serving ${DIST_DIRECTORY} at ${url}`)
 }

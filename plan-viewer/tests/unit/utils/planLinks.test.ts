@@ -86,7 +86,7 @@ describe('plan links', () => {
   })
 
   it('offers no link for a plan without number and ID', () => {
-    const plan = { type: PlanType.CHORE, priority: Priority.LOW, scope: '' }
+    const plan = { ...createPlan('a', 0), id: '' }
 
     expect(getPlanLocation(app, [plan], plan)).toBeNull()
   })

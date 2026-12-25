@@ -1,12 +1,9 @@
 {
-  "compilerOptions": {
-    "baseUrl": ".",
-    "moduleResolution": "Bundler",
-    "paths": {
-      "@/*": ["src/*"]
-    },
-    "strict": true
-  },
   "files": [],
-  "references": [{ "path": "./tsconfig.app.json" }, { "path": "./tsconfig.node.json" }]
+  "references": [
+    { "path": "./tsconfig.app.json" },
+    { "path": "./tsconfig.node.json" },
+    { "path": "./tsconfig.vitest.json" },
+    { "path": "./tsconfig.scripts.json" }
+  ]
 }

@@ -22,18 +22,21 @@ const createKeyboardTargetMock = (): KeyboardTargetMock => {
       listeners.delete(listener)
     },
     dispatch: (event) => {
+      let isPrevented = false
       const keyboardEvent = {
         key: event.key,
         altKey: event.altKey ?? false,
         ctrlKey: event.ctrlKey ?? false,
         metaKey: event.metaKey ?? false,
         shiftKey: event.shiftKey ?? false,
-        defaultPrevented: false,
+        get defaultPrevented() {
+          return isPrevented
+        },
         target: event.target ?? null,
         preventDefault:
           event.preventDefault ??
-          vi.fn(function thisDefaultPrevented() {
-            keyboardEvent.defaultPrevented = true
+          (() => {
+            isPrevented = true
           }),
       } as unknown as KeyboardEvent
 
@@ -94,7 +97,7 @@ describe('useKeyboard composable', () => {
       })
     )
 
-    keyboardTarget.dispatch({ key: '/', target: { tagName: 'INPUT' } as EventTarget })
+    keyboardTarget.dispatch({ key: '/', target: { tagName: 'INPUT' } as HTMLElement })
     keyboardTarget.dispatch({ key: 'ArrowLeft', ctrlKey: true })
 
     enabled.value = false

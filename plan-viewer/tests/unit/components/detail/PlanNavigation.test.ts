@@ -1,36 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
 import PlanNavigation from '../../../../src/components/detail/PlanNavigation.vue'
-import { PlanType, Priority, type PlanMetadata, type Repository } from '../../../../src/types'
+import type { Repository } from '../../../../src/types'
+import { createPlan } from '../../../support/createPlan'
 import { renderWithRouter } from '../../../support/renderWithRouter'
 
-type PlanNavigationTestPlan = PlanMetadata & {
-  id?: string
-  title?: string
-}
-
-const plans: PlanNavigationTestPlan[] = [
-  {
-    id: '61',
-    title: 'Store contracts',
-    type: PlanType.ENHANCEMENT,
-    priority: Priority.MEDIUM,
-    scope: 'stores',
-  },
-  {
-    id: '62',
-    title: 'Metadata footer',
-    type: PlanType.FEATURE,
-    priority: Priority.HIGH,
-    scope: 'detail',
-  },
-  {
-    id: '63',
-    title: 'Notes refinements',
-    type: PlanType.REFACTOR,
-    priority: Priority.LOW,
-    scope: 'detail',
-  },
+const plans = [
+  createPlan({ id: '61', number: 0, title: 'Store contracts' }),
+  createPlan({ id: '62', number: 0, title: 'Metadata footer' }),
+  createPlan({ id: '63', number: 0, title: 'Notes refinements' }),
 ]
 
 const repository = {

@@ -12,6 +12,10 @@ dist
 dist-ssr
 *.local
 
+# Results of tests and measurements
+coverage
+reports
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
