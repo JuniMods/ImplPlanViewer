@@ -100,7 +100,9 @@ export const createAppRouter = ({
     scrollBehavior: showNavigationTarget,
   })
 
+  // Both must know a navigation before a guard can fail. Otherwise they take its error for an old one.
   trackLoading(router)
+  handleNavigationErrors(router)
 
   // A guard of its own: after `await`, the next one could no longer find the stores of its app.
   router.beforeEach(async () => {
@@ -132,7 +134,6 @@ export const createAppRouter = ({
   })
 
   trackPlanList(router)
-  handleNavigationErrors(router)
 
   return router
 }

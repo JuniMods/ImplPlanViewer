@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 
 import { MissingDataError } from '../../../src/bootstrap/missingDataError'
+import { createAppRouter } from '../../../src/router'
 import { handleNavigationErrors } from '../../../src/router/navigationErrors'
 import { useAppStatusStore } from '../../../src/stores'
 
@@ -215,5 +216,38 @@ describe('handleNavigationErrors', () => {
     await Promise.all([first, second])
 
     expect(assign).toHaveBeenCalledExactlyOnceWith('/ImplPlanViewer/late')
+  })
+
+  describe('when the data does not load at the start of the app', () => {
+    const start = (loadData: () => Promise<void>): Promise<void> =>
+      open(createAppRouter({ history: createMemoryHistory('/ImplPlanViewer/'), loadData }), '/')
+
+    it('explains missing data instead of loading forever', async () => {
+      await start(() => Promise.reject(new MissingDataError(['a.json: is empty'])))
+
+      expect(useAppStatusStore()).toMatchObject({
+        error: { kind: 'data', details: ['a.json: is empty'] },
+        isLoading: false,
+      })
+    })
+
+    it('reloads once if the file is missing, then shows an error', async () => {
+      const failToLoad = (): Promise<void> => {
+        reportChunkError()
+        return Promise.reject(chunkError)
+      }
+      await start(failToLoad)
+
+      expect(reload).toHaveBeenCalledOnce()
+      expect(useAppStatusStore()).toMatchObject({ error: null, isLoading: true })
+
+      await start(failToLoad)
+
+      expect(reload).toHaveBeenCalledOnce()
+      expect(useAppStatusStore()).toMatchObject({
+        error: { kind: 'load', target: '/ImplPlanViewer/' },
+        isLoading: false,
+      })
+    })
   })
 })
