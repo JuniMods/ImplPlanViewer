@@ -112,6 +112,18 @@ describe('parsePlan', () => {
     )
   })
 
+  it.each([
+    ['a paragraph after the list', '- [ ] a\n\nOnly after the merge.', true],
+    ['a phase without a list', '### Phase 1: A\n- [ ] a\n### Phase 2: B\nRun it all.', true],
+    ['a list with nested text', '- [ ] a\n  more\n\n  text\n\n---\n\n**B**\n- [ ] b', false],
+    ['a list in a tag', '<details>\n\n- [ ] a\n\n</details>', false],
+  ])('reports text next to lists: %s', (_name, text, isReported) => {
+    for (const section of ['Implementation Steps', 'Success Criteria']) {
+      const issue = `Text outside of the list in ${section} is not shown`
+      expect(parse(`## ${section}\n${text}`).validationIssues.includes(issue)).toBe(isReported)
+    }
+  })
+
   it('ignores steps and sections in comments', () => {
     const plan = parse(
       '## Implementation Steps\n- [x] Paint\n<!--\n- [ ] Dry\n## Notes\nOld\n-->\n- [x] Look'
@@ -200,11 +212,14 @@ describe('parsePlan without free text', () => {
   })
 
   it('reports nothing about withheld sections and counts unknown ones', () => {
-    const { validationIssues } = parseWithheld(
+    const { validationIssues, withheldIssues } = parseWithheld(
       `# Shed\n${PUBLIC_SECTIONS}\n## Background\nText\n## Ideas\nText`
     )
 
-    expect(validationIssues.join()).not.toMatch(/Objective|Current State|Notes|Background|Ideas/u)
-    expect(validationIssues).toContain('Sections not shown because of an unknown heading: 2')
+    const issues = [...validationIssues, ...withheldIssues].join()
+    expect(issues).not.toMatch(/Objective|Current State|Notes|Background|Ideas/u)
+    // Only for the run summary. The site shows the others.
+    expect(withheldIssues).toEqual(['Sections not shown because of an unknown heading: 2'])
+    expect(validationIssues.join()).not.toContain('unknown heading')
   })
 })

@@ -6,7 +6,7 @@ const USER_SCROLL_EVENTS = ['wheel', 'touchmove', 'pointerdown', 'keydown']
 
 let latestNavigation = 0
 
-const focusHeading = (container: HTMLElement): void => {
+export const focusHeading = (container: HTMLElement): void => {
   // The first match counts. A collapsible section has its heading in the summary.
   const target = container.querySelector<HTMLElement>('summary, h1, h2') ?? container
 

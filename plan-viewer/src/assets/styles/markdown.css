@@ -88,6 +88,13 @@
   font-weight: var(--font-weight-semibold);
 }
 
+/* On paper the columns may get narrower than a name in the code, on the screen the table scrolls. */
+@media screen {
+  .markdown :is(th, td) code {
+    overflow-wrap: break-word;
+  }
+}
+
 .markdown .align-center {
   text-align: center;
 }

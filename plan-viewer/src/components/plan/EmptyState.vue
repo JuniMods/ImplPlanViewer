@@ -6,11 +6,13 @@ import { BaseButton } from '../ui'
 const props = withDefaults(
   defineProps<{
     filtered?: boolean
+    title?: string
     message?: string
     clearLabel?: string
   }>(),
   {
     filtered: false,
+    title: '',
     message: '',
     clearLabel: 'Clear filters',
   }
@@ -31,7 +33,9 @@ const resolvedMessage = computed(() => {
   return trimmed.length > 0 ? trimmed : fallbackMessage.value
 })
 
-const title = computed(() => (props.filtered ? 'No results' : 'No plans yet'))
+const resolvedTitle = computed(
+  () => props.title || (props.filtered ? 'No results' : 'No plans yet')
+)
 
 const onClear = (): void => {
   emit('clear')
@@ -40,10 +44,11 @@ const onClear = (): void => {
 
 <template>
   <section class="empty-state" data-testid="plan-empty-state">
-    <h3 class="empty-state__title">{{ title }}</h3>
+    <h3 class="empty-state__title">{{ resolvedTitle }}</h3>
     <p class="empty-state__message" data-testid="plan-grid-empty">
       {{ resolvedMessage }}
     </p>
+    <slot />
     <BaseButton v-if="filtered" data-testid="plan-empty-state-clear" @click="onClear">
       {{ clearLabel }}
     </BaseButton>

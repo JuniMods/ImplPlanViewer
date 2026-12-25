@@ -1,15 +1,44 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { RouterView } from 'vue-router'
+import { nextTick, ref, watch } from 'vue'
+import { RouterView, useRoute } from 'vue-router'
 
 import ErrorBoundary from './components/common/ErrorBoundary.vue'
 import AppFooter from './components/common/AppFooter.vue'
 import AppHeader from './components/common/AppHeader.vue'
+import LoadingSkeleton from './components/common/LoadingSkeleton.vue'
 import { useTheme } from './composables'
+import { focusHeading } from './router/navigationTarget'
+import { useAppStatusStore } from './stores'
+import ErrorView from './views/ErrorView.vue'
 
 useTheme()
 
+const route = useRoute()
+const status = useAppStatusStore()
 const main = ref<HTMLElement | null>(null)
+
+watch(
+  () => status.error,
+  async (error) => {
+    await nextTick()
+    const focused = document.activeElement
+
+    if (error) {
+      // The page that the error replaces takes the focus with it.
+      if (focused === document.body) {
+        main.value?.focus({ preventScroll: true })
+      }
+      return
+    }
+
+    // The router only sets the focus on a new page, but this one may have been there all along.
+    // Then the focus is on something around the page. WebKit does not even focus a clicked link.
+    const heading = main.value?.querySelector('h1') ?? null
+    if (main.value && focused !== heading && focused?.contains(heading)) {
+      focusHeading(main.value)
+    }
+  }
+)
 </script>
 
 <template>
@@ -26,10 +55,14 @@ const main = ref<HTMLElement | null>(null)
     </header>
 
     <main id="main-content" ref="main" class="app-layout__main" tabindex="-1">
-      <ErrorBoundary>
-        <RouterView v-slot="{ Component }">
-          <component :is="Component" class="app-layout__view" />
-        </RouterView>
+      <ErrorBoundary title-tag="h1" :reset-key="route.fullPath">
+        <ErrorView v-if="status.error" :error="status.error" />
+        <template v-else>
+          <LoadingSkeleton v-if="status.isLoading" />
+          <RouterView v-slot="{ Component }">
+            <component :is="Component" v-show="!status.isLoading" class="app-layout__view" />
+          </RouterView>
+        </template>
       </ErrorBoundary>
     </main>
 

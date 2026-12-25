@@ -33,7 +33,10 @@ const createRepository = (id, name) => ({
 
 // `plansByRepository` maps a repository name to file names, a trailing slash marks a folder.
 // `brokenRepositories` can be listed, but not read. `excludePlans` is the value of the secret.
-const startGitHub = async (t, { plansByRepository, brokenRepositories = [] }) => {
+const startGitHub = async (
+  t,
+  { plansByRepository, brokenRepositories = [], content = PLAN_CONTENT }
+) => {
   const names = Object.keys(plansByRepository)
   const server = http.createServer((request, response) => {
     const { pathname } = new URL(request.url, 'http://localhost')
@@ -47,7 +50,7 @@ const startGitHub = async (t, { plansByRepository, brokenRepositories = [] }) =>
     } else if (file && brokenRepositories.includes(name)) {
       response.writeHead(403).end('{"message":"Resource not accessible"}')
     } else if (file) {
-      response.end(PLAN_CONTENT)
+      response.end(content)
     } else if (name) {
       response.end(
         JSON.stringify(
@@ -56,7 +59,7 @@ const startGitHub = async (t, { plansByRepository, brokenRepositories = [] }) =>
             name: entry.replace(/\/$/, ''),
             path: `implementation-plans/${entry}`,
             sha: 'same',
-            size: PLAN_CONTENT.length,
+            size: content.length,
             html_url: `https://github.com/acme/${name}/blob/main/implementation-plans/${entry}`,
           }))
         )
@@ -94,6 +97,8 @@ const runPipeline = async (t, github, { parseEnv = {} } = {}) => {
   t.after(() => fs.rmSync(cwd, { recursive: true, force: true }))
   const GITHUB_API_URL = await startGitHub(t, github)
   const summaryFile = path.join(cwd, 'summary.md')
+  // Every job has its own summary.
+  const parseSummaryFile = path.join(cwd, 'parse-summary.md')
   const artifacts = path.join(cwd, 'parsed')
 
   const discovery = await runScript(cwd, 'discover-repositories.js', {
@@ -119,7 +124,7 @@ const runPipeline = async (t, github, { parseEnv = {} } = {}) => {
     }
     const parsed = await runScript(cwd, 'parse-plans.js', {
       input: fetched.stdout,
-      env: parseEnv,
+      env: { GITHUB_STEP_SUMMARY: parseSummaryFile, ...parseEnv },
     })
     assert.equal(parsed.status, 0, parsed.stderr)
     fs.mkdirSync(artifacts, { recursive: true })
@@ -138,24 +143,30 @@ const runPipeline = async (t, github, { parseEnv = {} } = {}) => {
   })
   const dataDir = path.join(cwd, 'plan-viewer/src/data')
   const summary = fs.readFileSync(summaryFile, 'utf8')
+  const parseSummary = fs.existsSync(parseSummaryFile)
+    ? fs.readFileSync(parseSummaryFile, 'utf8')
+    : ''
   const files = [artifacts, dataDir]
     .filter((directory) => fs.existsSync(directory))
     .flatMap((directory) => fs.readdirSync(directory).map((file) => path.join(directory, file)))
     .map((file) => fs.readFileSync(file, 'utf8'))
+  // Everything except the summaries
+  const output = [
+    ...logs,
+    ...files,
+    collected.stdout,
+    collected.stderr,
+    generated.stdout,
+    generated.stderr,
+  ].join('\n')
 
   return {
     dataDir,
     failedJobs,
     generated,
-    published: [
-      ...logs,
-      ...files,
-      collected.stdout,
-      collected.stderr,
-      generated.stdout,
-      generated.stderr,
-      summary,
-    ].join('\n'),
+    output,
+    parseSummary,
+    published: [output, summary, parseSummary].join('\n'),
     summary,
     validate: () => runScript(cwd, 'validate-manifests.js'),
   }
@@ -297,4 +308,29 @@ test('free text appears in no output, unless it is switched on', async (t) => {
   for (const text of FREE_TEXTS) {
     assert.ok(complete.published.includes(text), text)
   }
+})
+
+test('only the summary of the parse job says something about withheld text', async (t) => {
+  const { generated, output, parseSummary, summary, validate } = await runPipeline(t, {
+    plansByRepository: { garden: ['001_shed.md'] },
+    content: `${PLAN_CONTENT.replace(
+      '## Success Criteria',
+      '## Success Criteria\n**Notes**\n- [ ] Hidden task\n\n## Success Criteria'
+    )}\n## Hidden heading\nText`,
+  })
+
+  assert.equal(generated.status, 0, generated.stderr)
+  assert.equal((await validate()).status, 0)
+  assert.match(parseSummary, /^### acme\/garden: text that is not published$/m)
+  assert.match(
+    parseSummary,
+    /001&#95;shed\.md: Sections not shown .*: 1; Free text .*: 1; Progress/
+  )
+  assert.doesNotMatch(parseSummary, /Hidden/)
+
+  assert.match(output, /"validationIssues"/)
+  assert.doesNotMatch(
+    `${output}${summary}`,
+    /withheldIssues|unknown heading|Free text|Progress unknown|Hidden/i
+  )
 })

@@ -9,4 +9,8 @@ export const rememberRepository = (repository: Repository | null): void =>
   writeStorage('localStorage', STORAGE_KEY, repository?.fullName ?? ALL_REPOSITORIES)
 
 /** Full name of the repository that was selected last, or `null`. */
-export const getRememberedRepository = (): string | null => readStorage('localStorage', STORAGE_KEY)
+export const getRememberedRepository = (): string | null => {
+  const value = readStorage('localStorage', STORAGE_KEY)
+  // A repository can have this name as well, so nobody may look it up.
+  return value === ALL_REPOSITORIES ? null : value
+}

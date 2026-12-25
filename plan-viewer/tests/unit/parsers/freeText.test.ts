@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { PlanMetadata } from '../../../src/types'
-import { parsePlan } from '../../../src/utils/parsers/planParser'
+import { parsePlan, type ParsedPlan } from '../../../src/utils/parsers/planParser'
 import { checkPlan } from '../../../src/utils/validators/plan'
 
 const TITLE = `# Implementation Plan: Paint the shed
@@ -117,7 +116,13 @@ const createPlan = (added = '', position = -1): string =>
 
 const POSITIONS = [-1, ...Object.keys(PUBLIC_SECTIONS).keys()]
 
-const parse = (content: string, publishFreeText: boolean): PlanMetadata => {
+/** Only the checkboxes of these sections count towards the progress. */
+const hasCountedCheckboxes = (position: number): boolean =>
+  ['Implementation Steps', 'Success Criteria'].includes(
+    Object.keys(PUBLIC_SECTIONS)[position] ?? ''
+  )
+
+const parse = (content: string, publishFreeText: boolean): ParsedPlan => {
   const plan = parsePlan(
     { repository: 'acme/garden', path: 'plans/001_shed.md', name: '001_shed.md', content },
     { publishFreeText }
@@ -127,7 +132,7 @@ const parse = (content: string, publishFreeText: boolean): PlanMetadata => {
 }
 
 /** Everything that must not depend on the setting. */
-const getPublicFields = (plan: PlanMetadata): Partial<PlanMetadata> => ({
+const getPublicFields = (plan: ParsedPlan): Partial<ParsedPlan> => ({
   ...plan,
   objective: '',
   objectiveExcerpt: '',
@@ -135,19 +140,29 @@ const getPublicFields = (plan: PlanMetadata): Partial<PlanMetadata> => ({
   notes: '',
   freeTextWithheld: true,
   validationIssues: [],
+  withheldIssues: [],
 })
 
 const PROGRESS_ISSUE =
   'Progress unknown, checkboxes or changes follow a heading for free text or an unknown one'
 
-const expectWithheld = (content: string): { withheld: PlanMetadata; complete: PlanMetadata } => {
+const WITHHELD_ISSUES = /free text|progress|unknown heading/iu
+
+const expectWithheld = (content: string): { withheld: ParsedPlan; complete: ParsedPlan } => {
   const withheld = parse(content, false)
   const complete = parse(content, true)
 
   expect(JSON.stringify(withheld), content).not.toContain(MARKER)
-  expect(getPublicFields(withheld), content).toEqual({ ...withheld, validationIssues: [] })
+  expect(getPublicFields(withheld), content).toEqual({
+    ...withheld,
+    validationIssues: [],
+    withheldIssues: [],
+  })
   expect(getPublicFields(withheld), content).toEqual(getPublicFields(complete))
-  const hasProgressIssue = withheld.validationIssues.includes(PROGRESS_ISSUE)
+  // The site shows these, so they must not depend on what is withheld.
+  expect(withheld.validationIssues.join(), content).not.toMatch(WITHHELD_ISSUES)
+  expect(complete.withheldIssues, content).toEqual([])
+  const hasProgressIssue = withheld.withheldIssues.includes(PROGRESS_ISSUE)
   expect(complete.validationIssues.includes(PROGRESS_ISSUE), content).toBe(hasProgressIssue)
   return { withheld, complete }
 }
@@ -172,7 +187,7 @@ describe('free text of plans', () => {
     expect(withheld.completionPercentage).toBe(40)
     expect(withheld.testingStrategy).toBe(PUBLIC_SECTIONS['Testing Strategy'])
     expect(withheld.rollout).toMatch(/^Invite the neighbours\.\n---[^#]*Serve cake\.$/u)
-    expect(withheld.validationIssues).toEqual([])
+    expect([...withheld.validationIssues, ...withheld.withheldIssues]).toEqual([])
   })
 
   it.each(HEADINGS)('is found below every heading: $style', ({ style, write, names }) => {
@@ -184,12 +199,12 @@ describe('free text of plans', () => {
         const { withheld, complete } = expectWithheld(content)
 
         // The free text contains a checkbox, which may belong to the section around it.
-        const isUnknown = position >= 0 && !(style in SECTION_STYLES)
+        const isUnknown = hasCountedCheckboxes(position) && !(style in SECTION_STYLES)
         expect(getPublicFields(withheld), content).toEqual({
           ...base,
           completionPercentage: isUnknown ? null : 40,
         })
-        expect(withheld.validationIssues.includes(PROGRESS_ISSUE), content).toBe(isUnknown)
+        expect(withheld.withheldIssues.includes(PROGRESS_ISSUE), content).toBe(isUnknown)
         // The text above the first section never appears.
         if (position >= 0) {
           expect(
@@ -228,15 +243,15 @@ describe('free text of plans', () => {
       const content = createPlan(`${heading}\n${FREE_TEXT}`, position)
       const { withheld, complete } = expectWithheld(content)
       // A line below may also be meant as a separator within the section.
-      const isUnclear = heading.includes('\n')
+      const isUnknown = heading.includes('\n') && hasCountedCheckboxes(position)
 
       expect(getPublicFields(withheld), content).toEqual({
         ...base,
-        completionPercentage: isUnclear ? null : 40,
+        completionPercentage: isUnknown ? null : 40,
       })
-      expect(withheld.validationIssues).toEqual([
+      expect(withheld.withheldIssues).toEqual([
         'Sections not shown because of an unknown heading: 1',
-        ...(isUnclear ? [PROGRESS_ISSUE] : []),
+        ...(isUnknown ? [PROGRESS_ISSUE] : []),
       ])
       expect(complete.validationIssues.join()).toContain('Section not shown, unknown heading: ')
     }
@@ -248,7 +263,7 @@ describe('free text of plans', () => {
     )
 
     expect(withheld.rollout).toBe('A\n### Rollback\nB')
-    expect(withheld.validationIssues).toContain('Free text not shown within other sections: 1')
+    expect(withheld.withheldIssues).toContain('Free text not shown within other sections: 1')
   })
 
   it('does not end at a heading that may be part of it', () => {
@@ -263,7 +278,7 @@ describe('free text of plans', () => {
 
     expect(withheld.implementationSteps.map(({ name }) => name)).toEqual(['A', 'B'])
     expect(withheld.completionPercentage).toBe(33)
-    expect(withheld.validationIssues).not.toContain(PROGRESS_ISSUE)
+    expect(withheld.withheldIssues).not.toContain(PROGRESS_ISSUE)
   })
 
   it.each([
@@ -279,7 +294,7 @@ describe('free text of plans', () => {
     )
 
     expect(withheld.completionPercentage).toBeNull()
-    expect(withheld.validationIssues).toContain(PROGRESS_ISSUE)
+    expect(withheld.withheldIssues).toContain(PROGRESS_ISSUE)
     expect(complete.validationIssues).toContain(PROGRESS_ISSUE)
   })
 
@@ -293,9 +308,13 @@ describe('free text of plans', () => {
 })
 
 /** Reads one section, which must be complete in both settings. */
-const parsePublic = (section: string, text: string): PlanMetadata => {
+const parsePublic = (section: string, text: string): ParsedPlan => {
   const { withheld, complete } = expectWithheld(`# Shed\n## ${section}\n${text}`)
-  const issues = [...withheld.validationIssues, ...complete.validationIssues].join()
+  const issues = [
+    ...withheld.validationIssues,
+    ...withheld.withheldIssues,
+    ...complete.validationIssues,
+  ].join()
 
   expect(issues).not.toMatch(/Free text|Progress|unknown heading/u)
   expect([complete.objective, complete.currentState, complete.notes]).toEqual(['', '', ''])

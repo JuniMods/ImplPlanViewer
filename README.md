@@ -127,42 +127,49 @@ Rich structured rendering of each plan:
 - `Esc` to return to index
 - `/` to focus search. On the page of a plan, `Enter` shows the results in the list.
 
+### 🩺 Missing and incomplete data
+- Repositories whose plans could not be loaded are named above the list and marked as "not loaded" in the selection. Links to their plans explain that, too.
+- Plan files that could not be read, and invalid entries in the data, are listed above the plans with file and field. Everything else is still shown.
+- Plans with gaps carry the number of their warnings on the card. The page of the plan lists them.
+- A placeholder stands in while a page loads. If a file does not arrive, the page says so and offers another try at the same address.
+
 ## 🚀 Getting Started
 
 ### Prerequisites
 - Node.js 26 LTS and npm (`.nvmrc` sets the version for CI and local development)
-- A GitHub token with access to repositories containing plan files
+- Only for real plans: a GitHub token with access to repositories containing plan files
 
 ### 1) Clone and install
 
 ```bash
 git clone https://github.com/YOUR_ORG/ImplPlanViewer.git
 cd ImplPlanViewer
-cd plan-viewer
-npm install
+npm --prefix plan-viewer install
 ```
 
-### 2) Configure environment
+### 2) Create the plan data
 
-Create local env files from the provided templates:
+The app contains its plans, so without this step it only shows an error. From the repository root:
 
 ```bash
-cd /path/to/ImplPlanViewer
-cp .env.example .env
-cp plan-viewer/.env.example plan-viewer/.env
+npm run data:demo # Invented plans, needs neither token nor network
 ```
 
-`/.env` is used by root automation scripts in `scripts/`.  
-`/plan-viewer/.env` is used by the Vite app.
+For real plans, copy `.env.example` to `.env`, set at least `GITHUB_TOKEN` and `GITHUB_ORG`, then run:
+
+```bash
+npm run data:fetch # Runs all pipeline steps for the repositories of GITHUB_ORG
+```
+
+Both commands replace the files in `plan-viewer/src/data/`, which git ignores, and read `.env` if it exists. A repository that cannot be loaded counts as failed, as in the workflow.
 
 ### 3) Run the app locally
 
 ```bash
-cd plan-viewer
-npm run dev
+npm --prefix plan-viewer run dev
 ```
 
-Open `http://localhost:5173`.
+Open `http://localhost:5173/ImplPlanViewer/`.
 
 ### 4) Validate locally
 
@@ -173,7 +180,7 @@ npm run lint
 npm run format # Check formatting, fix with: npm run format:write
 npm run test   # Pipeline tests, then app tests
 npm run build
-npm run check:bundle # Size of what every page loads, needs a build without plan data
+npm run check:bundle # Size of what every page loads. The plans are not part of it
 ```
 
 Optional, from `plan-viewer/`:
@@ -210,14 +217,11 @@ PARSE_INPUT=
 > `IMPLPLAN_ORG`, `IMPLPLAN_TOPIC`, `IMPLPLAN_DISCOVERY_MODE`, `IMPLPLAN_INCLUDE_REPOS`,
 > `IMPLPLAN_EXCLUDE_REPOS`, `IMPLPLAN_ALLOW_PRIVATE_REPOS`, `IMPLPLAN_PUBLISH_FREE_TEXT`.
 
-### App environment (`plan-viewer/.env`)
+- `npm run data:demo` and `npm run data:fetch` read this file. For a single script, load it yourself: `node --env-file=.env scripts/discover-repositories.js`.
+- `MANIFEST_DATA_DIR` is the folder that `generate-manifests.js` writes and `validate-manifests.js` checks.
+- `MANIFEST_INPUT` and `PARSE_INPUT` contain JSON text, not a path. Without them, the scripts read from stdin.
 
-```env
-VITE_ANALYTICS_ENABLED=false
-VITE_ANALYTICS_MEASUREMENT_ID=
-```
-
-These values become part of the public JavaScript bundle. The app needs no GitHub token; tokens belong only in the root `.env` for the scripts. Vite exposes only the variables listed under `envPrefix` in `plan-viewer/vite.config.ts` and ignores all others.
+The app itself needs no variables. Vite exposes none of them to the public JavaScript bundle (`envPrefix` in `plan-viewer/vite.config.ts`).
 
 ### Content Security Policy
 
@@ -225,7 +229,6 @@ The production build adds a Content Security Policy as a meta tag, because GitHu
 
 - Scripts run only from the site itself. Inline scripts and `eval` are blocked.
 - External images in plans are not loaded. The plan shows a link to the image instead.
-- With `VITE_ANALYTICS_ENABLED=true` the policy also allows the Google Analytics hosts. The app does not load gtag itself; the setup code must be a file of the site, not an inline script.
 
 ### Discovery modes
 
@@ -248,11 +251,11 @@ The sections Problem / Objective, Current State and Notes are left out by defaul
   - optionally with a number, an emoji, _Additional_, _Further_, _General_, _More_ or _Other_ in front, _Statement_ behind, or brackets at the end: `### 2. Additional Notes`, `### Notes (for later)`
 - As a sub-section, it ends at the next heading of the same or a higher level. After that, the section around it goes on.
 - A bold line or a line in a quote counts only if the whole line is one of these names without any addition, such as `**Notes:**` or `> **Current State**`. Such free text ends at the next heading, not at the next bold line. `**Note:**` does not count.
-- If a sub-section of free text contains checkboxes, or What, Why or How of a change, the progress of the plan is unknown and the run summary shows a warning. The same applies below an unknown heading with `-----` or `=====` below it. This does not depend on the setting.
+- If a sub-section of free text contains checkboxes, or What, Why or How of a change, the progress of the plan is unknown and the summary of the job that parses the plans shows a warning. The same applies below an unknown heading with `-----` or `=====` below it. This does not depend on the setting.
 - Headings in fenced code blocks, in comments and in lines with an indentation of four or more spaces are content. If a fenced code block or comment does not seem to be closed, the headings in it count. If several ends are missing, this cannot always be noticed.
 - Sections of the first or second level with an unknown heading never appear.
 - **Everything else in the other sections is always published.** This includes sub-headings with any other wording, such as `### Background`, `### Release notes` or `### Notes on the costs`, labels within the text such as `- **Note:** …` or `**Notes.** …`, headings in lists, and HTML such as `<h2>Notes</h2>`.
-- The setting changes nothing but the free text itself. While it is left out, the run summary only counts unknown headings and free text within other sections instead of naming them.
+- The setting changes nothing but the free text itself. While it is left out, the summary of the job that parses the plans only counts unknown headings and free text within other sections instead of naming them.
 
 ### Manual pipeline commands (optional)
 
@@ -263,7 +266,7 @@ node scripts/discover-repositories.js
 # Fetch plan markdown files for one repository
 REPOSITORY=owner/repo node scripts/fetch-plans.js
 
-# Parse plans to structured JSON (reads stdin or PARSE_INPUT)
+# Parse plans to structured JSON (reads JSON from stdin or PARSE_INPUT)
 node scripts/parse-plans.js < fetched.json
 
 # The same with objective, current state and notes
@@ -272,7 +275,7 @@ PUBLISH_FREE_TEXT=true node scripts/parse-plans.js < fetched.json
 # Combine discovery and parsed results (a folder with one JSON file per repository)
 node scripts/collect-parsed-results.js discovery.json parsed/ > manifest-input.json
 
-# Generate manifests (reads stdin or MANIFEST_INPUT)
+# Generate manifests (reads JSON from stdin or MANIFEST_INPUT)
 node scripts/generate-manifests.js < manifest-input.json
 
 # Validate generated manifests
@@ -446,7 +449,9 @@ The pipeline and the app share one parser, `plan-viewer/src/utils/parsers/`. It 
 - Progress is the share of ticked checkboxes in Implementation Steps and Success Criteria. Steps without a checkbox are shown without a status. A plan without any checkbox has no progress instead of 0 %.
 - Every part of the scope becomes an area in the scope map, so use short names that are the same in all plans. Text in brackets is not split.
 
-Whatever the parser cannot read is listed as a warning in the summary of the workflow run. The plan is published anyway.
+- A missing or unknown type or priority is shown and filtered as "unknown", not replaced with a guess.
+
+Whatever the parser cannot read is listed as a warning on the page of the plan and in the summary of the workflow run. The plan is published anyway. Warnings about [free text](#free-text-of-plans) that is left out only appear in the summary of the job that parses the plans.
 
 ### Naming Convention
 Two forms of file names are allowed in `implementation-plans/`:

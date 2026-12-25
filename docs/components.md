@@ -28,16 +28,31 @@ This document lists every Vue component in `plan-viewer/src/components`, includi
   <ThemeToggle />
   ```
 
-### `common/LoadingSpinner.vue`
-- **Props:**
-  - `variant?: 'spinner' | 'skeleton'` (default: `'spinner'`)
-  - `label?: string` (default: `'Loading…'`)
-  - `showLabel?: boolean` (default: `true`)
-  - `skeletonLines?: number` (default: `3`)
+### `common/LoadingSkeleton.vue`
+- **Props:** none
 - **Emits:** none
-- **Usage:**
+- **Usage:** Placeholder while a page loads. `index.html` contains the same markup, the styles are in `src/assets/styles/loading.css`
   ```vue
-  <LoadingSpinner variant="skeleton" :skeleton-lines="4" label="Loading plans" />
+  <LoadingSkeleton v-if="status.isLoading" />
+  ```
+
+### `common/ReloadButton.vue`
+- **Props:**
+  - `target?: string`, address to load (default: the current one)
+  - `label?: string` (default: `'Reload page'`)
+- **Emits:** none
+- **Usage:** Loads a page from the server. Without a connection it says so instead
+  ```vue
+  <ReloadButton label="Try again" :target="error.target" />
+  ```
+
+### `common/DataNotices.vue`
+- **Props:**
+  - `repositories: Repository[]`, repositories of the shown list
+- **Emits:** none
+- **Usage:** Names failed repositories, missing plans and invalid data. Empty if there is nothing to say
+  ```vue
+  <DataNotices :repositories="repositories" />
   ```
 
 ### `common/ErrorBoundary.vue`
@@ -46,6 +61,8 @@ This document lists every Vue component in `plan-viewer/src/components`, includi
   - `description?: string`
   - `resetLabel?: string`
   - `error?: unknown | null`
+  - `titleTag?: 'h1' | 'h2'` (default: `'h2'`)
+  - `resetKey?: string`, shows the content again when it changes
 - **Emits:**
   - `error(error: unknown)`
   - `reset()`
@@ -87,6 +104,7 @@ This document lists every Vue component in `plan-viewer/src/components`, includi
   - `getPlanLink?: (plan: PlanMetadata) => RouteLocationRaw | null`
   - `compact?: boolean` (default: `false`)
   - `highlight?: string`, search text to mark in the cards
+  - `emptyTitle?: string`
   - `emptyMessage?: string`
   - `showClearFilters?: boolean` (default: `false`)
 - **Emits:**
@@ -133,6 +151,7 @@ This document lists every Vue component in `plan-viewer/src/components`, includi
 ### `plan/EmptyState.vue`
 - **Props:**
   - `filtered?: boolean` (default: `false`)
+  - `title?: string`
   - `message?: string`
   - `clearLabel?: string` (default: `'Clear filters'`)
 - **Emits:**
@@ -270,6 +289,15 @@ This document lists every Vue component in `plan-viewer/src/components`, includi
   <PlanNavigation :repository="repository" :plans="plans" :current-index="currentIndex" />
   ```
 
+### `detail/PlanIssues.vue`
+- **Props:**
+  - `issues: string[]`
+- **Emits:** none
+- **Usage:** What the parser could not read
+  ```vue
+  <PlanIssues v-if="plan.validationIssues.length > 0" :issues="plan.validationIssues" />
+  ```
+
 ### `detail/MetadataFooter.vue`
 - **Props:**
   - `plan: PlanMetadata`
@@ -340,7 +368,7 @@ Every button, card and text field uses these components. Colors and sizes come f
 
 ### `ui/BaseIcon.vue`
 - **Props:**
-  - `name: 'chevron' | 'close' | 'monitor' | 'moon' | 'search' | 'sun'`
+  - `name: 'chevron' | 'close' | 'monitor' | 'moon' | 'search' | 'sun' | 'warning'`
 - **Usage:** Decoration only, so the control around it needs a name
   ```vue
   <BaseButton icon aria-label="Clear search"><BaseIcon name="close" /></BaseButton>

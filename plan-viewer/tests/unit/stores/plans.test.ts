@@ -1,90 +1,54 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 
+import { usePlansStore } from '../../../src/stores/plans'
 import type { RepoPlansManifest } from '../../../src/types'
 import { createPlan } from '../../support/createPlan'
-import { usePlansStore } from '../../../src/stores/plans'
 
-const alphaManifest: RepoPlansManifest = {
-  repository: 'JuniMods/Alpha',
-  generatedAt: '2026-01-01T00:00:00.000Z',
-  totalPlans: 2,
-  plans: [
-    createPlan({ number: 1, repository: 'JuniMods/Alpha' }),
-    createPlan({ number: 2, repository: 'JuniMods/Alpha' }),
-  ],
-}
-
-const betaManifest: RepoPlansManifest = {
-  repository: 'JuniMods/Beta',
-  generatedAt: '2026-01-02T00:00:00.000Z',
-  totalPlans: 1,
-  plans: [createPlan({ repository: 'JuniMods/Beta' })],
-}
+const createManifest = (
+  repository: string,
+  numbers: number[],
+  overrides: Partial<RepoPlansManifest> = {}
+): RepoPlansManifest => ({
+  repository,
+  generatedAt: `2026-01-0${numbers.length}T00:00:00.000Z`,
+  totalPlans: numbers.length,
+  plans: numbers.map((number) => createPlan({ number, repository })),
+  ...overrides,
+})
 
 describe('plans store', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
   })
 
-  it('loads repository plans and exposes computed getters', () => {
+  it('keeps plans, time and messages per repository', () => {
     const store = usePlansStore()
+    const validation = { errors: [], warnings: ['No plan files found'] }
+    const alpha = createManifest('acme/alpha', [1, 2])
+    const beta = createManifest('acme/beta', [1], { validation })
+    const issues = [{ repository: null, message: 'other.json: is unknown' }]
 
-    store.loadRepositoryPlans(alphaManifest)
-    store.loadRepositoryPlans(betaManifest)
+    store.load([alpha, beta], issues)
 
-    expect(store.loading).toBe(false)
-    expect(store.error).toBeNull()
-    expect(store.repositories).toEqual(['JuniMods/Alpha', 'JuniMods/Beta'])
-    expect(store.totalPlans).toBe(3)
-    expect(store.plansByRepository('JuniMods/Beta')).toEqual(betaManifest.plans)
+    expect(store.plansByRepository('acme/alpha')).toEqual(alpha.plans)
+    expect(store.plansByRepository('acme/missing')).toEqual([])
+    expect(store.resolve('acme/beta', '001')).toEqual(beta.plans[0])
     expect(store.generatedAtByRepository).toEqual({
-      'JuniMods/Alpha': alphaManifest.generatedAt,
-      'JuniMods/Beta': betaManifest.generatedAt,
+      'acme/alpha': alpha.generatedAt,
+      'acme/beta': beta.generatedAt,
     })
+    expect(store.validationByRepository).toEqual({ 'acme/beta': validation })
+    expect(store.issues).toEqual(issues)
   })
 
-  it('supports replacing all loaded plans in batch', () => {
+  it('replaces everything that was loaded before', () => {
     const store = usePlansStore()
-    store.loadRepositoryPlans(alphaManifest)
+    store.load([createManifest('acme/alpha', [1])], [{ repository: null, message: 'old' }])
 
-    store.loadRepositoryPlansBatch([betaManifest])
+    store.load([createManifest('acme/beta', [1])])
 
-    expect(store.repositories).toEqual(['JuniMods/Beta'])
-    expect(store.plansByRepository('JuniMods/Beta')).toEqual(betaManifest.plans)
-    expect(store.error).toBeNull()
-  })
-
-  it('captures validation errors for invalid manifests', () => {
-    const store = usePlansStore()
-
-    store.loadRepositoryPlans({
-      ...alphaManifest,
-      totalPlans: 99,
-    } as RepoPlansManifest)
-
-    expect(store.loading).toBe(false)
-    expect(store.repositories).toEqual([])
-    expect(store.error).toContain(
-      'Invalid repository plans manifest: totalPlans is 99, but there are 2'
-    )
-  })
-
-  it('resets batch state when one manifest in batch is invalid', () => {
-    const store = usePlansStore()
-    store.loadRepositoryPlans(alphaManifest)
-
-    store.loadRepositoryPlansBatch([
-      betaManifest,
-      {
-        ...alphaManifest,
-        totalPlans: 99,
-      } as RepoPlansManifest,
-    ])
-
-    expect(store.repositories).toEqual([])
-    expect(store.error).toContain(
-      'Invalid repository plans manifest: totalPlans is 99, but there are 2'
-    )
+    expect(Object.keys(store.byRepository)).toEqual(['acme/beta'])
+    expect(store.issues).toEqual([])
   })
 })

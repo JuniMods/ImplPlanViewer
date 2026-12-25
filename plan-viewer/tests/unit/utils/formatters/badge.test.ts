@@ -13,7 +13,7 @@ describe('getTypeBadgeStyle', () => {
 
   it('returns unknown badge style for invalid values', () => {
     expect(getTypeBadgeStyle('invalid')).toEqual({
-      label: 'Unknown',
+      label: 'Unknown type',
       color: 'grey',
       variant: 'outlined',
     })
@@ -47,7 +47,7 @@ describe('getPriorityBadgeStyle', () => {
 
   it('returns unknown badge style for empty or unsupported values', () => {
     expect(getPriorityBadgeStyle('')).toEqual({
-      label: 'Unknown',
+      label: 'Unknown priority',
       color: 'grey',
       variant: 'outlined',
     })

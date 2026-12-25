@@ -46,6 +46,16 @@ describe('createMarkdownRenderer', () => {
     }
   )
 
+  it('leaves only very long lines without colors, because they would block the page', async () => {
+    const { render } = createMarkdownRenderer()
+    const longLine = `const a = "${'x'.repeat(20_000)}"`
+
+    const html = await render(`\`\`\`ts\nconst b = 1\n${longLine}\n\`\`\``)
+
+    expect(html.match(/token-keyword">const/gu)).toHaveLength(1)
+    expect(html).toContain('x'.repeat(20_000))
+  })
+
   it('never uses style attributes, which the content security policy blocks', async () => {
     const html = await createMarkdownRenderer().render(
       ['```ts', 'const value = 42', '```', '', '| a | b |', '| :-: | --: |', '| 1 | 2 |'].join('\n')

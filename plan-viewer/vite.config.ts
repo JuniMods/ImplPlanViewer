@@ -30,8 +30,8 @@ const loadAnalyzePlugin = async (): Promise<Plugin> => {
 // https://vite.dev/config/
 export default defineConfig({
   base: '/ImplPlanViewer/',
-  // Everything listed here ends up in the public bundle, so only name non-secret variables.
-  envPrefix: ['VITE_ANALYTICS_ENABLED', 'VITE_ANALYTICS_MEASUREMENT_ID'],
+  // The app needs no variables. With the default prefix, any `VITE_*` could reach the public bundle.
+  envPrefix: [],
   plugins: [
     vue(),
     contentSecurityPolicyPlugin(),

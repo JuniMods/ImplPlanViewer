@@ -3,14 +3,11 @@ import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 
-import { getActivePinia, type Pinia } from 'pinia'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import {
-  extractBundledManifests,
-  initializeStoresFromBundledManifests,
-} from '../../src/bootstrap/storeInitialization'
-import type { PlanMetadata } from '../../src/types'
+import { fillStores } from '../../src/bootstrap/loadData'
+import { readManifests } from '../../src/bootstrap/readManifests'
+import type { ManifestFile } from '../../src/types'
 import HomeView from '../../src/views/HomeView.vue'
 import PlanDetailView from '../../src/views/PlanDetailView.vue'
 import { renderWithRouter } from '../support/renderWithRouter'
@@ -114,13 +111,13 @@ const readText = (html: string): string =>
 
 describe.each([true, false])('contract with publishFreeText = %s', (publishFreeText) => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'contract-'))
-  let payloads: unknown[] = []
+  let manifestFiles: ManifestFile[] = []
 
   const renderPath = async (view: typeof HomeView | typeof PlanDetailView, to: string) => {
     const { html } = await renderWithRouter(view, {
       path: to,
       seed: () => {
-        initializeStoresFromBundledManifests(getActivePinia() as Pinia, payloads)
+        fillStores(manifestFiles)
       },
     })
     return { html, text: readText(html) }
@@ -139,7 +136,10 @@ describe.each([true, false])('contract with publishFreeText = %s', (publishFreeT
       parsedResults: [parsed],
       outputDir: dataDir,
     }) as { writtenFiles: string[] }
-    payloads = writtenFiles.map((file) => JSON.parse(fs.readFileSync(file, 'utf8')) as unknown)
+    manifestFiles = writtenFiles.map((file) => ({
+      file: path.basename(file),
+      content: JSON.parse(fs.readFileSync(file, 'utf8')) as unknown,
+    }))
   })
 
   afterAll(() => fs.rmSync(dataDir, { recursive: true, force: true }))
@@ -147,9 +147,9 @@ describe.each([true, false])('contract with publishFreeText = %s', (publishFreeT
   it('writes manifests that both sides accept', () => {
     expect(validateManifests({ dataDir })).toEqual({ valid: true, errors: [], warnings: [] })
 
-    const { repositoryIssues, planIssues, repoPlansManifests } = extractBundledManifests(payloads)
-    expect([...repositoryIssues, ...planIssues]).toEqual([])
-    expect(repoPlansManifests[0]?.plans.map((plan: PlanMetadata) => plan.title)).toEqual([
+    const { plansManifests, issues } = readManifests(manifestFiles)
+    expect(issues).toEqual([])
+    expect(plansManifests[0]?.plans.map(({ title }) => title)).toEqual([
       'Paint the shed',
       'Mow the lawn',
       '[Short Title]',

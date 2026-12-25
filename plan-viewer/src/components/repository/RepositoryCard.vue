@@ -50,7 +50,7 @@ const visibilityLabel = computed(() => (props.repository?.private ? 'Private' : 
       <dl class="repository-card__meta">
         <div>
           <dt>Plans</dt>
-          <dd>{{ repository.planCount }}</dd>
+          <dd>{{ repository.loadStatus === 'failed' ? 'Not loaded' : repository.planCount }}</dd>
         </div>
         <div>
           <dt>Default branch</dt>

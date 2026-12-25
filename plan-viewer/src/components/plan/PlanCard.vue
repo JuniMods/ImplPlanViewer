@@ -6,7 +6,7 @@ import type { PlanMetadata } from '../../types'
 import { formatDate, formatPlanNumber, getTypeBadgeStyle, truncateText } from '../../utils'
 import { splitMatches } from '../../utils/formatters/text'
 import { splitScope } from '../../utils/parsers/scopeAreas'
-import { BaseCard } from '../ui'
+import { BaseCard, BaseIcon } from '../ui'
 import HighlightedText from './HighlightedText.vue'
 import PlanBadge from './PlanBadge.vue'
 
@@ -51,6 +51,8 @@ const scopes = computed(() => {
 
 const dateLabel = computed(() => formatDate(props.plan.updatedAt) || 'Unknown date')
 
+const warningCount = computed(() => props.plan.validationIssues.length)
+
 const typeColorClass = computed(() => `plan-card--${getTypeBadgeStyle(props.plan.type).color}`)
 </script>
 
@@ -93,6 +95,10 @@ const typeColorClass = computed(() => `plan-card--${getTypeBadgeStyle(props.plan
         class="plan-card__more-scopes"
         data-testid="plan-card-more-scopes"
         >+{{ scopes.hiddenCount }}<span class="sr-only"> more scopes</span></span
+      >
+      <span v-if="warningCount > 0" class="plan-card__warnings" data-testid="plan-card-warnings"
+        ><BaseIcon name="warning" />{{ warningCount }}
+        {{ warningCount === 1 ? 'warning' : 'warnings' }}</span
       >
     </div>
 
@@ -187,6 +193,14 @@ const typeColorClass = computed(() => `plan-card--${getTypeBadgeStyle(props.plan
 }
 
 .plan-card__more-scopes {
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+}
+
+.plan-card__warnings {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   color: var(--color-text-secondary);
   font-size: var(--text-caption);
 }

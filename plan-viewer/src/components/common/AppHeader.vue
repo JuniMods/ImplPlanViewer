@@ -3,7 +3,7 @@ import { storeToRefs } from 'pinia'
 import { RouterLink } from 'vue-router'
 
 import { usePlanList } from '../../composables'
-import { useRepositoriesStore } from '../../stores'
+import { useAppStatusStore, useRepositoriesStore } from '../../stores'
 import PlanSearch from '../plan/PlanSearch.vue'
 import RepositorySelector from '../repository/RepositorySelector.vue'
 import { BaseButton } from '../ui'
@@ -11,6 +11,7 @@ import ThemeToggle from './ThemeToggle.vue'
 
 const GITHUB_REPO_URL = 'https://github.com/JuniMods/ImplPlanViewer'
 
+const status = useAppStatusStore()
 const { sortedByPlanCount } = storeToRefs(useRepositoriesStore())
 const { repository, location, selectRepository } = usePlanList()
 </script>
@@ -32,6 +33,7 @@ const { repository, location, selectRepository } = usePlanList()
       class="app-header__repository"
       :repositories="sortedByPlanCount"
       :selected="repository"
+      :is-loading="status.isLoading"
       @select="selectRepository"
     />
     <PlanSearch class="app-header__search" />

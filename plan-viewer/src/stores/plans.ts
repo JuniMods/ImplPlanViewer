@@ -1,33 +1,29 @@
 import { defineStore } from 'pinia'
 
-import type { PlanMetadata, RepoPlansManifest } from '../types'
-import { assertValidRepoPlansManifest, findPlan } from '../utils'
+import type { DataIssue, PlanMetadata, RepoPlansManifest } from '../types'
+import { findPlan } from '../utils'
+
+type Validation = NonNullable<RepoPlansManifest['validation']>
 
 interface PlansState {
   byRepository: Record<string, PlanMetadata[]>
   /** Time at which the pipeline wrote the plans of a repository. */
   generatedAtByRepository: Record<string, string>
-  loading: boolean
-  error: string | null
+  /** What the pipeline reported. Repositories without messages are missing. */
+  validationByRepository: Record<string, Validation>
+  /** What the app itself had to leave out. */
+  issues: DataIssue[]
 }
-
-const getErrorMessage = (error: unknown): string =>
-  error instanceof Error ? error.message : 'Failed to load plans'
 
 export const usePlansStore = defineStore('plans', {
   state: (): PlansState => ({
     byRepository: {},
     generatedAtByRepository: {},
-    loading: false,
-    error: null,
+    validationByRepository: {},
+    issues: [],
   }),
 
   getters: {
-    repositories: (state): string[] => Object.keys(state.byRepository).sort(),
-
-    totalPlans: (state): number =>
-      Object.values(state.byRepository).reduce((total, plans) => total + plans.length, 0),
-
     plansByRepository:
       (state) =>
       (repository: string): PlanMetadata[] =>
@@ -41,51 +37,19 @@ export const usePlansStore = defineStore('plans', {
   },
 
   actions: {
-    loadRepositoryPlans(manifest: RepoPlansManifest): void {
-      this.loading = true
-      this.error = null
-
-      try {
-        assertValidRepoPlansManifest(manifest)
-
-        this.byRepository = {
-          ...this.byRepository,
-          [manifest.repository]: [...manifest.plans],
-        }
-        this.generatedAtByRepository = {
-          ...this.generatedAtByRepository,
-          [manifest.repository]: manifest.generatedAt,
-        }
-      } catch (error) {
-        this.error = getErrorMessage(error)
-      } finally {
-        this.loading = false
-      }
-    },
-
-    loadRepositoryPlansBatch(manifests: RepoPlansManifest[]): void {
-      this.loading = true
-      this.error = null
-
-      try {
-        const nextByRepository: Record<string, PlanMetadata[]> = {}
-        const nextGeneratedAt: Record<string, string> = {}
-
-        for (const manifest of manifests) {
-          assertValidRepoPlansManifest(manifest)
-          nextByRepository[manifest.repository] = [...manifest.plans]
-          nextGeneratedAt[manifest.repository] = manifest.generatedAt
-        }
-
-        this.byRepository = nextByRepository
-        this.generatedAtByRepository = nextGeneratedAt
-      } catch (error) {
-        this.byRepository = {}
-        this.generatedAtByRepository = {}
-        this.error = getErrorMessage(error)
-      } finally {
-        this.loading = false
-      }
+    load(manifests: RepoPlansManifest[], issues: DataIssue[] = []): void {
+      this.byRepository = Object.fromEntries(
+        manifests.map(({ repository, plans }) => [repository, plans])
+      )
+      this.generatedAtByRepository = Object.fromEntries(
+        manifests.map(({ repository, generatedAt }) => [repository, generatedAt])
+      )
+      this.validationByRepository = Object.fromEntries(
+        manifests.flatMap(({ repository, validation }) =>
+          validation ? [[repository, validation]] : []
+        )
+      )
+      this.issues = issues
     },
   },
 })

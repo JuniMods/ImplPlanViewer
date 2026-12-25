@@ -60,7 +60,7 @@ _(Add more sections as needed. Group logically, not by file.)_
    - [ ] Step C
    - [ ] Step D
 
-_(Phases are optional for small plans — a flat checklist is fine.)_
+<!-- Phases are optional for small plans — a flat checklist is fine. -->
 
 ---
 

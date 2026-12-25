@@ -32,7 +32,7 @@ const openApp = async (path: string) => {
     ])
   )
 
-  const router = createAppRouter(createMemoryHistory())
+  const router = createAppRouter({ history: createMemoryHistory() })
   await router.push(path)
 
   const app = createApp({})

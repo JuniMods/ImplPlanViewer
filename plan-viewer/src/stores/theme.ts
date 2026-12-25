@@ -7,6 +7,7 @@ import {
   type ThemeMode as ThemeModeType,
   type ThemePreference as ThemePreferenceType,
 } from '../types'
+import { readStorage, writeStorage } from '../utils/storage'
 
 const DEFAULT_THEME_CONFIG: ThemeConfig = {
   storageKey: 'impl-viewer-theme',
@@ -22,14 +23,6 @@ const getMatchMedia = (): MediaQueryList | null => {
   }
 
   return window.matchMedia('(prefers-color-scheme: dark)')
-}
-
-const getLocalStorage = (): Storage | null => {
-  if (typeof window === 'undefined' || !('localStorage' in window)) {
-    return null
-  }
-
-  return window.localStorage
 }
 
 const isThemeMode = (value: unknown): value is ThemeModeType =>
@@ -74,32 +67,14 @@ export const useThemeStore = defineStore('theme', {
     },
 
     loadFromStorage(): void {
-      const storage = getLocalStorage()
-      if (!storage) {
-        return
-      }
-
-      try {
-        const persisted = storage.getItem(DEFAULT_THEME_CONFIG.storageKey)
-        if (isThemeMode(persisted)) {
-          this.mode = persisted
-        }
-      } catch {
-        // Ignore storage access failures and keep in-memory mode.
+      const persisted = readStorage('localStorage', DEFAULT_THEME_CONFIG.storageKey)
+      if (isThemeMode(persisted)) {
+        this.mode = persisted
       }
     },
 
     saveToStorage(): void {
-      const storage = getLocalStorage()
-      if (!storage) {
-        return
-      }
-
-      try {
-        storage.setItem(DEFAULT_THEME_CONFIG.storageKey, this.mode)
-      } catch {
-        // Ignore storage access failures and keep in-memory mode.
-      }
+      writeStorage('localStorage', DEFAULT_THEME_CONFIG.storageKey, this.mode)
     },
   },
 })

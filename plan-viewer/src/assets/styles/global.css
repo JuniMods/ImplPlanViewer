@@ -148,6 +148,11 @@ samp {
   background: var(--color-surface-inset);
 }
 
+/* Markdown that could not be rendered at least keeps its lines. */
+p.inset {
+  white-space: pre-line;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;

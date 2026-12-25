@@ -123,6 +123,14 @@ const generateManifests = ({ repositories, parsedResults, outputDir = 'plan-view
     )
   }
 
+  // Plans of a repository that is gone must not stay in the data of the app.
+  const currentFiles = new Set(writtenFiles.map((filePath) => path.basename(filePath)))
+  for (const file of fs.readdirSync(outputDir)) {
+    if (file.endsWith('-plans.json') && !currentFiles.has(file)) {
+      fs.rmSync(path.join(outputDir, file))
+    }
+  }
+
   return {
     generatedAt,
     writtenFiles,
@@ -157,7 +165,8 @@ const runCli = async () => {
   const input = await parseInput()
   // Report first, so the summary also explains a run that publishes nothing.
   reportOutcomes(evaluateRepositories(input))
-  process.stdout.write(`${JSON.stringify(generateManifests(input), null, 2)}\n`)
+  const outputDir = process.env.MANIFEST_DATA_DIR || undefined
+  process.stdout.write(`${JSON.stringify(generateManifests({ ...input, outputDir }), null, 2)}\n`)
 }
 
 if (require.main === module) {

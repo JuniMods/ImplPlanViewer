@@ -9,6 +9,7 @@ const props = defineProps<{
   repositories: Repository[]
   /** `null` stands for all repositories. */
   selected: Repository | null
+  isLoading?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -24,6 +25,9 @@ const value = computed({
   },
 })
 
+const describe = ({ loadStatus, planCount, private: isPrivate }: Repository): string =>
+  [loadStatus === 'failed' ? 'not loaded' : planCount, ...(isPrivate ? ['private'] : [])].join(', ')
+
 const options = computed(() => {
   const planCount = props.repositories.reduce((sum, repository) => sum + repository.planCount, 0)
 
@@ -32,12 +36,14 @@ const options = computed(() => {
       value: ALL_REPOSITORIES,
       label:
         props.repositories.length === 0
-          ? 'No repositories available'
+          ? props.isLoading
+            ? 'Loading repositories…'
+            : 'No repositories available'
           : `All repositories (${planCount})`,
     },
     ...props.repositories.map((repository) => ({
       value: repository.fullName,
-      label: `${repository.fullName} (${repository.planCount}${repository.private ? ', private' : ''})`,
+      label: `${repository.fullName} (${describe(repository)})`,
     })),
   ]
 })

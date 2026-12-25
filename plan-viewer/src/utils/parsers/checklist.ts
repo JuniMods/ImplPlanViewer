@@ -45,9 +45,16 @@ const parseItem = (line: string): ListNode | null => {
 
 export const isCheckbox = (line: string): boolean => typeof parseItem(line)?.completed === 'boolean'
 
+interface ParsedList {
+  roots: ListNode[]
+  /** Text that is neither a list item, part of one nor a heading. The app does not show it. */
+  hasUnlistedText: boolean
+}
+
 /** Reads list items with their nesting. Headings are kept because they can start a phase. */
-const parseNodes = (content: string): ListNode[] => {
+const parseNodes = (content: string): ParsedList => {
   const roots: ListNode[] = []
+  let hasUnlistedText = false
   // The innermost open item and its ancestors
   let path: ListNode[] = []
   let afterBlankLine = false
@@ -86,13 +93,16 @@ const parseNodes = (content: string): ListNode[] => {
       last.text += `${separator}${text.trim()}`
     } else {
       path = []
+      hasUnlistedText ||= !TAG_PATTERN.test(text) && !isThematicBreak(text)
     }
     afterBlankLine = false
     afterCode = inCode
   }
 
-  return roots
+  return { roots, hasUnlistedText }
 }
+
+export const hasUnlistedText = (content: string): boolean => parseNodes(content).hasUnlistedText
 
 const hasCheckbox = (node: ListNode): boolean =>
   node.completed !== null || node.children.some(hasCheckbox)
@@ -108,12 +118,12 @@ const toItems = (node: ListNode): ChecklistItem[] =>
 
 export const parseChecklist = (content: string): ChecklistItem[] =>
   parseNodes(content)
-    .filter((node) => !node.isHeading)
+    .roots.filter((node) => !node.isHeading)
     .flatMap(toItems)
 
 export const parsePhases = (content: string): Phase[] => {
   const phases: Phase[] = []
-  const nodes = parseNodes(content)
+  const { roots: nodes } = parseNodes(content)
 
   const startPhase = (title: string): Phase => {
     const [, number, name] = toPlainText(title).match(PHASE_TITLE_PATTERN) ?? []

@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
 import { computed } from 'vue'
+import { useRoute } from 'vue-router'
 
+import DataNotices from '../components/common/DataNotices.vue'
 import ErrorBoundary from '../components/common/ErrorBoundary.vue'
-import LoadingSpinner from '../components/common/LoadingSpinner.vue'
 import { PlanFilters, PlanGrid, PlanSort } from '../components/plan'
 import { RepositoryCard } from '../components/repository'
 import { usePlanList } from '../composables'
@@ -12,34 +13,39 @@ import type { PlanMetadata } from '../types'
 import { getPlanLocation } from '../utils'
 import { selectPlans } from '../utils/planSelection'
 
-const repositoriesStore = useRepositoriesStore()
+const SETUP_URL = 'https://github.com/JuniMods/ImplPlanViewer#readme'
+
+const route = useRoute()
 const plansStore = usePlansStore()
-const { all: allRepositories, error: repositoriesError } = storeToRefs(repositoriesStore)
-const { loading: plansLoading, error: plansError } = storeToRefs(plansStore)
+const { all: allRepositories } = storeToRefs(useRepositoriesStore())
 const { repository, repositories, plans, options, activeFilterCount, clearFilters } = usePlanList()
 
 const visiblePlans = computed(() => selectPlans(plans.value, options.value))
 const hasActiveFilters = computed(() => activeFilterCount.value > 0)
 
-const isLoading = computed(() => repositoriesStore.loading || plansLoading.value)
+const isSetUp = computed(() => allRepositories.value.length > 0)
 
-const missingPlansError = computed(() => {
-  const missing = repositories.value.filter(({ fullName }) => !plansStore.byRepository[fullName])
-  return missing.length > 0
-    ? `No plans loaded for ${missing.map(({ fullName }) => fullName).join(', ')}.`
-    : null
+/** Why there are no plans, whatever the filters say. */
+const emptyState = computed(() => {
+  if (!isSetUp.value) {
+    return {
+      title: 'No repositories yet',
+      message: 'Repositories with a folder "implementation-plans" appear here.',
+    }
+  }
+  if (repositories.value.every(({ loadStatus }) => loadStatus === 'failed')) {
+    return {
+      title: 'Plans not available',
+      message: 'The plans could not be loaded when this site was last updated.',
+    }
+  }
+  // Otherwise the grid explains itself why it is empty.
+  return {
+    title: '',
+    message:
+      repository.value || plans.value.length > 0 ? '' : 'No plans found in any repository yet.',
+  }
 })
-
-const combinedError = computed(() =>
-  [repositoriesError.value, plansError.value, missingPlansError.value]
-    .filter((entry): entry is string => Boolean(entry))
-    .join(' ')
-)
-
-// Otherwise the grid explains itself why it is empty.
-const emptyMessage = computed(() =>
-  repository.value || hasActiveFilters.value ? '' : 'No plans found in any repository yet.'
-)
 
 const planCountLabel = computed(() => {
   const total = plans.value.length
@@ -73,13 +79,11 @@ const getPlanLink = (plan: PlanMetadata) => planLinks.value.get(plan) ?? null
       title="Unable to render plans"
       description="A section of the plans overview failed to render."
       reset-label="Reload section"
+      :reset-key="route.fullPath"
     >
       <RepositoryCard v-if="repository" :repository="repository" compact />
 
-      <p v-if="combinedError" class="home-view__error" data-testid="home-view-error">
-        {{ combinedError }}
-      </p>
-      <LoadingSpinner v-if="isLoading" label="Loading plans…" data-testid="home-view-loading" />
+      <DataNotices :repositories="repositories" />
 
       <div class="home-view__content">
         <aside class="home-view__filters" aria-label="Filters">
@@ -97,10 +101,15 @@ const getPlanLink = (plan: PlanMetadata) => planLinks.value.get(plan) ?? null
             :plans="visiblePlans"
             :get-plan-link="getPlanLink"
             :highlight="options.searchQuery"
-            :empty-message="emptyMessage"
-            :show-clear-filters="hasActiveFilters"
+            :empty-title="emptyState.title"
+            :empty-message="emptyState.message"
+            :show-clear-filters="hasActiveFilters && plans.length > 0"
             @clear-filters="clearFilters"
-          />
+          >
+            <template v-if="!isSetUp" #empty>
+              <a :href="SETUP_URL" target="_blank" rel="noreferrer noopener">How to add plans</a>
+            </template>
+          </PlanGrid>
         </section>
       </div>
     </ErrorBoundary>
@@ -117,13 +126,6 @@ const getPlanLink = (plan: PlanMetadata) => planLinks.value.get(plan) ?? null
 .home-view__subtitle {
   margin-top: var(--space-1);
   color: var(--color-text-secondary);
-}
-
-.home-view__error {
-  border-radius: var(--radius-default);
-  padding: var(--space-3);
-  background: var(--color-error-tint);
-  color: var(--color-on-error-tint);
 }
 
 .home-view__content {

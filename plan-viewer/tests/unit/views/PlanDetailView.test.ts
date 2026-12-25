@@ -84,13 +84,9 @@ const renderPlanDetailView = async (
     seed: () => {
       useRepositoriesStore().$patch({
         all: [otherRepository, repository],
-        loading: false,
-        error: null,
       })
       usePlansStore().$patch({
         byRepository: { [repository.fullName]: plans, [otherRepository.fullName]: [] },
-        loading: false,
-        error: null,
       })
     },
   })
@@ -189,6 +185,41 @@ describe('PlanDetailView', () => {
       expect(html).toContain(`id="${href?.split('#')[1]}"`)
       expect(link).toContain('aria-current="false"')
     }
+  })
+
+  it('names what could not be read, but nothing about withheld text', async () => {
+    const plan = createParsedPlan('67_detail.md')
+    const complete = await renderPlanDetailView('/JuniMods/ImplPlanViewer/67', [
+      { ...plan, validationIssues: [] },
+    ])
+    const incomplete = await renderPlanDetailView('/JuniMods/ImplPlanViewer/67', [
+      { ...plan, validationIssues: ['Type is missing'] },
+    ])
+
+    expect(complete).not.toContain('data-testid="plan-issues"')
+    expect(incomplete).toContain('Type is missing')
+  })
+
+  it('leaves out empty notes, because they are optional', async () => {
+    const html = await renderPlanDetailView('/JuniMods/ImplPlanViewer/67', [
+      { ...createParsedPlan('67_detail.md'), notes: ' ' },
+    ])
+
+    expect(html).not.toContain('data-testid="notes-section"')
+    expect(html).not.toContain('#plan-notes')
+  })
+
+  it('explains the address of a plan whose repository could not be loaded', async () => {
+    const { html, router } = await renderWithRouter(PlanDetailView, {
+      path: '/JuniMods/Other/005',
+      seed: () => {
+        useRepositoriesStore().all = [{ ...otherRepository, loadStatus: 'failed' }]
+      },
+    })
+
+    expect(router.currentRoute.value.fullPath).toBe('/JuniMods/Other/005')
+    expect(html).toContain('Plan not available')
+    expect(html).toContain('The plans of JuniMods/Other could not be loaded')
   })
 
   it('renders a not-found state for invalid route params', async () => {

@@ -183,3 +183,24 @@ for (const [name, parsedResults] of [
     assert.equal(fs.existsSync(outputDir), false)
   })
 }
+
+test('generateManifests removes plans of repositories that are gone, but no other files', (t) => {
+  const outputDir = createOutputDir(t)
+  const input = (repository) => ({
+    outputDir,
+    repositories: [repository],
+    parsedResults: [
+      { repository: repository.fullName, plans: [createPlan({ repository: repository.fullName })] },
+    ],
+  })
+  fs.writeFileSync(path.join(outputDir, 'notes.json'), '{}')
+
+  generateManifests(input(createRepository(1, 'acme/garden')))
+  generateManifests(input(createRepository(2, 'acme/kitchen')))
+
+  assert.deepEqual(fs.readdirSync(outputDir).sort(), [
+    'acme-kitchen-2-plans.json',
+    'notes.json',
+    'repositories.json',
+  ])
+})

@@ -1,7 +1,5 @@
 import type { RepoPlansManifest, RepositoriesManifest } from '../../types'
 import {
-  assertValid,
-  isValid,
   listOf,
   nonEmptyText,
   nonNegativeInteger,
@@ -19,7 +17,10 @@ import { checkRepository } from './repository.ts'
 /** Raise the first number if older manifests no longer match the types. */
 export const MANIFEST_VERSION = '2.0.0'
 
-const findDuplicateIds = (field: string, entries: { id: string | number }[]): ValidationIssue[] => {
+export const findDuplicateIds = (
+  field: string,
+  entries: { id: string | number }[]
+): ValidationIssue[] => {
   const seenIds = new Set<string | number>()
   return entries.flatMap(({ id }, index) => {
     const isDuplicate = seenIds.has(id)
@@ -60,19 +61,3 @@ export const checkRepoPlansManifest = withRules(
     ...findDuplicateIds('plans', plans),
   ]
 )
-
-export const isValidRepositoriesManifest = (value: unknown): value is RepositoriesManifest =>
-  isValid(checkRepositoriesManifest, value)
-
-export const isValidRepoPlansManifest = (value: unknown): value is RepoPlansManifest =>
-  isValid(checkRepoPlansManifest, value)
-
-export function assertValidRepositoriesManifest(
-  value: unknown
-): asserts value is RepositoriesManifest {
-  assertValid(checkRepositoriesManifest, value, 'repositories manifest')
-}
-
-export function assertValidRepoPlansManifest(value: unknown): asserts value is RepoPlansManifest {
-  assertValid(checkRepoPlansManifest, value, 'repository plans manifest')
-}

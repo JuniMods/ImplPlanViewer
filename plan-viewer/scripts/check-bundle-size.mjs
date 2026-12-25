@@ -10,7 +10,7 @@ export const MAX_INITIAL_BYTES = 250_000
 
 const formatSize = (bytes) => `${(bytes / 1000).toFixed(1)} kB`
 
-/** Bundled plans are part of the start size, so only builds without plan data are comparable. */
+/** The plans are not included. They have a file of their own that `index.html` does not name. */
 export const measureInitialBundle = async (distDirectory) => {
   const html = await readFile(resolve(distDirectory, 'index.html'), 'utf-8')
   const files = [...html.matchAll(/(?:src|href)="[^"]*\/(assets\/[^"]+\.(?:js|css))"/gu)].map(

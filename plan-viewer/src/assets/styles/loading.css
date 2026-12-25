@@ -1,0 +1,79 @@
+/* Placeholder while something loads. `index.html` uses it as well, so it cannot be scoped. */
+.loading-page {
+  max-width: var(--container-width);
+  margin: 0 auto;
+}
+
+/* Keeps the place of the header, so nothing jumps when the app starts. */
+.loading-page__header {
+  height: var(--header-height);
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.loading-page__main {
+  padding: var(--space-6);
+}
+
+.loading-skeleton {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+}
+
+.loading-skeleton__label,
+.loading-skeleton__hint {
+  color: var(--color-text-secondary);
+}
+
+.loading-skeleton__title,
+.loading-skeleton__card {
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-tint);
+  animation: loading-skeleton-pulse 1.5s ease-in-out infinite;
+}
+
+.loading-skeleton__title {
+  width: 320px;
+  height: 32px;
+}
+
+.loading-skeleton__cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.loading-skeleton__card {
+  height: 240px;
+}
+
+/* Works without scripts, because it may be a script that does not arrive. */
+.loading-skeleton__hint {
+  visibility: hidden;
+  animation: loading-skeleton-hint 1ms 10s forwards;
+}
+
+@keyframes loading-skeleton-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@keyframes loading-skeleton-hint {
+  to {
+    visibility: visible;
+  }
+}
+
+@media (max-width: 1024px) {
+  .loading-page__main {
+    padding: var(--space-4);
+  }
+}
+
+@media (scripting: none) {
+  .loading-page {
+    display: none;
+  }
+}

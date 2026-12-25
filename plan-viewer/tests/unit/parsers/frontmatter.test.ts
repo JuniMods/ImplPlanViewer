@@ -27,13 +27,17 @@ describe('parseFrontmatter', () => {
     })
   })
 
-  it('uses defaults for missing or invalid fields and reports them', () => {
-    const defaults = { type: PlanType.FEATURE, scope: null, priority: Priority.MEDIUM }
+  it('does not make up missing or invalid fields, but reports them', () => {
+    const unknown = { type: PlanType.UNKNOWN, scope: null, priority: Priority.UNKNOWN }
 
-    expect(parseFrontmatter('# Demo')).toEqual({ ...defaults, issues: ALL_ISSUES })
+    expect(parseFrontmatter('# Demo')).toEqual({ ...unknown, issues: ALL_ISSUES })
     expect(
       parseFrontmatter('> **Type:** `feature` | `chore`\n> **Scope:**\n> **Priority:** `soon`')
-    ).toEqual({ ...defaults, issues: ALL_ISSUES })
+    ).toEqual({ ...unknown, issues: ALL_ISSUES })
+    expect(parseFrontmatter('> **Type:** unknown\n> **Scope:**\n> **Priority:** Unknown')).toEqual({
+      ...unknown,
+      issues: ALL_ISSUES,
+    })
   })
 
   it.each(['Bugfix', 'bug-fix', '`BUG FIX`', '" bug  fix "'])('understands the type %s', (type) => {

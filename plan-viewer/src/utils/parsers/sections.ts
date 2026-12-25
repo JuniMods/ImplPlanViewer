@@ -102,7 +102,13 @@ export interface SectionParseResult {
 
 const containsProgress = ({ text, inCode, swallowed }: Line, section: Target): boolean => {
   const content = swallowed ?? (inCode ? '' : text)
-  return isCheckbox(content) || (section === 'proposedChanges' && isChangeField(content))
+  // Other sections do not count towards the progress, unless a code block may hide where they end.
+  const countsCheckboxes =
+    swallowed !== undefined || section === 'implementationSteps' || section === 'successCriteria'
+  return (
+    (countsCheckboxes && isCheckbox(content)) ||
+    (section === 'proposedChanges' && isChangeField(content))
+  )
 }
 
 /**

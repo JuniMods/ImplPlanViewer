@@ -4,10 +4,33 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>plan-viewer</title>
+    <title>Implementation Plan Viewer</title>
   </head>
   <body>
-    <div id="app"></div>
+    <noscript>The Implementation Plan Viewer needs JavaScript.</noscript>
+    <div id="app">
+      <!-- Visible until the app starts. Keep it the same as in LoadingSkeleton.vue. -->
+      <div class="loading-page">
+        <!-- WebKit only paints a page before its scripts have loaded if there is enough text or an image. -->
+        <div class="loading-page__header">
+          <svg width="320" height="32" aria-hidden="true"></svg>
+        </div>
+        <main class="loading-page__main">
+          <div class="loading-skeleton" role="status">
+            <p class="loading-skeleton__label">Loading…</p>
+            <div class="loading-skeleton__title" aria-hidden="true"></div>
+            <div class="loading-skeleton__cards" aria-hidden="true">
+              <div class="loading-skeleton__card"></div>
+              <div class="loading-skeleton__card"></div>
+              <div class="loading-skeleton__card"></div>
+            </div>
+            <p class="loading-skeleton__hint">
+              This is taking longer than usual. <a href="">Reload the page</a>
+            </p>
+          </div>
+        </main>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -1,7 +1,7 @@
 import type { PlanMetadata } from '../../types'
 import { isHttpUrl } from '../formatters/urls.ts'
 import { isValid, timestamp } from '../validators/checks.ts'
-import { parseChecklist, parsePhases, summarizeChecklist } from './checklist.ts'
+import { hasUnlistedText, parseChecklist, parsePhases, summarizeChecklist } from './checklist.ts'
 import { parseFrontmatter } from './frontmatter.ts'
 import { toExcerpt, toPlainText } from './markdownText.ts'
 import { parseProposedChanges } from './proposedChanges.ts'
@@ -43,6 +43,11 @@ const REQUIRED_SECTIONS: Partial<Record<SectionName, string>> = {
   successCriteria: 'Success Criteria',
 }
 
+const CHECKLIST_SECTIONS = [
+  ['implementationSteps', 'Implementation Steps'],
+  ['successCriteria', 'Success Criteria'],
+] as const
+
 /** `001_name.md` and `1-implementation-plan-name.md`. Returns 0 if there is no number. */
 const parsePlanNumber = (fileName: string): number => {
   const number = Number(fileName.match(/^(\d+)[-_]/u)?.[1] ?? 0)
@@ -76,10 +81,18 @@ const describeWithheld = ({
     : []),
 ]
 
+export interface ParsedPlan extends PlanMetadata {
+  /**
+   * What only the run summary may say: the site must not tell more about withheld text than that it
+   * is not published.
+   */
+  withheldIssues: string[]
+}
+
 export const parsePlan = (
   file: PlanFile,
   { publishFreeText = false }: ParseOptions = {}
-): PlanMetadata => {
+): ParsedPlan => {
   const { repository, path, name } = file
   const parsed = parseSections(file.content)
   // The only place that decides about the free text, so nothing else depends on the setting.
@@ -98,6 +111,10 @@ export const parsePlan = (
   const createdAt = isValid(timestamp, file.createdAt) ? file.createdAt : undefined
   const updatedAt = isValid(timestamp, file.updatedAt) ? file.updatedAt : undefined
 
+  const progressIssues = parsed.lacksProgress
+    ? ['Progress unknown, checkboxes or changes follow a heading for free text or an unknown one']
+    : []
+  const withheldIssues = publishFreeText ? [] : [...describeWithheld(parsed), ...progressIssues]
   const validationIssues = [
     ...frontmatter.issues,
     ...(number > 0 ? [] : ['File name does not start with a plan number']),
@@ -109,15 +126,20 @@ export const parsePlan = (
       )
       .map(([, heading]) => `Section missing or empty: ${heading}`),
     ...(publishFreeText
-      ? parsed.unknownHeadings.map((heading) => `Section not shown, unknown heading: ${heading}`)
-      : describeWithheld(parsed)),
-    ...(parsed.lacksProgress
-      ? ['Progress unknown, checkboxes or changes follow a heading for free text or an unknown one']
+      ? [
+          ...parsed.unknownHeadings.map(
+            (heading) => `Section not shown, unknown heading: ${heading}`
+          ),
+          ...progressIssues,
+        ]
       : []),
     ...(introduction ? ['Text above the first change in Proposed Changes is not shown'] : []),
     ...(sections.implementationSteps && summarizeChecklist(steps).total === 0
       ? ['No checkboxes recognized in Implementation Steps']
       : []),
+    ...CHECKLIST_SECTIONS.filter(([section]) => hasUnlistedText(sections[section])).map(
+      ([, heading]) => `Text outside of the list in ${heading} is not shown`
+    ),
     ...(file.htmlUrl && !sourceUrl ? ['Link to the source file is not a valid http(s) URL'] : []),
     ...(file.createdAt && !createdAt ? ['Creation date is not an ISO 8601 timestamp'] : []),
     ...(file.updatedAt && !updatedAt ? ['Update date is not an ISO 8601 timestamp'] : []),
@@ -151,5 +173,6 @@ export const parsePlan = (
     ...(createdAt ? { createdAt } : {}),
     ...(updatedAt ? { updatedAt } : {}),
     validationIssues,
+    withheldIssues,
   }
 }
