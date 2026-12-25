@@ -84,6 +84,9 @@ export const loadCodeHighlighter = async (languages: string[]): Promise<Highligh
           theme: THEME,
           transformers: [useTokenClasses],
           tokenizeMaxLineLength: MAX_LINE_LENGTH,
+          // By default Shiki leaves the rest of a line without colors after 500 ms. On a slow device
+          // preparing the language already takes that long. The line length limits the time enough.
+          tokenizeTimeLimit: 0,
         })
       : null
   }

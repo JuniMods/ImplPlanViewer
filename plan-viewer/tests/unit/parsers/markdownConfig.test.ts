@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { createMarkdownRenderer } from '../../../src/utils/parsers/markdownConfig'
 
@@ -33,6 +33,15 @@ describe('createMarkdownRenderer', () => {
 
     expect(html).toContain('<pre class="shiki" tabindex="0">')
     expect(html).toContain('<span class="token-keyword">const</span>')
+    expect(html).toContain('<span class="token-constant"> 42</span>')
+  })
+
+  it('highlights the whole line on a slow device', async () => {
+    let now = 0
+    vi.spyOn(Date, 'now').mockImplementation(() => (now += 1000))
+
+    const html = await createMarkdownRenderer().render('```ts\nconst value = 42\n```')
+
     expect(html).toContain('<span class="token-constant"> 42</span>')
   })
 
