@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { useSearch } from '../../composables'
+import { usePlansStore } from '../../stores'
 import { BaseButton, BaseIcon, BaseInput } from '../ui'
 
 const emit = defineEmits<{
@@ -10,6 +11,13 @@ const emit = defineEmits<{
 
 const { query, searchQuery, clearQuery, flush } = useSearch({ debounceMs: 300 })
 const searchInput = ref<InstanceType<typeof BaseInput> | null>(null)
+
+const plansStore = usePlansStore()
+const hint = computed(() =>
+  plansStore.currentPlans.some((plan) => plan.freeTextWithheld)
+    ? 'Search title, scope, or change areas'
+    : 'Search title, objective, scope, or change areas'
+)
 
 const focusSearchInput = (): void => {
   searchInput.value?.focus()
@@ -79,7 +87,8 @@ onBeforeUnmount(() => {
       class="plan-search__input"
       type="search"
       data-testid="plan-search-input"
-      placeholder="Search plans"
+      :placeholder="hint"
+      :title="hint"
       autocomplete="off"
       aria-keyshortcuts="/"
       @keydown.enter="flush"

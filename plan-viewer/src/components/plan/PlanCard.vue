@@ -4,6 +4,7 @@ import { RouterLink, type RouteLocationRaw } from 'vue-router'
 
 import type { PlanMetadata } from '../../types'
 import { formatDate, formatPlanNumber, getTypeBadgeStyle, truncateText } from '../../utils'
+import { splitMatches } from '../../utils/formatters/text'
 import { splitScope } from '../../utils/parsers/scopeAreas'
 import { BaseCard } from '../ui'
 import HighlightedText from './HighlightedText.vue'
@@ -34,8 +35,14 @@ const objective = computed(
     'No objective summary available.'
 )
 
+const isFound = (scope: string): boolean =>
+  splitMatches(scope, props.highlight).some(({ isMatch }) => isMatch)
+
 const scopes = computed(() => {
-  const all = splitScope(props.plan.scope)
+  // Found scopes come first, so "+n" does not hide why the search shows this card.
+  const all = splitScope(props.plan.scope).sort(
+    (left, right) => Number(isFound(right)) - Number(isFound(left))
+  )
   return {
     shown: (all.length > 0 ? all : ['']).slice(0, MAX_SCOPES),
     hiddenCount: Math.max(0, all.length - MAX_SCOPES),

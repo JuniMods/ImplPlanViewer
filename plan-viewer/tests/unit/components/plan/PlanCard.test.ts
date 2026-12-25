@@ -88,6 +88,19 @@ describe('PlanCard', () => {
     expect(marks).toEqual(['dock', 'Dock'])
   })
 
+  it('shows scopes first that the search found', async () => {
+    const plan = createPlan({ scope: 'Docking, Telemetry, Logs, Web panel' })
+    const getScopes = async (highlight: string): Promise<string[]> => {
+      const { html } = await renderWithRouter(PlanCard, { props: { plan, highlight } })
+      return [...html.matchAll(/plan-badge--scope"[^>]*>(.*?)<\/span>/gu)].map(([, text]) =>
+        text.replace(/<[^>]*>/gu, '')
+      )
+    }
+
+    expect(await getScopes('')).toEqual(['Docking', 'Telemetry'])
+    expect(await getScopes('PANEL')).toEqual(['Web panel', 'Docking'])
+  })
+
   it('is a real link to the plan without overriding the article role', async () => {
     const plan = createPlan({ title: 'Linked plan' })
     const { html } = await renderWithRouter(PlanCard, {

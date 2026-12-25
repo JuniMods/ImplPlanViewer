@@ -142,6 +142,10 @@ const visibilityLabel = computed(() => (props.repository?.private ? 'Private' : 
   color: var(--color-on-neutral-tint);
 }
 
+.repository-card__badge {
+  flex-shrink: 0;
+}
+
 .repository-card__link {
   justify-self: start;
 }
