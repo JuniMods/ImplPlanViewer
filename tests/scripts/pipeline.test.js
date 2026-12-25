@@ -33,7 +33,7 @@ const createRepository = (id, name) => ({
 })
 
 // `plansByRepository` maps a repository name to file names, a trailing slash marks a folder.
-// `brokenRepositories` can be listed, but not read.
+// `brokenRepositories` can be listed, but not read. `excludePlans` is the value of the secret.
 const startGitHub = async (t, { plansByRepository, brokenRepositories = [] }) => {
   const names = Object.keys(plansByRepository)
   const server = http.createServer((request, response) => {
@@ -104,7 +104,11 @@ const runPipeline = async (t, github) => {
   const failedJobs = []
   for (const repository of JSON.parse(discovery.stdout).repositories) {
     const fetched = await runScript(cwd, 'fetch-plans.js', {
-      env: { GITHUB_API_URL, REPOSITORY: JSON.stringify(repository) },
+      env: {
+        GITHUB_API_URL,
+        REPOSITORY: JSON.stringify(repository),
+        EXCLUDE_PLANS: github.excludePlans ?? '',
+      },
     })
     if (fetched.status !== 0) {
       failedJobs.push(repository.fullName)
@@ -118,6 +122,7 @@ const runPipeline = async (t, github) => {
 
   const collected = await runScript(cwd, 'collect-parsed-results.js', {
     args: ['discovery.json', 'parsed'],
+    env: { EXCLUDE_PLANS: github.excludePlans ?? '' },
   })
   assert.equal(collected.status, 0, collected.stderr)
   const generated = await runScript(cwd, 'generate-manifests.js', {
@@ -190,6 +195,43 @@ test('publishes nothing if no repository has plan files, although nothing failed
   assert.match(generated.stderr, /the published site stays as it is/)
   assert.match(summary, /\| acme\/moved \| ⚠️ no plans \|/)
   assert.match(summary, /Subfolders are not read: done, open/)
+  assert.equal(fs.existsSync(dataDir), false)
+})
+
+test('excluded plans appear in no public output', async (t) => {
+  const { dataDir, generated, summary, validate } = await runPipeline(t, {
+    plansByRepository: {
+      garden: ['001_shed.md', '012_secret.md', '15-implementation-plan-secret.md'],
+      kitchen: ['3-implementation-plan-secret.md'],
+    },
+    excludePlans: 'Acme/Garden:12,15; acme/kitchen:3',
+  })
+
+  assert.equal(generated.status, 0, generated.stderr)
+  assert.match(summary, /\| acme\/garden \| \S+ \S+ \| 1 \| 1 \| 1 \|/)
+  assert.match(summary, /\| acme\/kitchen \| ⚠️ no plans \| 0 \| 0 \| 0 \|/)
+
+  // Summary, discovery, parsed results and manifests
+  const workDir = path.resolve(dataDir, '../../..')
+  const files = fs
+    .readdirSync(workDir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => fs.readFileSync(path.join(entry.parentPath, entry.name), 'utf8'))
+  assert.equal(files.length, 7)
+  assert.doesNotMatch([...files, generated.stdout, generated.stderr].join('\n'), /secret|exclu/i)
+
+  const validation = await validate()
+  assert.equal(validation.status, 0, validation.stdout)
+})
+
+test('publishes nothing if every plan is excluded', async (t) => {
+  const { dataDir, generated } = await runPipeline(t, {
+    plansByRepository: { garden: ['012_secret.md'] },
+    excludePlans: 'acme/garden:12',
+  })
+
+  assert.equal(generated.status, 1)
+  assert.match(generated.stderr, /the published site stays as it is/)
   assert.equal(fs.existsSync(dataDir), false)
 })
 

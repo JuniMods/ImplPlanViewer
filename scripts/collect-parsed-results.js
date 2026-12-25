@@ -3,6 +3,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 
+const { assertNoExcludedPlans, parsePlanExclusions } = require('./plan-exclusions.js')
 const { exitWithError } = require('./workflow-report.js')
 
 const readJson = (filePath) => JSON.parse(fs.readFileSync(filePath, 'utf8'))
@@ -24,7 +25,12 @@ const runCli = async () => {
     throw new Error('Usage: collect-parsed-results.js <discovery.json> <directory>')
   }
 
-  process.stdout.write(`${JSON.stringify(collectParsedResults({ discoveryFile, parsedDir }))}\n`)
+  // Also stops the publication if the value is invalid: failed fetch jobs alone would not.
+  const exclusions = parsePlanExclusions(process.env.EXCLUDE_PLANS)
+  const collected = collectParsedResults({ discoveryFile, parsedDir })
+  assertNoExcludedPlans(exclusions, collected.parsedResults)
+
+  process.stdout.write(`${JSON.stringify(collected)}\n`)
 }
 
 if (require.main === module) {

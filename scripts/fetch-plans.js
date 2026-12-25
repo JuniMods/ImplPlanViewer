@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 const { requestJson, requestRawFile } = require('./github-api.js')
+const { isExcludedPlan, parsePlanExclusions } = require('./plan-exclusions.js')
 const { exitWithError } = require('./workflow-report.js')
 
 const PLAN_DIRECTORY = 'implementation-plans'
@@ -44,13 +45,16 @@ const fetchPlans = async (repositoryInput, options = {}) => {
   const token = options.token ?? process.env.GITHUB_TOKEN ?? ''
   const repository = parseRepositoryInput(repositoryInput ?? process.env.REPOSITORY)
   const contentsPath = `/repos/${repository}/contents`
+  const exclusions = parsePlanExclusions(options.excludePlans ?? process.env.EXCLUDE_PLANS)
 
   // Discovery has just seen the directory. If it is gone now, the plans must not silently become 0.
-  const listing = await requestJson(`${contentsPath}/${PLAN_DIRECTORY}`, token)
-  if (!Array.isArray(listing)) {
+  const entries = await requestJson(`${contentsPath}/${PLAN_DIRECTORY}`, token)
+  if (!Array.isArray(entries)) {
     throw new Error(`${PLAN_DIRECTORY}/ not found or not accessible in ${repository}`)
   }
 
+  // From here on excluded plans do not exist, so no message, count or request can reveal them.
+  const listing = entries.filter((entry) => !isExcludedPlan(exclusions, repository, entry.name))
   const candidateFiles = listing.filter(
     (entry) =>
       entry.type === 'file' &&
@@ -115,6 +119,7 @@ if (require.main === module) {
 }
 
 module.exports = {
+  describeMissingPlans,
   fetchPlans,
   parseRepositoryInput,
 }

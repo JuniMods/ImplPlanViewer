@@ -1,5 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
+const { inspect } = require('node:util')
 
 const { requestJson } = require('../../scripts/github-api.js')
 
@@ -80,6 +81,17 @@ test('gives up after three attempts', async (t) => {
 
   await assert.rejects(requestJson('/x'), /GitHub API 500/)
   assert.deepEqual(waits, [500, 1000])
+})
+
+test('does not quote a damaged response', async (t) => {
+  const damaged = () => new Response('[{"name":"012_secret.md"},]')
+  mockGitHub(t, damaged(), damaged(), damaged())
+
+  await assert.rejects(requestJson('/x'), (error) => {
+    assert.equal(error.message, 'GitHub request for /x failed: Response is not valid JSON')
+    assert.doesNotMatch(inspect(error), /secret/)
+    return true
+  })
 })
 
 test('returns null for 404 and limits the duration of a request', async (t) => {

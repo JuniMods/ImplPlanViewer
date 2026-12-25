@@ -97,6 +97,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GH_PAT || secrets.GITHUB_TOKEN }}
           REPOSITORY: ${{ toJson(matrix.repository) }}
+          # A secret, because the values of variables appear in the public log.
+          EXCLUDE_PLANS: ${{ secrets.IMPLPLAN_EXCLUDE_PLANS }}
         run: node scripts/fetch-plans.js > fetched.json
 
       - name: Parse plan files
@@ -148,7 +150,10 @@ jobs:
           merge-multiple: true
           path: .artifacts/parsed
 
+      # Stops the run if EXCLUDE_PLANS is invalid or a stored result contains an excluded plan.
       - name: Build manifest input
+        env:
+          EXCLUDE_PLANS: ${{ secrets.IMPLPLAN_EXCLUDE_PLANS }}
         run: node scripts/collect-parsed-results.js .artifacts/discovery/discovery.json .artifacts/parsed > manifest-input.json
 
       - name: Generate manifests
