@@ -156,7 +156,7 @@ describe('useTheme composable', () => {
     scope.stop()
   })
 
-  it('listens for system changes only while in system mode', async () => {
+  it('follows the system only in system mode, but always knows its current theme', async () => {
     const mediaQuery = createMatchMediaMock(false)
     const documentMock = createDocumentMock()
 
@@ -175,9 +175,16 @@ describe('useTheme composable', () => {
     expect(documentMock.getAttribute('data-theme')).toBe(ThemePreference.DARK)
 
     theme?.setMode(ThemeMode.LIGHT)
+    await nextTick()
+    expect(documentMock.getAttribute('data-theme')).toBe(ThemePreference.LIGHT)
+
+    theme?.setMode(ThemeMode.DARK)
     mediaQuery.emit(false)
     await nextTick()
-    expect(theme?.systemPreference.value).toBe(ThemePreference.DARK)
+    expect(documentMock.getAttribute('data-theme')).toBe(ThemePreference.DARK)
+
+    theme?.setMode(ThemeMode.SYSTEM)
+    await nextTick()
     expect(documentMock.getAttribute('data-theme')).toBe(ThemePreference.LIGHT)
 
     scope.stop()

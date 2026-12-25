@@ -6,6 +6,7 @@ import { createPlan } from '../../../support/createPlan'
 describe('plan validator', () => {
   it('accepts a plan with and without optional values', () => {
     expect(checkPlan(createPlan())).toEqual([])
+    expect(checkPlan(createPlan({ type: 'unknown', priority: 'unknown' }))).toEqual([])
     expect(
       checkPlan(
         createPlan({

@@ -118,8 +118,8 @@ test('parsePlans keeps running with warnings for missing frontmatter', () => {
     })
   )
 
-  assert.equal(plans[0].type, 'feature')
-  assert.equal(plans[0].priority, 'medium')
+  assert.equal(plans[0].type, 'unknown')
+  assert.equal(plans[0].priority, 'unknown')
   assert.equal(validation.warnings.length, 1)
   assert.match(validation.warnings[0], /^implementation-plans\/002_gaps\.md: /)
 })
@@ -142,6 +142,7 @@ test('parsePlans reports missing parts of a plan and stays silent for a complete
         'Title not recognized',
         'Section missing or empty: Rollout',
         'No checkboxes recognized in Implementation Steps',
+        'Text outside of the list in Implementation Steps is not shown',
       ],
     ]
   )

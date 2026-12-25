@@ -217,3 +217,24 @@ describe('sorting', () => {
     expect(selectPlans(plans, parseListQuery({ q: 'critical' }))[0]).toBe(plans[1])
   })
 })
+
+describe('unknown type and priority', () => {
+  const plans = [
+    createPlan({ number: 1, title: 'Unlabelled', type: 'unknown', priority: 'unknown' }),
+    createPlan({ number: 2, title: 'Low', priority: Priority.LOW }),
+    createPlan({ number: 3, title: 'High', priority: Priority.HIGH }),
+  ]
+
+  it('can be filtered by an address like any other value', () => {
+    const { types, priorities } = parseListQuery({ type: 'unknown', priority: 'unknown' })
+
+    expect(select(plans, { types })).toEqual(['Unlabelled'])
+    expect(select(plans, { priorities })).toEqual(['Unlabelled'])
+    expect(select(plans, { types: [PlanType.FEATURE] })).toEqual(['Low', 'High'])
+  })
+
+  it('come last in both directions of the priority', () => {
+    expect(select(plans, { sort: 'priority-desc' })).toEqual(['High', 'Low', 'Unlabelled'])
+    expect(select(plans, { sort: 'priority-asc' })).toEqual(['Low', 'High', 'Unlabelled'])
+  })
+})

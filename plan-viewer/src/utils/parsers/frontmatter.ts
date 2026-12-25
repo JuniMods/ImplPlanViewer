@@ -48,18 +48,18 @@ export const parseFrontmatter = (content: string): FrontmatterData => {
     }
   }
 
-  const type = findValue(PlanType, fields.get('type'))
-  const priority = findValue(Priority, fields.get('priority'))
+  const type = findValue(PlanType, fields.get('type')) ?? PlanType.UNKNOWN
+  const priority = findValue(Priority, fields.get('priority')) ?? Priority.UNKNOWN
   const scope = fields.get('scope') || null
 
   return {
-    type: type ?? PlanType.FEATURE,
+    type,
     scope,
-    priority: priority ?? Priority.MEDIUM,
+    priority,
     issues: [
-      ...(type ? [] : ['Invalid or missing Type frontmatter']),
+      ...(type !== PlanType.UNKNOWN ? [] : ['Invalid or missing Type frontmatter']),
       ...(scope ? [] : ['Missing Scope frontmatter']),
-      ...(priority ? [] : ['Invalid or missing Priority frontmatter']),
+      ...(priority !== Priority.UNKNOWN ? [] : ['Invalid or missing Priority frontmatter']),
     ],
   }
 }

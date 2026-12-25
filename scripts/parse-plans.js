@@ -5,7 +5,7 @@
 const { parsePlan } = require('../plan-viewer/src/utils/parsers/planParser.ts')
 const { formatIssue } = require('../plan-viewer/src/utils/validators/checks.ts')
 const { checkPlan } = require('../plan-viewer/src/utils/validators/plan.ts')
-const { exitWithError } = require('./workflow-report.js')
+const { exitWithError, reportWithheldIssues } = require('./workflow-report.js')
 
 // Links use the number only if it is unique.
 const reportDuplicateNumbers = (plans) => {
@@ -20,9 +20,11 @@ const reportDuplicateNumbers = (plans) => {
 }
 
 // `validation` and `metadata` come from fetch-plans.js and are passed on with the results.
+// Artifacts, manifests and the site are made from the result. So it leaves out what the parser says
+// about withheld text and hands it only to `onWithheldIssues`.
 const parsePlans = (
   { repository, files, validation = {}, metadata = {} },
-  { publishFreeText = false } = {}
+  { publishFreeText = false, onWithheldIssues = () => {} } = {}
 ) => {
   if (!repository || !Array.isArray(files)) {
     throw new Error('parsePlans requires { repository, files[] } input')
@@ -40,12 +42,15 @@ const parsePlans = (
 
     // A plan that breaks the contract would stop the publication of all repositories later.
     try {
-      const plan = parsePlan({ ...file, repository }, { publishFreeText })
+      const { withheldIssues, ...plan } = parsePlan({ ...file, repository }, { publishFreeText })
       const issues = checkPlan(plan)
       if (issues.length > 0) {
         throw new Error(issues.map(formatIssue).join('; '))
       }
       plans.push(plan)
+      if (withheldIssues.length > 0) {
+        onWithheldIssues(`${file.path}: ${withheldIssues.join('; ')}`)
+      }
     } catch (error) {
       errors.push(`${file.path}: ${error.message}`)
     }
@@ -102,7 +107,12 @@ const runCli = async () => {
   const payload = parseInput(raw)
   // The site is public, so anything but `true` withholds the free text.
   const publishFreeText = process.env.PUBLISH_FREE_TEXT === 'true'
-  const result = parsePlans(payload, { publishFreeText })
+  const withheldIssues = []
+  const result = parsePlans(payload, {
+    publishFreeText,
+    onWithheldIssues: (message) => withheldIssues.push(message),
+  })
+  reportWithheldIssues(result.repository, withheldIssues)
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
 }
 

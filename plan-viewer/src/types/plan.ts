@@ -1,9 +1,11 @@
+/** `unknown` stands for a missing or invalid value, so the app does not show a made-up one. */
 export const PlanType = {
   FEATURE: 'feature',
   ENHANCEMENT: 'enhancement',
   BUG_FIX: 'bug fix',
   REFACTOR: 'refactor',
   CHORE: 'chore',
+  UNKNOWN: 'unknown',
 } as const
 
 export type PlanType = (typeof PlanType)[keyof typeof PlanType]
@@ -13,6 +15,7 @@ export const Priority = {
   HIGH: 'high',
   MEDIUM: 'medium',
   LOW: 'low',
+  UNKNOWN: 'unknown',
 } as const
 
 export type Priority = (typeof Priority)[keyof typeof Priority]
@@ -103,7 +106,7 @@ export interface PlanMetadata {
   /** First and last commit of the file. Missing if GitHub did not provide them. */
   createdAt?: string
   updatedAt?: string
-  /** What the parser could not read or had to guess. */
+  /** What the parser could not read. The app shows it, so it says nothing about withheld text. */
   validationIssues: string[]
 }
 

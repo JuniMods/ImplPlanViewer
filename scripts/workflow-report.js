@@ -37,6 +37,30 @@ const describeStatus = ({ failed, plans, validation }) => {
   return validation.errors.length + validation.warnings.length > 0 ? '⚠️ incomplete' : '✅ ok'
 }
 
+const formatMessages = (messages) => {
+  const hiddenCount = messages.length - MAX_MESSAGES_PER_REPOSITORY
+  return [
+    ...messages.slice(0, MAX_MESSAGES_PER_REPOSITORY),
+    ...(hiddenCount > 0 ? [`- … and ${hiddenCount} more`] : []),
+  ]
+}
+
+const appendSummary = (summary) => {
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary, 'utf8')
+  }
+}
+
+// Only for the summary of the job that parses the plans. The results of the job must not contain it.
+const reportWithheldIssues = (repository, messages) => {
+  if (messages.length > 0) {
+    const lines = formatMessages(messages.map((message) => `- ⚠️ ${escapeMarkdown(message)}`))
+    appendSummary(
+      `### ${escapeMarkdown(repository)}: text that is not published\n\n${lines.join('\n')}\n`
+    )
+  }
+}
+
 const buildSummary = (outcomes) => {
   const lines = [
     '## Plans per repository',
@@ -67,14 +91,7 @@ const buildSummary = (outcomes) => {
       continue
     }
 
-    const hiddenCount = messages.length - MAX_MESSAGES_PER_REPOSITORY
-    lines.push(
-      '',
-      `### ${escapeMarkdown(repository.fullName)}`,
-      '',
-      ...messages.slice(0, MAX_MESSAGES_PER_REPOSITORY),
-      ...(hiddenCount > 0 ? [`- … and ${hiddenCount} more`] : [])
-    )
+    lines.push('', `### ${escapeMarkdown(repository.fullName)}`, '', ...formatMessages(messages))
   }
 
   return `${lines.join('\n')}\n`
@@ -95,9 +112,7 @@ const reportOutcomes = (outcomes) => {
     }
   }
 
-  if (process.env.GITHUB_STEP_SUMMARY) {
-    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, buildSummary(outcomes), 'utf8')
-  }
+  appendSummary(buildSummary(outcomes))
 }
 
 module.exports = {
@@ -105,4 +120,5 @@ module.exports = {
   buildSummary,
   exitWithError,
   reportOutcomes,
+  reportWithheldIssues,
 }

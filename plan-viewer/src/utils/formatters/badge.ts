@@ -13,11 +13,11 @@ export interface BadgeStyle {
   variant: BadgeVariant
 }
 
-const DEFAULT_BADGE_STYLE: BadgeStyle = {
-  label: 'Unknown',
+const createUnknownStyle = (label: string): BadgeStyle => ({
+  label,
   color: 'grey',
   variant: 'outlined',
-}
+})
 
 const TYPE_BADGE_STYLES: Record<PlanTypeValue, BadgeStyle> = {
   [PlanType.FEATURE]: { label: 'Feature', color: 'plan-feature', variant: 'tonal' },
@@ -25,6 +25,7 @@ const TYPE_BADGE_STYLES: Record<PlanTypeValue, BadgeStyle> = {
   [PlanType.BUG_FIX]: { label: 'Bug Fix', color: 'plan-bug', variant: 'tonal' },
   [PlanType.REFACTOR]: { label: 'Refactor', color: 'plan-refactor', variant: 'tonal' },
   [PlanType.CHORE]: { label: 'Chore', color: 'plan-chore', variant: 'tonal' },
+  [PlanType.UNKNOWN]: createUnknownStyle('Unknown type'),
 }
 
 const PRIORITY_BADGE_STYLES: Record<PriorityValue, BadgeStyle> = {
@@ -32,6 +33,7 @@ const PRIORITY_BADGE_STYLES: Record<PriorityValue, BadgeStyle> = {
   [Priority.HIGH]: { label: 'High', color: 'priority-high', variant: 'tonal' },
   [Priority.MEDIUM]: { label: 'Medium', color: 'priority-medium', variant: 'tonal' },
   [Priority.LOW]: { label: 'Low', color: 'priority-low', variant: 'tonal' },
+  [Priority.UNKNOWN]: createUnknownStyle('Unknown priority'),
 }
 
 const normalizeBadgeValue = (value: string | null | undefined): string =>
@@ -39,10 +41,10 @@ const normalizeBadgeValue = (value: string | null | undefined): string =>
 
 const getBadgeStyle = <T extends string>(
   value: string | null | undefined,
-  styles: Record<T, BadgeStyle>
+  styles: Record<T | 'unknown', BadgeStyle>
 ): BadgeStyle => {
   const normalized = normalizeBadgeValue(value) as T
-  return styles[normalized] ?? DEFAULT_BADGE_STYLE
+  return styles[normalized] ?? styles.unknown
 }
 
 export const getTypeBadgeStyle = (value: PlanTypeValue | string | null | undefined): BadgeStyle =>

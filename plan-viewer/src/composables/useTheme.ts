@@ -2,7 +2,7 @@ import { storeToRefs } from 'pinia'
 import { computed, getCurrentScope, onScopeDispose, watch } from 'vue'
 
 import { useThemeStore } from '../stores'
-import { ThemeMode, ThemePreference, type ThemePreference as ThemePreferenceType } from '../types'
+import { ThemePreference, type ThemePreference as ThemePreferenceType } from '../types'
 
 const SYSTEM_THEME_QUERY = '(prefers-color-scheme: dark)'
 
@@ -34,11 +34,8 @@ export const useTheme = () => {
   const themeStore = useThemeStore()
   const { mode, systemPreference, effectiveTheme } = storeToRefs(themeStore)
 
+  // Also while a theme is chosen, so that switching back to "system" shows the current one.
   const syncSystemPreference = (event: { matches: boolean }): void => {
-    if (themeStore.mode !== ThemeMode.SYSTEM) {
-      return
-    }
-
     themeStore.systemPreference = event.matches ? ThemePreference.DARK : ThemePreference.LIGHT
   }
 

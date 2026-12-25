@@ -22,6 +22,8 @@ const LANGUAGE_NAMES = new Map(
 )
 
 const THEME = 'css-variables'
+/** Longer lines stay without colors. Shiki needs seconds for them and blocks the page meanwhile. */
+const MAX_LINE_LENGTH = 2000
 const TOKEN_VARIABLE = /--shiki-token-([a-z-]+)/u
 
 /**
@@ -77,7 +79,12 @@ export const loadCodeHighlighter = async (languages: string[]): Promise<Highligh
   return (code, language) => {
     const lang = LANGUAGE_NAMES.get(language)
     return lang
-      ? highlighter.codeToHtml(code, { lang, theme: THEME, transformers: [useTokenClasses] })
+      ? highlighter.codeToHtml(code, {
+          lang,
+          theme: THEME,
+          transformers: [useTokenClasses],
+          tokenizeMaxLineLength: MAX_LINE_LENGTH,
+        })
       : null
   }
 }
