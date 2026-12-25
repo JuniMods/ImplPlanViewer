@@ -5,6 +5,8 @@
     "node": ">=26"
   },
   "scripts": {
+    "data:demo": "node --env-file-if-exists=.env scripts/prepare-data.js --demo",
+    "data:fetch": "node --env-file-if-exists=.env scripts/prepare-data.js",
     "lint": "npm --prefix plan-viewer run lint",
     "format": "npm --prefix plan-viewer run format",
     "format:write": "npm --prefix plan-viewer run format:write",

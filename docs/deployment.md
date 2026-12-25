@@ -117,11 +117,13 @@ A site without any plans is never published, whatever the reason. The run fails 
 
 A single repository without plan files is published with 0 plans and a warning. Only files directly in `implementation-plans/` are read, and the warning names any subfolders.
 
-The run summary lists, for every repository, how many plan files were found, loaded and published, with all errors and warnings. An error means that a plan is missing on the site, a warning that it is shown with gaps.
+The run summary lists, for every repository, how many plan files were found, loaded and published, with all errors and warnings. An error means that a plan is missing on the site, a warning that it is shown with gaps. The site shows the same messages: failed repositories and missing plans above the list, warnings about a plan on its page.
+
+Messages about free text that is left out are neither part of the results nor of the site. Only the summary of the job that parses the plans contains them.
 
 The first error while reading commit dates ends it for that repository. The plans are published, but the remaining ones have no dates. Commits before a file was renamed do not count.
 
-The contract between pipeline and app is defined in `plan-viewer/src/types/` and checked field by field in `plan-viewer/src/utils/validators/`, by the pipeline as well as by the app. Increase `MANIFEST_VERSION` when it changes in an incompatible way.
+The contract between pipeline and app is defined in `plan-viewer/src/types/` and checked field by field in `plan-viewer/src/utils/validators/`, by the pipeline as well as by the app. The pipeline stops at invalid manifests. The app leaves out single invalid entries, names them with file and field, and treats a repository without a file as failed. Increase `MANIFEST_VERSION` when it changes in an incompatible way.
 
 The manifests contain the same information in optional fields:
 
