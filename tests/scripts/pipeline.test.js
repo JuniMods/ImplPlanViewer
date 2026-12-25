@@ -17,18 +17,21 @@ for (const entry of ['scripts', 'plan-viewer/src', 'plan-viewer/package.json']) 
 }
 test.after(() => fs.rmSync(installDir, { recursive: true, force: true }))
 
+// GitHub answers requests without it as if a private repository did not exist.
+const TOKEN = 'token-of-the-test'
+
 const createRepository = (id, name) => ({
   id,
   name,
   full_name: `acme/${name}`,
-  description: null,
+  description: `Everything about ${name}`,
   html_url: `https://github.com/acme/${name}`,
-  default_branch: 'main',
+  default_branch: 'trunk',
   private: false,
   archived: false,
   disabled: false,
-  topics: [],
-  pushed_at: '2026-01-02T00:00:00Z',
+  topics: ['outdoor'],
+  pushed_at: `2026-01-0${id}T00:00:00Z`,
 })
 
 // `plansByRepository` maps a repository name to file names, a trailing slash marks a folder.
@@ -39,13 +42,15 @@ const startGitHub = async (
 ) => {
   const names = Object.keys(plansByRepository)
   const server = http.createServer((request, response) => {
-    const { pathname } = new URL(request.url, 'http://localhost')
+    const { pathname } = new URL(request.url ?? '/', 'http://localhost')
     const [, name, file] =
       decodeURIComponent(pathname).match(
         /^\/repos\/acme\/([^/]+)\/contents\/implementation-plans(?:\/(.+))?$/
       ) ?? []
 
-    if (pathname === '/orgs/acme/repos') {
+    if (request.headers.authorization !== `Bearer ${TOKEN}`) {
+      response.writeHead(404).end('{"message":"Not Found"}')
+    } else if (pathname === '/orgs/acme/repos') {
       response.end(JSON.stringify(names.map((entry, index) => createRepository(index + 1, entry))))
     } else if (file && brokenRepositories.includes(name)) {
       response.writeHead(403).end('{"message":"Resource not accessible"}')
@@ -70,11 +75,19 @@ const startGitHub = async (
       response.writeHead(404).end('{}')
     }
   })
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  await new Promise((/** @type {(value?: unknown) => void} */ resolve) =>
+    server.listen(0, '127.0.0.1', resolve)
+  )
   t.after(() => server.close())
-  return `http://127.0.0.1:${server.address().port}`
+  const { port } = /** @type {import('node:net').AddressInfo} */ (server.address())
+  return `http://127.0.0.1:${port}`
 }
 
+/**
+ * @param {string} cwd
+ * @param {string} script
+ * @param {{ args?: string[], env?: Record<string, string>, input?: string }} [options]
+ */
 const runScript = (cwd, script, { args = [], env = {}, input = '' } = {}) =>
   new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [path.join(installDir, 'scripts', script), ...args], {
@@ -102,7 +115,7 @@ const runPipeline = async (t, github, { parseEnv = {} } = {}) => {
   const artifacts = path.join(cwd, 'parsed')
 
   const discovery = await runScript(cwd, 'discover-repositories.js', {
-    env: { GITHUB_API_URL, GITHUB_ORG: 'acme' },
+    env: { GITHUB_API_URL, GITHUB_ORG: 'acme', GITHUB_TOKEN: TOKEN },
   })
   assert.equal(discovery.status, 0, discovery.stderr)
   fs.writeFileSync(path.join(cwd, 'discovery.json'), discovery.stdout)
@@ -114,6 +127,7 @@ const runPipeline = async (t, github, { parseEnv = {} } = {}) => {
     const fetched = await runScript(cwd, 'fetch-plans.js', {
       env: {
         GITHUB_API_URL,
+        GITHUB_TOKEN: TOKEN,
         REPOSITORY: JSON.stringify(repository),
         EXCLUDE_PLANS: github.excludePlans ?? '',
       },
@@ -190,16 +204,29 @@ test('publishes several repositories although one of them fails', async (t) => {
   const { repositories } = JSON.parse(
     fs.readFileSync(path.join(dataDir, 'repositories.json'), 'utf8')
   )
+  // The repository with the latest push comes first.
   assert.deepEqual(
-    Object.fromEntries(
-      repositories.map(({ fullName, planCount, loadStatus }) => [fullName, [planCount, loadStatus]])
-    ),
-    {
-      'acme/a.b': [2, undefined],
-      'acme/a-b': [1, undefined],
-      'acme/broken': [0, 'failed'],
-    }
+    repositories.map(({ fullName, planCount, loadStatus }) => [fullName, planCount, loadStatus]),
+    [
+      ['acme/broken', 0, 'failed'],
+      ['acme/a-b', 1, undefined],
+      ['acme/a.b', 2, undefined],
+    ]
   )
+  assert.deepEqual(repositories[1], {
+    id: 2,
+    name: 'a-b',
+    fullName: 'acme/a-b',
+    description: 'Everything about a-b',
+    htmlUrl: 'https://github.com/acme/a-b',
+    defaultBranch: 'trunk',
+    private: false,
+    archived: false,
+    disabled: false,
+    topics: ['outdoor'],
+    planCount: 1,
+    updatedAt: '2026-01-02T00:00:00Z',
+  })
 
   const { plans } = JSON.parse(fs.readFileSync(path.join(dataDir, 'acme-a-b-2-plans.json'), 'utf8'))
   assert.equal(plans[0].number, 1)

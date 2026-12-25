@@ -9,7 +9,7 @@ const MARKDOWN_FILE_PATTERN = /\.(md|markdown)$/i
 const TEMPLATE_FILENAME = 'template.md'
 const COMMITS_PER_PAGE = 100
 
-const looksBinary = (value) => /\u0000/.test(value)
+const looksBinary = (value) => value.includes('\u0000')
 
 const parseRepositoryInput = (value) => {
   if (!value) {
@@ -97,6 +97,7 @@ const fetchPlans = async (repositoryInput, options = {}) => {
       entry.name.toLowerCase() !== TEMPLATE_FILENAME
   )
 
+  /** @type {Record<string, any>[]} */
   const files = []
   // An error means that the plan is missing on the site, a warning that it is shown with gaps.
   const errors = []

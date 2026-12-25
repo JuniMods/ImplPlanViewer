@@ -2,7 +2,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { inspect } = require('node:util')
 
-const { requestJson } = require('../../scripts/github-api.js')
+const { requestJson, requestRawFile } = require('../../scripts/github-api.js')
 
 const NOW = Date.parse('2026-01-01T00:00:00Z')
 
@@ -87,11 +87,37 @@ test('does not quote a damaged response', async (t) => {
   const damaged = () => new Response('[{"name":"012_secret.md"},]')
   mockGitHub(t, damaged(), damaged(), damaged())
 
-  await assert.rejects(requestJson('/x'), (error) => {
+  await assert.rejects(requestJson('/x'), (/** @type {Error} */ error) => {
     assert.equal(error.message, 'GitHub request for /x failed: Response is not valid JSON')
     assert.doesNotMatch(inspect(error), /secret/)
     return true
   })
+})
+
+test('identifies itself and sends the token only if there is one', async (t) => {
+  const { fetchMock } = mockGitHub(t, ok(), new Response('# Plan'))
+
+  await requestJson('/x', 'secret-token')
+  assert.equal(await requestRawFile('/y'), '# Plan')
+
+  assert.deepEqual(
+    fetchMock.mock.calls.map((call) => [call.arguments[0], call.arguments[1].headers]),
+    [
+      [
+        'https://api.github.com/x',
+        {
+          Accept: 'application/vnd.github+json',
+          'User-Agent': 'impl-plan-viewer',
+          Authorization: 'Bearer secret-token',
+        },
+      ],
+      [
+        'https://api.github.com/y',
+        // Only this media type also delivers files over 1 MB.
+        { Accept: 'application/vnd.github.raw+json', 'User-Agent': 'impl-plan-viewer' },
+      ],
+    ]
+  )
 })
 
 test('returns null for 404 and limits the duration of a request', async (t) => {

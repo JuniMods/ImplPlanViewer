@@ -38,6 +38,20 @@ test('the demo shows complete, incomplete, empty and failed repositories', async
   )
 })
 
+test('stops if the written data is invalid', async (t) => {
+  const [garden] = DEMO_REPOSITORIES
+
+  await assert.rejects(
+    prepareData({
+      repositories: [{ ...garden, htmlUrl: 'javascript:void 0' }],
+      loadPlans: fetchDemoPlans,
+      publishFreeText: true,
+      outputDir: createOutputDir(t),
+    }),
+    /repositories\.json: repositories\[0\]\.htmlUrl must be /
+  )
+})
+
 test('withholds the free text unless it is asked for', async (t) => {
   t.mock.method(console, 'error', () => {})
   const outputDir = createOutputDir(t)

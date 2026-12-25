@@ -1,14 +1,19 @@
-const test = require('node:test')
+const { describe, test } = require('node:test')
 const assert = require('node:assert/strict')
-const { spawnSync } = require('node:child_process')
+const { spawn } = require('node:child_process')
+const os = require('node:os')
 const path = require('node:path')
+const { text } = require('node:stream/consumers')
 
 const PARSE_SCRIPT = path.resolve(__dirname, '../../scripts/parse-plans.js')
+const REPORT_CPU_TIME = path.join(__dirname, 'support/report-cpu-time.js')
 
-// The parser needs up to three seconds per test, even on a busy machine. A single pattern that tries
-// every split of a long run needs about 40 seconds, so the limit finds it without being tight.
+// The parser needs up to three seconds of processor time per test. A single pattern that tries every
+// split of a long run needs about 40 seconds, so the limit finds it without being tight. The time on
+// the clock says nothing on a busy machine and only stops a pattern that would never end.
 const RUN_LENGTH = 200_000
-const TIME_LIMIT_MS = 20_000
+const CPU_LIMIT_MS = 20_000
+const TIMEOUT_MS = 300_000
 
 const FILLERS = [' ', '\t', '*', ' *a', '`', '#', '-', '[', '[a](', '1', 'a ', '🎨 ', '\u2028']
 
@@ -67,7 +72,7 @@ const createContent = (text) =>
     text,
   ].join('\n')
 
-const assertFast = (texts) => {
+const assertFast = async (texts) => {
   const files = texts.map((text, index) => ({
     name: `${index + 1}_plan.md`,
     path: `implementation-plans/${index + 1}_plan.md`,
@@ -75,30 +80,37 @@ const assertFast = (texts) => {
   }))
 
   // A separate process, because nothing else can stop a pattern that is still searching.
-  const { error, status, stdout, stderr } = spawnSync(process.execPath, [PARSE_SCRIPT], {
-    input: JSON.stringify({ repository: 'acme/garden', files }),
+  const child = spawn(process.execPath, ['--require', REPORT_CPU_TIME, PARSE_SCRIPT], {
     env: { ...process.env, PARSE_INPUT: '', PUBLISH_FREE_TEXT: 'true' },
-    encoding: 'utf8',
-    maxBuffer: Infinity,
-    timeout: TIME_LIMIT_MS,
+    stdio: ['pipe', 'pipe', 'pipe', 'pipe'],
+    timeout: TIMEOUT_MS,
   })
+  const closed = new Promise((resolve) => child.on('close', resolve))
+  child.stdin.end(JSON.stringify({ repository: 'acme/garden', files }))
+  const [stdout, stderr, cpuTime] = await Promise.all(
+    [
+      child.stdout,
+      child.stderr,
+      /** @type {import('node:stream').Readable} */ (child.stdio[3]),
+    ].map((stream) => text(stream))
+  )
 
-  assert.equal(error, undefined, `Parser did not finish within ${TIME_LIMIT_MS} ms`)
-  assert.equal(status, 0, stderr)
+  assert.equal(await closed, 0, stderr || `Parser did not finish within ${TIMEOUT_MS} ms`)
   const { plans, validation } = JSON.parse(stdout)
   assert.deepEqual(validation.errors, [])
   assert.equal(plans.length, files.length)
+  assert.ok(Number(cpuTime) > 0)
+  assert.ok(Number(cpuTime) < CPU_LIMIT_MS, `Parser needed ${cpuTime} ms of processor time`)
 }
 
-for (const [name, start] of Object.entries(LINE_STARTS)) {
-  test(`the parser is fast for a long line: ${name}`, () => {
-    // The end keeps patterns from matching that expect the run at the end of the line.
-    assertFast(FILLERS.map((filler) => `${start}${fill(filler)}b`))
-  })
-}
+describe('the parser is fast', { concurrency: os.availableParallelism() }, () => {
+  for (const [name, start] of Object.entries(LINE_STARTS)) {
+    test(`for a long line: ${name}`, () =>
+      // The end keeps patterns from matching that expect the run at the end of the line.
+      assertFast(FILLERS.map((filler) => `${start}${fill(filler)}b`)))
+  }
 
-for (const [name, lines] of Object.entries(LINE_GROUPS)) {
-  test(`the parser is fast for many lines: ${name}`, () => {
-    assertFast([fill(lines)])
-  })
-}
+  for (const [name, lines] of Object.entries(LINE_GROUPS)) {
+    test(`for many lines: ${name}`, () => assertFast([fill(lines)]))
+  }
+})

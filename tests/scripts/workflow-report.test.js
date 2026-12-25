@@ -40,7 +40,7 @@ test('summary limits the number of messages', () => {
   const warnings = Array.from({ length: 130 }, (_, index) => `warning ${index}`)
   const summary = buildSummary([createOutcome('o/a', { validation: { errors: [], warnings } })])
 
-  assert.equal(summary.match(/- ⚠️/g).length, 100)
+  assert.equal([...summary.matchAll(/- ⚠️/g)].length, 100)
   assert.match(summary, /- … and 30 more\n$/)
 })
 
