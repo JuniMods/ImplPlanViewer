@@ -117,4 +117,15 @@ onErrorCaptured((error) => {
   font-family: var(--font-mono);
   font-size: var(--text-code);
 }
+
+/* Same reason as in `BaseCard`. */
+@media print {
+  .error-boundary__content {
+    display: block;
+  }
+
+  .error-boundary__content > :deep(* + *) {
+    margin-top: var(--space-6);
+  }
+}
 </style>

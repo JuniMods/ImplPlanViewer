@@ -150,6 +150,11 @@ export const createMarkdownRenderer = (): MarkdownRenderer => {
     )
   }
 
+  // Wide tables scroll, so the keyboard has to reach them. Not every browser does that by itself.
+  markdown.renderer.rules.table_open = () =>
+    '<section class="table-scroller" role="group" aria-label="Scrollable table" tabindex="0">\n<table>\n'
+  markdown.renderer.rules.table_close = () => '</table>\n</section>\n'
+
   // markdown-it aligns table cells with style attributes, which the content security policy blocks.
   const renderCell: NonNullable<typeof markdown.renderer.rules.th_open> = (
     tokens,

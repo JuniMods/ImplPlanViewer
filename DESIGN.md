@@ -1007,13 +1007,14 @@ Since this is a desktop management UI:
 - Focus indicators must be visible
 - Escape closes modals and dropdowns
 - Enter/Space activates buttons and links
-- Arrow keys and Escape switch plans and pages only if the focused element does not use them itself, like text fields and wide code blocks
+- Arrow keys and Escape switch plans and pages only if the focused element does not use them itself, like text fields, wide code blocks and wide tables. Buttons and links do not use them, so the keys keep working after a click
 - A new page moves the focus to its title, a link to a section to the title of the section
 
 ### Print
 
 - Light colors in both themes, without header, footer, buttons and filters
-- Closed areas are printed open, long code lines wrap
+- Closed areas are printed open, long code lines and wide tables wrap
+- Areas that can continue on the next page are blocks, not grids: Chromium prints split grids on top of each other
 
 ---
 

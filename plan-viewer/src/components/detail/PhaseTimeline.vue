@@ -203,4 +203,15 @@ const phaseItems = computed(() =>
   color: var(--color-text-secondary);
   text-decoration: line-through;
 }
+
+/* Same reason as in `BaseCard`. */
+@media print {
+  .phase-timeline__steps {
+    display: block;
+  }
+
+  .phase-timeline__step + .phase-timeline__step {
+    margin-top: var(--space-2);
+  }
+}
 </style>

@@ -226,5 +226,15 @@ const generatedAt = computed(() =>
   :deep(.plan-header__top-row) {
     display: none !important;
   }
+
+  /* Same reason as in `BaseCard`. */
+  .plan-detail-view,
+  .plan-detail-view__split-grid {
+    display: block;
+  }
+
+  .plan-detail-view__split-grid > :deep(* + *) {
+    margin-top: var(--space-4);
+  }
 }
 </style>

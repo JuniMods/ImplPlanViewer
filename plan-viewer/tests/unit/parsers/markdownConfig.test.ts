@@ -56,6 +56,15 @@ describe('createMarkdownRenderer', () => {
     expect(html).toContain('<td class="align-right">2</td>')
   })
 
+  it('makes tables reachable for the keyboard, because wide ones scroll', async () => {
+    const html = await createMarkdownRenderer().render('| a |\n| - |\n| 1 |\n\nText')
+
+    expect(html).toMatch(
+      /^<section class="table-scroller" role="group" aria-label="Scrollable table" tabindex="0">\n<table>/u
+    )
+    expect(html).toMatch(/<\/table>\n<\/section>\n<p>Text<\/p>\n$/u)
+  })
+
   it('falls back to plain text for unknown languages and validates input', async () => {
     const renderer = createMarkdownRenderer()
 

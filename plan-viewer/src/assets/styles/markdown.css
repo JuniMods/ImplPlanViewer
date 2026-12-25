@@ -66,10 +66,11 @@
   color: var(--color-code-function);
 }
 
-.markdown table {
-  display: block;
-  max-width: 100%;
+.markdown .table-scroller {
   overflow-x: auto;
+}
+
+.markdown table {
   border-collapse: collapse;
   font-size: var(--text-body-small);
 }
@@ -98,5 +99,11 @@
 @media print {
   .markdown pre {
     white-space: pre-wrap;
+  }
+
+  /* Paper does not scroll, so wide tables have to fit. */
+  .markdown th,
+  .markdown td {
+    overflow-wrap: anywhere;
   }
 }

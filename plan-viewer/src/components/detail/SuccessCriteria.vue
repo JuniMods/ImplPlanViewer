@@ -123,4 +123,15 @@ const progressLabel = computed(() => {
   color: var(--color-text-secondary);
   text-decoration: line-through;
 }
+
+/* Same reason as in `BaseCard`. */
+@media print {
+  .success-criteria__list {
+    display: block;
+  }
+
+  .success-criteria__item + .success-criteria__item {
+    margin-top: var(--space-2);
+  }
+}
 </style>
