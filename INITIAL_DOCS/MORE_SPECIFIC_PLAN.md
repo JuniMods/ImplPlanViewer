@@ -2,6 +2,9 @@
 
 This document provides in-depth specifications for each component of the Implementation Plan Viewer application. It bridges the gap between high-level design (IDEA.md) and concrete implementation.
 
+> **Status, December 2026:** The viewer is built and in use. This specification was the plan for it. Where it contradicted the code or a decision, it was corrected or shortened to a reference; smaller details can still differ.
+> The [README](../README.md) (use and operation), [DESIGN.md](../DESIGN.md) (look), [docs/](../docs/deployment.md) (pipeline, components) and the code take precedence. Product decisions are in [chapter 15](#15-decisions).
+
 ---
 
 ## Table of Contents
@@ -14,10 +17,14 @@ This document provides in-depth specifications for each component of the Impleme
 6. [State Management](#6-state-management)
 7. [Routing & Navigation](#7-routing--navigation)
 8. [Markdown Processing](#8-markdown-processing)
-9. [D3.js Visualization](#9-d3js-visualization)
+9. [Scope Impact Map](#9-scope-impact-map)
 10. [Theming System](#10-theming-system)
 11. [Testing Strategy](#11-testing-strategy)
 12. [Build & Deployment](#12-build--deployment)
+13. [Error Handling & Edge Cases](#13-error-handling--edge-cases)
+14. [Future Enhancements](#14-future-enhancements-out-of-scope-for-mvp)
+15. [Decisions](#15-decisions)
+16. [Success Metrics](#16-success-metrics)
 
 ---
 
@@ -27,141 +34,29 @@ This document provides in-depth specifications for each component of the Impleme
 
 ```
 ImplPlanViewer/
-├── .github/
-│   └── workflows/
-│       ├── build-and-deploy.yml         # Main CI/CD pipeline
-│       └── manual-rebuild.yml           # Manual trigger workflow
-│
-├── plan-viewer/                         # Vue application root
-│   ├── public/
-│   │   ├── favicon.ico
-│   │   └── robots.txt
-│   │
+├── .github/workflows/        # build-and-deploy, checks, manual-rebuild
+├── plan-viewer/              # Vue application
+│   ├── config/               # Content security policy
+│   ├── scripts/              # Checks of the built app
 │   ├── src/
-│   │   ├── assets/                      # Static assets
-│   │   │   ├── styles/
-│   │   │   │   ├── global.css
-│   │   │   │   ├── variables.css
-│   │   │   │   └── themes.css
-│   │   │   └── icons/
-│   │   │
-│   │   ├── components/                  # Vue components
-│   │   │   ├── common/
-│   │   │   │   ├── AppHeader.vue
-│   │   │   │   ├── AppFooter.vue
-│   │   │   │   ├── LoadingSpinner.vue
-│   │   │   │   ├── ErrorBoundary.vue
-│   │   │   │   └── ThemeToggle.vue
-│   │   │   │
-│   │   │   ├── repository/
-│   │   │   │   ├── RepositorySelector.vue
-│   │   │   │   ├── RepositoryCard.vue
-│   │   │   │   └── RepositoryStats.vue
-│   │   │   │
-│   │   │   ├── plan/
-│   │   │   │   ├── PlanCard.vue
-│   │   │   │   ├── PlanGrid.vue
-│   │   │   │   ├── PlanFilters.vue
-│   │   │   │   ├── PlanSearch.vue
-│   │   │   │   ├── PlanSort.vue
-│   │   │   │   └── PlanBadge.vue
-│   │   │   │
-│   │   │   └── detail/
-│   │   │       ├── PlanHeader.vue
-│   │   │       ├── ObjectiveBlock.vue
-│   │   │       ├── AIIntentCard.vue
-│   │   │       ├── PhaseTimeline.vue
-│   │   │       ├── ScopeImpactMap.vue
-│   │   │       ├── TestingPanel.vue
-│   │   │       ├── RolloutPanel.vue
-│   │   │       ├── SuccessCriteria.vue
-│   │   │       ├── NotesSection.vue
-│   │   │       └── MetadataFooter.vue
-│   │   │
-│   │   ├── composables/                 # Vue 3 composition functions
-│   │   │   ├── useTheme.ts
-│   │   │   ├── useKeyboard.ts
-│   │   │   ├── usePlanList.ts
-│   │   │   ├── useDraft.ts
-│   │   │   ├── useSearch.ts
-│   │   │   └── useMarkdown.ts
-│   │   │
-│   │   ├── stores/                      # Pinia stores
-│   │   │   ├── repositories.ts
-│   │   │   ├── plans.ts
-│   │   │   ├── planList.ts
-│   │   │   └── theme.ts
-│   │   │
-│   │   ├── types/                       # TypeScript types
-│   │   │   ├── plan.ts
-│   │   │   ├── repository.ts
-│   │   │   ├── manifest.ts
-│   │   │   └── filters.ts
-│   │   │
-│   │   ├── utils/                       # Utility functions
-│   │   │   ├── parsers/
-│   │   │   │   ├── planParser.ts        # Entry point, also used by scripts/
-│   │   │   │   ├── markdownText.ts
-│   │   │   │   ├── frontmatter.ts
-│   │   │   │   ├── sections.ts
-│   │   │   │   ├── proposedChanges.ts
-│   │   │   │   ├── checklist.ts
-│   │   │   │   └── scopeAreas.ts
-│   │   │   ├── formatters/
-│   │   │   │   ├── date.ts
-│   │   │   │   ├── badge.ts
-│   │   │   │   └── text.ts
-│   │   │   └── validators/
-│   │   │       ├── checks.ts
-│   │   │       ├── plan.ts
-│   │   │       ├── repository.ts
-│   │   │       └── manifest.ts
-│   │   │
-│   │   ├── router/                      # Vue Router configuration
-│   │   │   └── index.ts
-│   │   │
-│   │   ├── views/                       # Page-level components
-│   │   │   ├── HomeView.vue             # Landing/index view
-│   │   │   ├── PlanDetailView.vue       # Plan detail view
-│   │   │   ├── NotFoundView.vue         # 404 page
-│   │   │   └── ErrorView.vue            # Error fallback
-│   │   │
-│   │   ├── App.vue                      # Root component
-│   │   └── main.ts                      # App entry point
-│   │
-│   ├── tests/                           # Test files
-│   │   ├── unit/
-│   │   │   ├── parsers/
-│   │   │   ├── stores/
-│   │   │   └── utils/
-│   │   ├── component/
-│   │   │   ├── plan/
-│   │   │   ├── detail/
-│   │   │   └── repository/
-│   │   └── integration/
-│   │       └── navigation.test.ts
-│   │
-│   ├── .env.example
-│   ├── .eslintrc.cjs
-│   ├── .prettierrc
-│   ├── index.html
-│   ├── package.json
-│   ├── tsconfig.json
-│   ├── vite.config.ts
-│   └── vitest.config.ts
-│
-├── scripts/                             # Build scripts
-│   ├── discover-repositories.js         # GitHub API repo discovery
-│   ├── fetch-plans.js                   # Fetch plans from repos
-│   ├── parse-plans.js                   # Parse markdown files
-│   ├── generate-manifests.js            # Create JSON manifests
-│   └── validate-manifests.js            # Validate generated data
-│
-├── .gitignore
-├── IDEA.md
-├── IMPLEMENTATION_PLAN_TEMPLATE.md
-├── MORE_SPECIFIC_PLAN.md
-└── README.md
+│   │   ├── assets/styles/    # Design tokens and global styles
+│   │   ├── bootstrap/        # Loads the plan data
+│   │   ├── components/       # common, detail, plan, repository, ui
+│   │   ├── composables/
+│   │   ├── data/             # Generated manifests, not in git
+│   │   ├── router/
+│   │   ├── stores/           # Pinia
+│   │   ├── types/            # Contract between pipeline and app
+│   │   ├── utils/            # parsers/ and validators/ are also used by scripts/
+│   │   └── views/
+│   └── tests/
+├── scripts/                  # Pipeline
+├── tests/scripts/            # Tests of the pipeline
+├── docs/                     # deployment.md, components.md
+├── INITIAL_DOCS/             # IDEA.md and this specification
+├── DESIGN.md
+├── TEMPLATE.md               # Template for plans
+└── notify-plan-viewer.yml    # Workflow for source repositories
 ```
 
 ---
@@ -267,8 +162,8 @@ interface PlanMetadata {
   validationIssues: string[];         // What the parser could not read
 }
 
-type PlanType = 'feature' | 'enhancement' | 'bug fix' | 'refactor' | 'chore';
-type Priority = 'critical' | 'high' | 'medium' | 'low';
+type PlanType = 'feature' | 'enhancement' | 'bug fix' | 'refactor' | 'chore' | 'unknown';
+type Priority = 'critical' | 'high' | 'medium' | 'low' | 'unknown';
 
 interface ProposedChange {
   heading: string;                    // Change area name
@@ -334,6 +229,8 @@ on:
     types: [plans_updated, manual_rebuild]
 ```
 
+It also runs on pushes to `main` that change the app or the pipeline.
+
 **Manual Trigger:**
 ```yaml
 on:
@@ -349,66 +246,7 @@ on:
 
 ### 3.2 Job Structure
 
-```yaml
-jobs:
-  discover-repositories:
-    name: Discover Repositories
-    outputs:
-      repositories: ${{ steps.discover.outputs.repositories }}
-      count: ${{ steps.discover.outputs.count }}
-    steps:
-      - Checkout repository
-      - Setup Node.js
-      - Install dependencies
-      - Run discovery script
-      - Output repository JSON array
-
-  fetch-and-parse:
-    name: Fetch & Parse Plans
-    needs: discover-repositories
-    strategy:
-      matrix:
-        repository: ${{ fromJson(needs.discover-repositories.outputs.repositories) }}
-      max-parallel: 5
-      fail-fast: false
-    outputs:
-      manifests: ${{ steps.parse.outputs.manifest-path }}
-    steps:
-      - Checkout repository
-      - Setup Node.js
-      - Fetch plans from GitHub API
-      - Parse markdown files
-      - Generate repo manifest
-      - Upload manifest as artifact
-
-  build-app:
-    name: Build Vue Application
-    needs: fetch-and-parse
-    steps:
-      - Checkout repository
-      - Setup Node.js
-      - Download all manifest artifacts
-      - Combine manifests into data directory
-      - Install frontend dependencies
-      - Run manifest validation
-      - Build Vite app
-      - Upload build artifact
-
-  deploy:
-    name: Deploy to GitHub Pages
-    needs: build-app
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - Download build artifact
-      - Configure Pages
-      - Upload Pages artifact
-      - Deploy to GitHub Pages
-```
+Checks, Discover Repositories, Fetch & Parse Plans (one job per repository), Build Vue Application, Deploy to GitHub Pages. The steps are described in [docs/deployment.md](../docs/deployment.md#pipeline-stages-build-and-deploy) and defined in `.github/workflows/build-and-deploy.yml`.
 
 ### 3.3 Script Specifications
 
@@ -446,11 +284,12 @@ jobs:
 **Inputs:**
 - Repository object from discovery
 - GitHub API token
+- Optional: `EXCLUDE_PLANS`, plans that are left out
 
 **Process:**
 1. Authenticate with GitHub API
-2. Use Git Trees API to list `implementation-plans/` directory
-3. Filter for `*.md` files except `TEMPLATE.md`
+2. List the files directly in `implementation-plans/` with the contents API
+3. Filter for Markdown files except `TEMPLATE.md` and excluded plans
 4. For each file:
    - Fetch raw content
    - Store content with metadata (SHA, size, path)
@@ -462,9 +301,7 @@ jobs:
 - Errors and warnings
 
 **Error Handling:**
-- File not found: Log and skip
-- Content too large (>1MB): Log warning, attempt to parse anyway
-- Binary file detected: Skip with warning
+- File not found or binary file: Skip, report as error
 - API errors: Retry with backoff
 
 #### parse-plans.js
@@ -496,7 +333,7 @@ jobs:
 - Statistics (files found, files loaded, plans)
 
 **Error Handling:**
-- Missing frontmatter: Use defaults, log warning
+- Missing frontmatter: Use `unknown`, log warning
 - Invalid markdown structure: Best-effort parse, log errors
 - Malformed checkboxes: Count as unchecked
 - No checkbox at all: Completion is unknown (`null`), not 0 %
@@ -517,7 +354,7 @@ jobs:
    - Add plan counts and statistics
    - Include generation timestamp
    - Calculate totals
-2. For each repository, create `{repo-id}-plans.json`:
+2. For each repository, create `{owner}-{name}-{id}-plans.json`:
    - Include all plan metadata
    - Sort by plan number
    - Add repository reference
@@ -543,75 +380,34 @@ jobs:
 
 ### 4.1 Technology Stack Details
 
-**Core Framework:**
-- Vue 3.4+ with Composition API
-- TypeScript 5.0+ (strict mode)
-- Vite 5.0+ for build tooling
+- Vue 3 with Composition API, TypeScript (strict mode), Vite
+- Own components and design tokens, no UI library (see [DESIGN.md](../DESIGN.md#validity-and-decisions))
+- Pinia for global state, Vue Router with history mode and one chunk per view
+- LocalStorage for the theme and the last repository, everything else is in the address
+- markdown-it for plan texts, Shiki for syntax highlighting
 
-**UI Framework:**
-- Vuetify 3.5+ (Material Design 3)
-- Material Design Icons (mdi)
-- Custom theme tokens for brand consistency
-
-**State Management:**
-- Pinia 2.1+ for global state
-- Vue 3 `provide/inject` for component-level state
-- LocalStorage for persistence (theme, filters)
-
-**Routing:**
-- Vue Router 4.2+ (history mode)
-- Route-based code splitting
-- Meta tags for SEO
-
-**Data Visualization:**
-- D3.js 7.8+ for force graphs
-- Canvas rendering for performance
-- SVG for interactive elements
-
-**Markdown Rendering:**
-- `vue-markdown-render` or `@vueuse/core` markdown composable
-- Syntax highlighting with `shiki`
-- Custom renderers for special elements
+The versions are in `plan-viewer/package.json`.
 
 ### 4.2 Application Bootstrap
 
 **main.ts Flow:**
-1. Create Vue app instance
-2. Register Vuetify plugin with theme configuration
-3. Register Pinia store
-4. Register Vue Router
-5. Load manifest data from bundled JSON
-6. Initialize stores with manifest data
-7. Set up global error handler
-8. Set up performance monitoring (if needed)
-9. Mount app to DOM
+1. Create Vue app instance and register the Pinia stores
+2. Start loading the manifests. They are bundled as JavaScript in a file of their own
+3. Register Vue Router. Its first guard waits until the stores are filled
+4. Set up global error handler
+5. Mount app to DOM
 
-**Initial Data Loading:**
-- Manifest files imported as modules (Vite static import)
-- Data loaded synchronously during app initialization
-- No loading spinners needed (data is bundled)
-- Fallback to error view if manifests missing/corrupt
+A placeholder stands in while the data loads. If it is missing or invalid, the page says so.
 
 ### 4.3 Responsive Design Breakpoints
 
-```typescript
-const breakpoints = {
-  xs: 0,      // 0-599px (mobile portrait)
-  sm: 600,    // 600-959px (mobile landscape, small tablet)
-  md: 960,    // 960-1263px (tablet)
-  lg: 1264,   // 1264-1903px (desktop)
-  xl: 1904,   // 1904px+ (wide desktop)
-}
-```
-
-**Layout Adaptations:**
-- **xs/sm:** Single column, stacked filters, mobile nav drawer
-- **md:** Two columns for plan grid, side-by-side panels
-- **lg/xl:** Three columns for plan grid, full detail layout
+The app is made for desktops from 1024px width. Phone and tablet layouts were dropped. The breakpoints are in [DESIGN.md](../DESIGN.md#responsive-breakpoints).
 
 ---
 
 ## 5. Component Specifications
+
+Props, events and usage of all components are in [docs/components.md](../docs/components.md).
 
 ### 5.1 Common Components
 
@@ -630,7 +426,6 @@ const breakpoints = {
 
 **Behavior:**
 - Sticky header on scroll
-- Collapses search on mobile to icon button
 - Repository selector updates route and filters
 
 **State:**
@@ -643,6 +438,7 @@ const breakpoints = {
 **Props:**
 - `repositories: Repository[]`
 - `selected: Repository | null` - `null` stands for all repositories
+- `isLoading?: boolean`
 
 **Emits:**
 - `select(repository: Repository | null)`
@@ -666,11 +462,11 @@ const breakpoints = {
 - Cycles: system → light → dark → system
 - Shows current mode in icon
 - Persists to localStorage
-- Applies to Vuetify theme instantly
+- Applies instantly
 
 **State:**
-- Reads: `themeStore.mode`, `themeStore.systemPreference`
-- Writes: `themeStore.setMode()`
+- Reads: `themeStore.mode`
+- Writes: `themeStore.toggleMode()`
 
 ### 5.2 Plan List Components
 
@@ -682,12 +478,11 @@ const breakpoints = {
 ```typescript
 {
   plan: PlanMetadata;
+  to?: RouteLocationRaw | null;  // Makes the whole card a link
   compact?: boolean;
+  highlight?: string;            // Search text to mark
 }
 ```
-
-**Emits:**
-- `click` - Card clicked
 
 **Structure:**
 ```
@@ -707,7 +502,6 @@ const breakpoints = {
 - Color-coded border by type
 - Progress bar for completion
 - Truncate long titles/excerpts
-- Responsive sizing
 
 **State:**
 - Read-only (props)
@@ -755,7 +549,6 @@ const breakpoints = {
 - Search input with icon
 - Debounced input (300ms)
 - Clear button
-- Result count display
 - Keyboard shortcut hint (/)
 
 **Behavior:**
@@ -785,7 +578,7 @@ const breakpoints = {
 **Structure:**
 ```
 ┌────────────────────────────────────────────────┐
-│ ← Back to Index          [Dark Mode] [GitHub] │
+│ ← Back to Index      [Copy Link] [GitHub file]│
 │                                                │
 │ Repository Name › #001                         │
 │                                                │
@@ -854,9 +647,8 @@ const breakpoints = {
 ```
 
 **Features:**
-- Vuetify expansion panel
-- Three-column layout on desktop
-- Stacked on mobile
+- Expandable (`BaseDisclosure`)
+- What, Why and How side by side
 - Markdown in each section
 - Auto-expand first card
 
@@ -871,7 +663,7 @@ const breakpoints = {
 }
 ```
 
-**Structure (Desktop):**
+**Structure:**
 ```
 Phase 1          Phase 2          Phase 3
   ●                ●                ○
@@ -880,63 +672,15 @@ Phase 1          Phase 2          Phase 3
 [✓] Step B      [ ] Step D      [ ] Step F
 ```
 
-**Structure (Mobile):**
-```
-● Phase 1 (2/2 complete)
-  ✓ Step A
-  ✓ Step B
-
-○ Phase 2 (1/2 complete)
-  ✓ Step C
-  ☐ Step D
-```
-
 **Features:**
-- Horizontal timeline on desktop
-- Vertical on mobile
+- Phases side by side
 - Color-coded phase dots (complete/partial/pending)
 - Checkbox icons for steps
-- Percentage per phase
-- Click phase to jump to that section (if detail exists)
+- Completed steps per phase
 
 #### ScopeImpactMap.vue
 
-**Purpose:** D3 force-directed graph of affected areas
-
-**Props:**
-```typescript
-{
-  scopeAreas: ScopeArea[];
-  planTitle?: string;
-}
-```
-
-**Structure:**
-- SVG canvas (full width, fixed height)
-- Central plan node
-- Surrounding area nodes
-- Links connecting them
-- Legend (change types)
-- Zoom controls
-
-**Features:**
-- Force simulation with:
-  - Charge force (repulsion)
-  - Link force (attraction)
-  - Collision detection
-  - Center force
-- Node sizing by mention frequency
-- Color by change type (add/modify/remove)
-- Hover tooltip with details
-- Click to highlight connections
-- Drag to reposition
-- Zoom and pan
-
-**Technical Details:**
-- Use D3 force simulation
-- Render with SVG (not canvas, for accessibility)
-- Debounce resize events
-- Cleanup simulation on unmount
+**Purpose:** List of affected areas, grouped by kind of change, see [chapter 9](#9-scope-impact-map)
 
 #### SuccessCriteria.vue
 
@@ -945,7 +689,8 @@ Phase 1          Phase 2          Phase 3
 **Props:**
 ```typescript
 {
-  criteria: Criterion[];
+  criteria: ChecklistItem[];
+  isProgressUnknown?: boolean;
 }
 ```
 
@@ -961,24 +706,22 @@ Success Criteria (4/7 complete) [========>   ] 57%
 
 **Features:**
 - Progress bar with percentage
-- Vuetify checkboxes (read-only)
+- Symbol and hidden text for the status (read-only)
 - Markdown in criterion text
 - Highlight completed vs pending
-- Celebrate on 100% (confetti animation optional)
 
 ### 5.4 Layout Components
 
 #### HomeView.vue (Index Page)
 
-**Route:** `/` and `/:repoId?`
+**Route:** `/` and `/:owner/:repo`
 
 **Structure:**
 ```
 ┌──────────────────────────────────────┐
-│ AppHeader                            │
+│ AppHeader [Repository ▼] [Search...] │
 ├──────────────────────────────────────┤
-│ [Repository Selector ▼]             │
-│ [Search...] [Filters]               │
+│ [Filters] [Sort]                     │
 ├──────────────────────────────────────┤
 │ ┌─────┐ ┌─────┐ ┌─────┐             │
 │ │Plan │ │Plan │ │Plan │   (Grid)    │
@@ -996,13 +739,13 @@ Success Criteria (4/7 complete) [========>   ] 57%
 **Features:**
 - Load repository from URL param
 - Apply filters from URL query
-- Infinite scroll or pagination
+- All cards at once, no pages
 - Empty state if no plans
-- Loading skeleton on repository switch
+- Loading skeleton while the data loads
 
 #### PlanDetailView.vue
 
-**Route:** `/:repoId/:planId`
+**Route:** `/:owner/:repo/:number`. Without a unique number, the file name takes its place
 
 **Structure:**
 ```
@@ -1046,69 +789,14 @@ Success Criteria (4/7 complete) [========>   ] 57%
 
 ### 6.1 Pinia Stores
 
-#### repositoryStore.ts
+#### repositories.ts and plans.ts
 
-**State:**
-```typescript
-{
-  all: Repository[];              // All discovered repos
-  loading: boolean;
-  error: string | null;
-}
-```
+- `useRepositoriesStore`: all repositories, `resolve(value)` finds one by ID, full name or unique short name
+- `usePlansStore`: plans, time of the build and messages per repository, `resolve(repository, value)` finds a plan by number or ID
 
-**Getters:**
-```typescript
-{
-  repoById: (state) => (id: string) => Repository | undefined,
-  sortedByPlanCount: (state) => Repository[],
-  privateRepos: (state) => Repository[],
-  publicRepos: (state) => Repository[],
-}
-```
+Both are filled once when the app starts. What is selected follows from the address, not from a store.
 
-**Actions:**
-```typescript
-{
-  loadRepositories(manifest: RepositoriesManifest),
-}
-```
-
-#### planStore.ts
-
-**State:**
-```typescript
-{
-  byRepository: Map<string, PlanMetadata[]>,  // Keyed by repo ID
-  currentPlan: PlanMetadata | null,
-  loading: boolean,
-  error: string | null,
-}
-```
-
-**Getters:**
-```typescript
-{
-  plansForCurrentRepo: (state) => PlanMetadata[],
-  planById: (state) => (repoId: string, planId: string) => PlanMetadata | undefined,
-  totalPlans: (state) => number,
-  plansSortedByNumber: (state) => PlanMetadata[],
-  plansGroupedByType: (state) => Record<PlanType, PlanMetadata[]>,
-}
-```
-
-**Actions:**
-```typescript
-{
-  loadPlans(repoId: string, manifest: RepoPlansManifest),
-  loadAllPlans(manifests: Map<string, RepoPlansManifest>),
-  selectPlan(repoId: string, planId: string),
-  getNextPlan(currentId: string): PlanMetadata | null,
-  getPrevPlan(currentId: string): PlanMetadata | null,
-}
-```
-
-#### planListStore.ts
+#### planList.ts
 
 **State:**
 ```typescript
@@ -1121,34 +809,13 @@ Success Criteria (4/7 complete) [========>   ] 57%
 Filters, search and order are read from `query`. Only the router writes this store, whenever the
 address changes. Components change the address with `usePlanList()`.
 
-#### themeStore.ts
+#### theme.ts
 
-**State:**
-```typescript
-{
-  mode: 'system' | 'light' | 'dark',
-  systemPreference: 'light' | 'dark',
-}
-```
+`useThemeStore`: chosen mode (`system`, `light`, `dark`), system preference and the theme that follows from both.
 
-**Getters:**
-```typescript
-{
-  effectiveTheme: (state) => 'light' | 'dark',  // Resolves 'system' to actual
-  isDark: (state) => boolean,
-}
-```
+#### appStatus.ts
 
-**Actions:**
-```typescript
-{
-  setMode(mode: 'system' | 'light' | 'dark'),
-  toggleMode(),
-  detectSystemPreference(),
-  loadFromStorage(),
-  saveToStorage(),
-}
-```
+`useAppStatusStore`: error that replaces the page, and whether the next page is still loading.
 
 ### 6.2 State Persistence
 
@@ -1173,79 +840,23 @@ address changes. Components change the address with `usePlanList()`.
 
 ### 7.1 Route Definitions
 
-```typescript
-const routes = [
-  {
-    path: '/',
-    name: 'home',
-    component: HomeView,
-    meta: { title: 'Implementation Plan Viewer' },
-  },
-  {
-    path: '/:repoId',
-    name: 'repository',
-    component: HomeView,
-    meta: { title: 'Plans - :repoId' },
-  },
-  {
-    path: '/:repoId/:planId',
-    name: 'plan-detail',
-    component: PlanDetailView,
-    meta: { title: 'Plan :planId - :repoId' },
-  },
-  {
-    path: '/404',
-    name: 'not-found',
-    component: NotFoundView,
-    meta: { title: 'Not Found' },
-  },
-  {
-    path: '/:pathMatch(.*)*',
-    redirect: '/404',
-  },
-]
-```
+| Path | Name | Page |
+|------|------|------|
+| `/` | `home` | List. Opens the repository selected last, otherwise all (`/?repo=all`) |
+| `/:owner/:repo` | `repository` | List of a repository |
+| `/:owner/:repo/:planId` | `plan-detail` | Plan. `planId` is the number, or the file name if the number is missing or not unique |
+| `/:repoId` | `legacy-repository` | Old links, redirect to `repository` |
+| `/404`, everything else | `not-found` | Not found |
+
+Old plan links (`/:repoId/:planId`) match `repository` and are redirected as well.
 
 ### 7.2 Navigation Guards
 
-**Before Each Route:**
-```typescript
-router.beforeEach((to, from, next) => {
-  // Validate repository exists
-  if (to.params.repoId) {
-    const repo = repositoryStore.repoById(to.params.repoId);
-    if (!repo) {
-      next('/404');
-      return;
-    }
-  }
-  
-  // Validate plan exists
-  if (to.params.planId) {
-    const plan = planStore.planById(to.params.repoId, to.params.planId);
-    if (!plan) {
-      next('/404');
-      return;
-    }
-  }
-  
-  // Update document title
-  document.title = resolveTitle(to);
-  
-  next();
-});
-```
+- Before each route: wait for the data, check that repository and plan exist, redirect old links and other spellings to the one valid address
+- After each route: set the document title, store the list for the way back
+- Scroll position and focus go to the new page or to the section named in the link
 
-**After Each Route:**
-```typescript
-router.afterEach(() => {
-  // Scroll to top
-  window.scrollTo(0, 0);
-  
-  // Track page view (if analytics enabled)
-  // analytics.pageView(to.path);
-});
-```
+There is no tracking of page views.
 
 ### 7.3 Link Sharing
 
@@ -1273,7 +884,7 @@ router.afterEach(() => {
 2. Match pattern: `> **{Key}:** {value}`
 3. Remove quotes or backticks around the whole value
 4. Validate against allowed values, `bugfix` and `bug-fix` mean `bug fix`
-5. Report missing or invalid values and use defaults
+5. Report missing or invalid values and use `unknown`
 
 **Allowed Values:**
 ```typescript
@@ -1335,300 +946,31 @@ const ALLOWED_PRIORITIES = ['critical', 'high', 'medium', 'low'];
 
 ### 8.5 Rendering Configuration
 
-**Markdown Library Settings:**
-```typescript
-{
-  breaks: true,              // Convert \n to <br>
-  linkify: true,             // Auto-link URLs
-  typographer: true,         // Smart quotes
-  html: false,               // Disable raw HTML (security)
-  
-  highlight: (code, lang) => {
-    return shiki.codeToHtml(code, { lang, theme: 'github-dark' });
-  },
-  
-  // Custom renderer for links
-  renderers: {
-    link: ({ href, text }) => {
-      return `<a href="${href}" target="_blank" rel="noopener">${text}</a>`;
-    }
-  }
-}
-```
+`plan-viewer/src/utils/parsers/markdownConfig.ts` configures markdown-it:
+
+- Raw HTML is escaped
+- Links open in a new tab, only addresses with a protocol become links
+- External images are not loaded but linked
+- Task lists are read-only
+- Shiki colors the code blocks with the colors from [DESIGN.md](../DESIGN.md#code-colors)
 
 ---
 
-## 9. D3.js Visualization
+## 9. Scope Impact Map
 
-### 9.1 Force Simulation Configuration
+`ScopeImpactMap.vue` shows the areas of a plan as a list, grouped by kind of change. Selecting an area opens the proposed change it belongs to.
 
-**Forces:**
-```typescript
-{
-  charge: d3.forceManyBody()
-    .strength(-100)           // Repulsion between nodes
-    .distanceMax(300),
-  
-  link: d3.forceLink()
-    .id(d => d.id)
-    .distance(50)             // Target link length
-    .strength(0.5),
-  
-  collision: d3.forceCollide()
-    .radius(d => d.radius + 5)  // Node radius + padding
-    .iterations(2),
-  
-  center: d3.forceCenter()
-    .x(width / 2)
-    .y(height / 2),
-  
-  x: d3.forceX(width / 2)
-    .strength(0.05),          // Weak centering force
-  
-  y: d3.forceY(height / 2)
-    .strength(0.05),
-}
-```
-
-### 9.2 Node Structure
-
-**Node Data:**
-```typescript
-interface GraphNode {
-  id: string;                 // Unique identifier
-  label: string;              // Display name
-  type: 'plan' | 'area';      // Node type
-  changeType?: 'add' | 'modify' | 'remove';
-  mentions: number;           // Frequency in text
-  radius: number;             // Calculated size
-  x?: number;                 // D3 position
-  y?: number;
-  fx?: number;                // Fixed position (drag)
-  fy?: number;
-}
-```
-
-**Node Sizing:**
-```typescript
-const radiusScale = d3.scaleSqrt()
-  .domain([1, d3.max(nodes, d => d.mentions)])
-  .range([10, 40]);
-```
-
-**Node Colors:**
-```typescript
-const colorScale = {
-  'plan': '#2196F3',          // Blue
-  'add': '#4CAF50',           // Green
-  'modify': '#FF9800',        // Orange
-  'remove': '#F44336',        // Red
-  'default': '#9E9E9E',       // Gray
-}
-```
-
-### 9.3 Link Structure
-
-**Link Data:**
-```typescript
-interface GraphLink {
-  source: string | GraphNode;
-  target: string | GraphNode;
-  value: number;              // Weight/strength
-}
-```
-
-**Link Creation:**
-- Connect plan node to all area nodes
-- No area-to-area links (star topology)
-- Link opacity based on mention frequency
-
-### 9.4 Interactivity
-
-**Drag Behavior:**
-```typescript
-const drag = d3.drag()
-  .on('start', (event, d) => {
-    if (!event.active) simulation.alphaTarget(0.3).restart();
-    d.fx = d.x;
-    d.fy = d.y;
-  })
-  .on('drag', (event, d) => {
-    d.fx = event.x;
-    d.fy = event.y;
-  })
-  .on('end', (event, d) => {
-    if (!event.active) simulation.alphaTarget(0);
-    d.fx = null;
-    d.fy = null;
-  });
-```
-
-**Zoom Behavior:**
-```typescript
-const zoom = d3.zoom()
-  .scaleExtent([0.5, 3])      // Min/max zoom
-  .on('zoom', (event) => {
-    g.attr('transform', event.transform);
-  });
-```
-
-**Hover Tooltips:**
-- Show on node hover
-- Display: label, type, mention count
-- Position near cursor
-- Fade in/out transitions
-
-### 9.5 Responsive Behavior
-
-**Resize Handling:**
-```typescript
-const resizeObserver = new ResizeObserver(() => {
-  const container = svgRef.value;
-  const { width, height } = container.getBoundingClientRect();
-  
-  svg.attr('width', width).attr('height', height);
-  
-  simulation
-    .force('center', d3.forceCenter(width / 2, height / 2))
-    .alpha(0.3)
-    .restart();
-});
-```
-
-**Mobile Optimizations:**
-- Larger tap targets (min 44px)
-- Simplified layout (fewer nodes visible)
-- Disable zoom on small screens
-- Pinch-to-zoom support
+The list finally replaces the force-directed D3.js graph that this chapter described (decision of 2026-12-25). Look, behavior and reasons are in [DESIGN.md](../DESIGN.md#scope-map).
 
 ---
 
 ## 10. Theming System
 
-### 10.1 Vuetify Theme Configuration
+Colors, fonts, spacing and shadows are defined in [DESIGN.md](../DESIGN.md) and as CSS variables in `plan-viewer/src/assets/styles/design-tokens.css`. The Vuetify themes, Material colors and Roboto fonts that this chapter listed do not apply.
 
-**Light Theme:**
-```typescript
-{
-  dark: false,
-  colors: {
-    primary: '#2196F3',       // Blue
-    secondary: '#FF9800',     // Orange
-    accent: '#4CAF50',        // Green
-    error: '#F44336',         // Red
-    warning: '#FF9800',       // Orange
-    info: '#2196F3',          // Blue
-    success: '#4CAF50',       // Green
-    
-    background: '#FFFFFF',
-    surface: '#FAFAFA',
-    
-    // Plan type colors
-    'plan-feature': '#2196F3',
-    'plan-enhancement': '#9C27B0',
-    'plan-bug': '#F44336',
-    'plan-refactor': '#FF9800',
-    'plan-chore': '#9E9E9E',
-    
-    // Priority colors
-    'priority-critical': '#F44336',
-    'priority-high': '#FF9800',
-    'priority-medium': '#2196F3',
-    'priority-low': '#9E9E9E',
-  }
-}
-```
-
-**Dark Theme:**
-```typescript
-{
-  dark: true,
-  colors: {
-    primary: '#42A5F5',
-    secondary: '#FFA726',
-    accent: '#66BB6A',
-    error: '#EF5350',
-    warning: '#FFA726',
-    info: '#42A5F5',
-    success: '#66BB6A',
-    
-    background: '#121212',
-    surface: '#1E1E1E',
-    
-    // Same plan/priority colors (adjusted lightness)
-    'plan-feature': '#42A5F5',
-    'plan-enhancement': '#AB47BC',
-    'plan-bug': '#EF5350',
-    'plan-refactor': '#FFA726',
-    'plan-chore': '#BDBDBD',
-    
-    'priority-critical': '#EF5350',
-    'priority-high': '#FFA726',
-    'priority-medium': '#42A5F5',
-    'priority-low': '#BDBDBD',
-  }
-}
-```
-
-### 10.2 CSS Custom Properties
-
-**Define in :root:**
-```css
-:root {
-  /* Typography */
-  --font-family-base: 'Roboto', sans-serif;
-  --font-family-mono: 'Roboto Mono', monospace;
-  
-  /* Spacing */
-  --spacing-xs: 4px;
-  --spacing-sm: 8px;
-  --spacing-md: 16px;
-  --spacing-lg: 24px;
-  --spacing-xl: 32px;
-  
-  /* Borders */
-  --border-radius-sm: 4px;
-  --border-radius-md: 8px;
-  --border-radius-lg: 12px;
-  
-  /* Transitions */
-  --transition-fast: 150ms ease-in-out;
-  --transition-normal: 300ms ease-in-out;
-  --transition-slow: 500ms ease-in-out;
-  
-  /* Shadows */
-  --shadow-sm: 0 2px 4px rgba(0,0,0,0.1);
-  --shadow-md: 0 4px 8px rgba(0,0,0,0.15);
-  --shadow-lg: 0 8px 16px rgba(0,0,0,0.2);
-}
-```
-
-### 10.3 Theme Switching Logic
-
-**Detection:**
-```typescript
-const detectSystemPreference = () => {
-  const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-  return isDark ? 'dark' : 'light';
-};
-
-// Listen for system changes
-window.matchMedia('(prefers-color-scheme: dark)')
-  .addEventListener('change', (e) => {
-    if (themeStore.mode === 'system') {
-      themeStore.systemPreference = e.matches ? 'dark' : 'light';
-    }
-  });
-```
-
-**Application:**
-```typescript
-const applyTheme = (theme: 'light' | 'dark') => {
-  vuetify.theme.global.name.value = theme;
-  document.documentElement.setAttribute('data-theme', theme);
-  document.documentElement.classList.toggle('dark', theme === 'dark');
-};
-```
+- The app follows the system preference until the user chooses light or dark, and reacts when the preference changes
+- `useTheme` sets the attribute `data-theme` on the `<html>` element, which switches all colors
+- The choice is stored in the browser (see 6.2)
 
 ---
 
@@ -1666,7 +1008,7 @@ const applyTheme = (theme: 'light' | 'dark') => {
 
 **Detail Component Tests (`tests/component/detail/`):**
 - PhaseTimeline calculates progress
-- ScopeImpactMap creates nodes
+- ScopeImpactMap groups areas
 - SuccessCriteria renders checkboxes
 - AIIntentCard expands/collapses
 
@@ -1715,47 +1057,17 @@ Test data is invented and lives next to the tests:
 
 ### 12.1 Vite Configuration
 
-**Build Settings:**
-```typescript
-{
-  base: '/ImplPlanViewer/',   // GitHub Pages subpath
-  build: {
-    outDir: 'dist',
-    assetsDir: 'assets',
-    sourcemap: false,
-    minify: 'terser',
-    
-    rollupOptions: {
-      output: {
-        manualChunks: {
-          'vue-vendor': ['vue', 'vue-router', 'pinia'],
-          'ui-vendor': ['vuetify'],
-          'd3-vendor': ['d3'],
-        }
-      }
-    },
-    
-    chunkSizeWarningLimit: 1000,
-  },
-  
-  optimizeDeps: {
-    include: ['vue', 'vuetify', 'd3'],
-  },
-}
-```
+The settings are in `plan-viewer/vite.config.ts`: base path `/ImplPlanViewer/` for GitHub Pages, a separate chunk for Vue, no source maps, and a copy of `index.html` as `404.html` for deep links.
 
 ### 12.2 Asset Handling
 
 **Manifest Files:**
-- Imported as static JSON modules
-- Bundled into `dist/assets/`
+- Imported as JSON modules
+- Bundled as one JavaScript file in `dist/assets/`, loaded when the app starts
 - Hashed filenames for cache busting
-- Preloaded in index.html
 
 **Images/Icons:**
-- SVG icons preferred (Material Design Icons)
-- Optimize with SVGO
-- Inline small icons (<10KB)
+- A few own SVG paths in `BaseIcon`, no icon library
 
 ### 12.3 GitHub Pages Deployment
 
@@ -1764,34 +1076,19 @@ Test data is invented and lives next to the tests:
 - Branch: Not applicable (Actions deploy)
 - Custom domain: Optional
 
-**Deploy Action:**
-```yaml
-- name: Upload artifact
-  uses: actions/upload-pages-artifact@v2
-  with:
-    path: ./plan-viewer/dist
-
-- name: Deploy to GitHub Pages
-  id: deployment
-  uses: actions/deploy-pages@v3
-```
+The upload and deploy steps are in `.github/workflows/build-and-deploy.yml`.
 
 ### 12.4 Performance Optimization
 
 **Code Splitting:**
 - Route-based lazy loading
-- Component lazy loading (detail view components)
-- Vendor chunking (Vue, Vuetify, D3 separate)
+- Vue in a chunk of its own, languages for syntax highlighting only when needed
 
 **Bundle Analysis:**
-- Run `vite-bundle-visualizer` on builds
-- Target: <500KB initial bundle
-- Target: <200KB per route chunk
+- `npm run build:analyze` in `plan-viewer/`
+- `npm run check:bundle` limits what every page loads, the limit is in `plan-viewer/scripts/check-bundle-size.mjs`
 
-**Caching Strategy:**
-- Manifest files: Cache with version key
-- Static assets: Aggressive caching (hashed filenames)
-- HTML: No cache (revalidate)
+GitHub Pages sets the cache headers, the project cannot change them.
 
 ### 12.5 CI/CD Pipeline Summary
 
@@ -1799,15 +1096,7 @@ Test data is invented and lives next to the tests:
 1. Repository dispatch from source repo
 2. Manual workflow dispatch
 3. Scheduled daily rebuild
-
-**Pipeline Steps:**
-1. Discover repositories (5-10 seconds)
-2. Fetch and parse plans (parallel, 1-2 minutes per 10 repos)
-3. Generate manifests (10-20 seconds)
-4. Build Vue app (1-2 minutes)
-5. Deploy to Pages (30 seconds)
-
-**Total Time:** 3-5 minutes for 10 repositories
+4. Push to `main` that changes the app or the pipeline
 
 **Caching:**
 - Node modules cache
@@ -1820,57 +1109,52 @@ Test data is invented and lives next to the tests:
 ### 13.1 Data Validation
 
 **Repository Level:**
-- Missing `implementation-plans/` directory → Skip repo, log warning
+- Missing `implementation-plans/` directory → Skip repo
 - Directory without plan files → Include repo with 0 plans, log warning
-- Invalid repository access → Skip, include in error report
+- Plans cannot be loaded → Publish the other repositories, name this one as not loaded
+- Approved private repository not accessible → Stop, the published site stays as it is
 
 **Plan Level:**
-- Missing frontmatter → Use defaults, log warning
-- Invalid type/priority → Use 'unknown', flag in UI
-- Malformed markdown → Best-effort parse, show errors in detail view
-- Missing required sections → Show placeholder in UI
-- Empty sections → Hide from UI
+- Missing or invalid type/priority → Use 'unknown', flag in UI
+- Malformed markdown → Best-effort parse, show warnings in detail view
+- Missing or empty sections → Show placeholder in UI, except for the optional notes
 
 ### 13.2 UI Error States
 
 **Repository Selector:**
 - No repositories found → Show message with setup instructions
-- All repositories failed to load → Error message with retry button
+- Repository failed to load → Marked as "not loaded"
 
 **Plan List:**
-- No plans in repository → Empty state with encouragement message
+- No plans in repository → Empty state with a message
 - All plans filtered out → "No results" with clear filters button
-- Load error → Error banner with reload option
+- Failed repositories and unreadable plan files → Named above the list
 
 **Plan Detail:**
 - Plan not found → 404 view with link to index
-- Parse error → Show raw markdown fallback
-- Scope map no nodes → Hide map, show message
+- Gaps in the plan → List of warnings
+- Text cannot be formatted → Shown as written, with reload option
+- Scope map without areas → Show message
 
 ### 13.3 Network Resilience
 
 **GitHub API:**
 - Rate limit handling with exponential backoff
-- Conditional requests with ETags: only together with a cache, see 12.5
+- No conditional requests with ETags as long as there is no cache, see 12.5
 - Timeout after 30 seconds
 - Retry failed requests (max 3 attempts)
 
 **Build Pipeline:**
 - Continue on repo fetch failure (don't fail entire build)
 - Aggregate errors in summary report
-- Always deploy (even with partial data), unless there are no plans at all
+- Deploy even if single repositories failed. Stop if discovery fails or there are no plans at all
 
 ### 13.4 Browser Compatibility
 
-**Minimum Support:**
-- Chrome 90+
-- Firefox 88+
-- Safari 14+
-- Edge 90+
+**Minimum Support:** the browsers of Vite's default target ([`baseline-widely-available`](https://vite.dev/config/build-options.html#build-target)), on desktops only
 
 **Fallbacks:**
-- No SVG support → Text-only scope areas
-- No localStorage → In-memory theme/filters
+- No localStorage → Theme and last repository are forgotten after the visit
 - No matchMedia → Default light theme
 
 ---
@@ -1880,7 +1164,6 @@ Test data is invented and lives next to the tests:
 ### 14.1 Advanced Features
 
 **Plan Analytics:**
-- Most viewed plans
 - Average completion rate per repository
 - Common scope areas across repos
 - Implementation velocity metrics
@@ -1903,13 +1186,11 @@ Test data is invented and lives next to the tests:
 ### 14.2 Technical Improvements
 
 **Performance:**
-- Virtual scrolling for large plan lists
+- Virtual scrolling, only if lists far beyond 500 plans appear (see DESIGN.md)
 - Service worker for offline support
 - Progressive web app (PWA)
 
 **Developer Experience:**
-- CLI for local development with mock data
-- Storybook for component library
 - Visual regression testing
 
 **Accessibility:**
@@ -1920,31 +1201,54 @@ Test data is invented and lives next to the tests:
 
 ---
 
-## 15. Open Questions & Decisions Needed
+## 15. Decisions
+
+"Decided" was decided on purpose. "As built" describes what the app does today without a separate decision; it can be changed when there is a reason.
 
 ### 15.1 Technical Decisions
 
-- [ ] Should we support YAML frontmatter in addition to blockquote format?
-- [ ] Max number of repositories to support (scaling limits)?
-- [ ] Should scope map be interactive (clickable to filter plans) or view-only?
-- [ ] Pre-render content for SEO (SSG) or client-side only?
-- [ ] Support for plan versioning/history?
+| Question | Answer | Status |
+|----------|--------|--------|
+| YAML frontmatter in addition to the blockquote format? | No, only the blockquote of `TEMPLATE.md` | As built |
+| Maximum number of repositories? | 256, the limit of GitHub for matrix jobs. Discovery by topic finds at most 1,000 repositories | As built |
+| Scope map as a graph? | No, a grouped list. An area opens its change and does not filter plans ([reasons](../DESIGN.md#scope-map)) | Decided 2026-12-25 |
+| Pre-render content (SSG)? | No, client-side only. A copy of `index.html` as `404.html` makes direct links work | As built |
+| Plan versions or history? | No, only the dates of the first and last commit | As built |
+| Which file names? | `001_name.md` and `1-implementation-plan-name.md` | Decided 2026-12-24 |
+| One parser or two? | One for pipeline and app, in `plan-viewer/src/utils/parsers/` | Decided 2026-12-24 |
+| Cache for the GitHub API? | Only when run time or the API limit requires it ([limits](../docs/deployment.md#github-api-limits)) | Decided 2026-12-24 |
+| Configuration file `.impl-plan-viewer.yml` in source repositories? | No, dropped for the MVP. Name, description and topics come from GitHub | Decided 2026-12-24 |
 
-### 15.2 UX Decisions
+### 15.2 Publication
 
-- [x] Default sort order for plan list: last update, newest first. Numbers repeat between repositories and many plans have none, and priorities do not show what is going on.
-- [ ] Should filters be OR or AND within same category?
-- [ ] Enable plan comparison view (side-by-side)?
-- [ ] Allow users to bookmark/favorite plans?
-- [ ] Show/hide completed plans toggle?
+| Question | Answer | Status |
+|----------|--------|--------|
+| Which private repositories appear on the public site? | Only [explicitly approved](../README.md#public-site-and-private-repositories) ones, for now `JuniMods/JuniMods` | Decided 2026-12-24 |
+| Are all sections published? | No. Objective, current state and notes are [left out by default](../README.md#free-text-of-plans) | Decided |
+| Can single plans be left out? | Yes, with a [secret](../README.md#exclude-single-plans) | Decided |
+| Analytics? | None. The app loads nothing from other hosts and does not track visits | Decided |
 
-### 15.3 Design Decisions
+### 15.3 UX Decisions
 
-- [ ] Use Material Design strictly or customize?
-- [ ] Icon set (MDI, Font Awesome, custom)?
-- [ ] Animation intensity (subtle vs. prominent)?
-- [ ] Mobile-first or desktop-first approach?
-- [ ] Support for custom repository branding (colors, logos)?
+| Question | Answer | Status |
+|----------|--------|--------|
+| Default order of the list? | Last update, newest first. Numbers repeat between repositories and many plans have none, and priorities do not show what is going on | Decided |
+| OR or AND within a filter category? | OR within a category, AND between categories. In the search, every word has to occur | As built |
+| Comparison of plans side by side? | No | As built |
+| Bookmarks or favorites? | No. Selection, search and filters are in the address, so the browser can save them | As built |
+| Hide completed plans? | No switch of its own. A maximum progress of 99 % does it, but also hides plans with unknown progress | As built |
+
+### 15.4 Design Decisions
+
+[DESIGN.md](../DESIGN.md#validity-and-decisions) contains these decisions with reasons.
+
+| Question | Answer | Status |
+|----------|--------|--------|
+| Material Design? | No. Own design, Vuetify is removed | Decided 2026-12-24 |
+| Mobile-first or desktop-first? | Desktop only, from 1024px width | Decided 2026-12-24 |
+| Icon set? | None, a few own SVG icons | Decided |
+| Animations? | Subtle ones only | As built |
+| Own branding per repository? | No, dropped together with `.impl-plan-viewer.yml` | Decided 2026-12-24 |
 
 ---
 
@@ -1971,31 +1275,5 @@ Test data is invented and lives next to the tests:
 - [ ] Test coverage >80%
 - [ ] Zero TypeScript errors
 - [ ] Zero ESLint errors
-- [ ] Bundle size <500KB (initial)
+- [ ] Bundle size within the limit of `npm run check:bundle`
 - [ ] Build time <5 minutes (50 repos)
-
----
-
-## Conclusion
-
-This specification provides a comprehensive blueprint for implementing the Implementation Plan Viewer. Each section can be tackled independently while maintaining consistency with the overall architecture. The modular design allows for incremental development and testing at each phase.
-
-**Next Steps:**
-1. Review and approve this specification
-2. Set up project scaffolding (Vite, Vue, TypeScript)
-3. Implement Phase 1: GitHub Actions pipeline
-4. Develop Phase 2: Core Vue application structure
-5. Build Phase 3: Component library
-6. Integrate Phase 4: D3 visualizations
-7. Polish Phase 5: Theming and UX refinements
-8. Test Phase 6: Comprehensive testing
-9. Deploy and monitor
-
-**Estimated Timeline:**
-- Phase 1: 1 week
-- Phase 2: 1 week
-- Phase 3: 2 weeks
-- Phase 4: 1 week
-- Phase 5: 1 week
-- Phase 6: 1 week
-- **Total: 7 weeks** (with buffer for iterations and refinements)
