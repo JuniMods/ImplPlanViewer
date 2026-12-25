@@ -976,80 +976,27 @@ Colors, fonts, spacing and shadows are defined in [DESIGN.md](../DESIGN.md) and 
 
 ## 11. Testing Strategy
 
-### 11.1 Unit Tests
+The commands are in the README under [Validate locally](../README.md#4-validate-locally). Every pull request runs the same ones.
 
-**Parser Tests (`tests/unit/parsers/`):**
-- Frontmatter extraction with various formats
-- Section extraction with edge cases
-- Checkbox parsing with different syntaxes
-- Scope area extraction
-- Change type detection
+### 11.1 Levels
 
-**Store Tests (`tests/unit/stores/`):**
-- Repository selection and filtering
-- Plan loading and retrieval
-- Filter application logic
-- Theme persistence
-- State mutations
+| Level | What it checks | Where |
+|-------|----------------|-------|
+| Pipeline | Scripts from discovery to the validated manifests, and rules for the workflows | `tests/scripts/` |
+| Units | Parsers, stores, router, utilities and the output of single components | `plan-viewer/tests/`, with Vitest |
+| Integration | Navigation, the plan list, and plans on their way through the pipeline to the rendered page | `plan-viewer/tests/`, with Vitest |
+| Operation | Clicks, keyboard and focus in a simulated browser (jsdom) | `plan-viewer/tests/`, with Vitest |
+| Finished build | Pages with invented plans in a real browser | `plan-viewer/tests/`, with Playwright |
 
-**Utility Tests (`tests/unit/utils/`):**
-- Date formatting
-- Text truncation
-- Badge color assignment
-- Validation functions
+A test belongs to the lowest level that can notice the fault.
 
-### 11.2 Component Tests
+### 11.2 Test Data
 
-**Plan Component Tests (`tests/component/plan/`):**
-- PlanCard renders correctly
-- PlanCard handles missing data
-- PlanFilters updates filters
-- PlanSearch debounces input
+Test data is invented and lives next to the tests, in `plan-viewer/tests/support/` and `tests/scripts/support/`. Never copy plans or names from private repositories, because this repository is public.
 
-**Detail Component Tests (`tests/component/detail/`):**
-- PhaseTimeline calculates progress
-- ScopeImpactMap groups areas
-- SuccessCriteria renders checkboxes
-- AIIntentCard expands/collapses
+### 11.3 Coverage
 
-**Repository Tests (`tests/component/repository/`):**
-- RepositorySelector shows repos
-- RepositorySelector filters by search
-- RepositoryCard displays metadata
-
-### 11.3 Integration Tests
-
-**Navigation Tests:**
-- Routing between views
-- URL persistence
-- Back/forward navigation
-- Deep linking to plans
-
-**Filter Tests:**
-- Multiple filter combinations
-- URL sync with filters
-- Clear filters resets state
-
-**Theme Tests:**
-- Theme toggle cycles modes
-- System preference updates
-- Theme persists across reloads
-
-### 11.4 Test Data
-
-Test data is invented and lives next to the tests:
-
-- `plan-viewer/tests/support/createPlan.ts` - valid plan with overrides for stores and components
-- `tests/scripts/support/plans.js` - complete Markdown plan for the pipeline tests
-- `plan-viewer/tests/integration/pipelineContract.test.ts` - Markdown plans on their way through the scripts to the rendered page
-
-### 11.5 Coverage Goals
-
-- Overall: 80%
-- Parsers: 90% (critical path)
-- Stores: 85%
-- Components: 75%
-- Utilities: 90%
+The lower limits for the app are in `plan-viewer/vitest.config.ts`, so this document does not repeat them. They show new code without any test, not whether the tests notice faults.
 
 ---
 
@@ -1203,7 +1150,7 @@ GitHub Pages sets the cache headers, the project cannot change them.
 
 ## 15. Decisions
 
-"Decided" was decided on purpose. "As built" describes what the app does today without a separate decision; it can be changed when there is a reason.
+"Decided" was decided by the owner of the project. "As built" was chosen during implementation and never confirmed separately; it can be changed when there is a reason.
 
 ### 15.1 Technical Decisions
 
@@ -1211,7 +1158,8 @@ GitHub Pages sets the cache headers, the project cannot change them.
 |----------|--------|--------|
 | YAML frontmatter in addition to the blockquote format? | No, only the blockquote of `TEMPLATE.md` | As built |
 | Maximum number of repositories? | 256, the limit of GitHub for matrix jobs. Discovery by topic finds at most 1,000 repositories | As built |
-| Scope map as a graph? | No, a grouped list. An area opens its change and does not filter plans ([reasons](../DESIGN.md#scope-map)) | Decided 2026-12-25 |
+| Scope map as a graph? | No, a grouped list ([reasons](../DESIGN.md#scope-map)) | Decided 2026-12-25 |
+| Does an area of the scope map filter plans? | No, it opens its change | As built |
 | Pre-render content (SSG)? | No, client-side only. A copy of `index.html` as `404.html` makes direct links work | As built |
 | Plan versions or history? | No, only the dates of the first and last commit | As built |
 | Which file names? | `001_name.md` and `1-implementation-plan-name.md` | Decided 2026-12-24 |
@@ -1226,13 +1174,13 @@ GitHub Pages sets the cache headers, the project cannot change them.
 | Which private repositories appear on the public site? | Only [explicitly approved](../README.md#public-site-and-private-repositories) ones, for now `JuniMods/JuniMods` | Decided 2026-12-24 |
 | Are all sections published? | No. Objective, current state and notes are [left out by default](../README.md#free-text-of-plans) | Decided |
 | Can single plans be left out? | Yes, with a [secret](../README.md#exclude-single-plans) | Decided |
-| Analytics? | None. The app loads nothing from other hosts and does not track visits | Decided |
+| Analytics? | None. The app loads nothing from other hosts and does not track visits | As built |
 
 ### 15.3 UX Decisions
 
 | Question | Answer | Status |
 |----------|--------|--------|
-| Default order of the list? | Last update, newest first. Numbers repeat between repositories and many plans have none, and priorities do not show what is going on | Decided |
+| Default order of the list? | Last update, newest first. Numbers repeat between repositories and many plans have none, and priorities do not show what is going on | As built |
 | OR or AND within a filter category? | OR within a category, AND between categories. In the search, every word has to occur | As built |
 | Comparison of plans side by side? | No | As built |
 | Bookmarks or favorites? | No. Selection, search and filters are in the address, so the browser can save them | As built |
@@ -1244,9 +1192,10 @@ GitHub Pages sets the cache headers, the project cannot change them.
 
 | Question | Answer | Status |
 |----------|--------|--------|
-| Material Design? | No. Own design, Vuetify is removed | Decided 2026-12-24 |
+| Vuetify with Material Design? | No, Vuetify is removed | Decided 2026-12-24 |
+| Which colors and fonts instead? | The palette, Inter and JetBrains Mono from `DESIGN.md` | As built |
 | Mobile-first or desktop-first? | Desktop only, from 1024px width | Decided 2026-12-24 |
-| Icon set? | None, a few own SVG icons | Decided |
+| Icon set? | None, a few own SVG icons | As built |
 | Animations? | Subtle ones only | As built |
 | Own branding per repository? | No, dropped together with `.impl-plan-viewer.yml` | Decided 2026-12-24 |
 
@@ -1272,7 +1221,7 @@ GitHub Pages sets the cache headers, the project cannot change them.
 
 ### 16.3 Code Quality Metrics
 
-- [ ] Test coverage >80%
+- [ ] Test coverage within the limits of `plan-viewer/vitest.config.ts`
 - [ ] Zero TypeScript errors
 - [ ] Zero ESLint errors
 - [ ] Bundle size within the limit of `npm run check:bundle`

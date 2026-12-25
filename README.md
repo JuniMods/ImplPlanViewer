@@ -289,7 +289,7 @@ These steps set up the viewer itself, here in the `JuniMods` organization. Then 
 > ⚠️ **The GitHub Pages site is public, and so are this repository's workflow logs and artifacts.** Everything in the plans of an approved private repository, plus its name, description and topics, can be read by anyone. Only the [free text](#free-text-of-plans) is left out by default.
 
 - Private repositories are skipped by default, even if the token can read them. A repository whose visibility is unknown is treated as private.
-- Approve a private repository by listing it as `owner/name` in the variable `IMPLPLAN_ALLOW_PRIVATE_REPOS` (comma-separated). Without the variable, the workflow default `JuniMods/JuniMods` applies.
+- Approve a private repository by listing it as `owner/name` in the variable `IMPLPLAN_ALLOW_PRIVATE_REPOS` (comma-separated). Do this only after the [steps before it](#-connect-a-source-repository), because the next run publishes its plans. Without the variable, the workflow default `JuniMods/JuniMods` applies.
 - The variable replaces the default, so keep `JuniMods/JuniMods` in the list if it should stay on the site.
 - To take an approved repository off the site, remove it from the list or add it to `IMPLPLAN_EXCLUDE_REPOS`, then rebuild.
 - Do not put other private repositories into any of these variables: their values appear in the public workflow logs, and unapproved repositories are skipped anyway.
@@ -385,7 +385,9 @@ Note the expiry date of both tokens in a calendar. An expired token is easy to m
 
 The repository must belong to the organization in `IMPLPLAN_ORG`. Below, `acme/garden` is an example for the source repository.
 
-**1. Add the plans.** In the source repository, with this repository next to it:
+Follow the steps in this order. The plans appear on the public site with the first run of **Build and Deploy** that finds and may read them, and runs also start on their own, at least once a day. So decide what may be published first and release the repository last.
+
+**1. Write the plans, but do not push them yet.** In the source repository, with this repository next to it:
 
 ```bash
 mkdir -p implementation-plans .github/workflows
@@ -395,20 +397,24 @@ cp ../ImplPlanViewer/notify-plan-viewer.yml .github/workflows/ # Only for step 4
 
 Write each plan with the structure that `TEMPLATE.md` shows below its first line `---`. The files go directly into `implementation-plans/`, for example `001_add_auth.md` or `1-implementation-plan-add-auth.md` (see [Naming Convention](#naming-convention)). Subfolders and `TEMPLATE.md` itself are not read.
 
-**2. Make sure that discovery finds it.** This depends on the [variables](#2-add-repository-variables-non-reserved-names) of ImplPlanViewer:
+**2. Decide what may be published.** Read [Public site and private repositories](#public-site-and-private-repositories), then in ImplPlanViewer:
 
-- `IMPLPLAN_DISCOVERY_MODE=org` (default): nothing to do.
-- `IMPLPLAN_DISCOVERY_MODE=topic`: add the topic `impl-plan-viewer` to the source repository. `IMPLPLAN_INCLUDE_REPOS` does not replace it.
-- If `IMPLPLAN_INCLUDE_REPOS` is set, add the repository there. The list only limits what discovery finds.
+1. Go through all plans of the repository. Add those that must not appear on the site to the secret `IMPLPLAN_EXCLUDE_PLANS`, see [Exclude single plans](#exclude-single-plans). Keep the entries that are already needed: GitHub does not show the old value, and the new one replaces it.
+2. Check the variable `IMPLPLAN_PUBLISH_FREE_TEXT`. It applies to all repositories: with `true`, the [free text](#free-text-of-plans) of the new plans is published too, with any other value or none it is left out.
 
-**3. Only if it is private: approve it.** Its plans become public, so read [Public site and private repositories](#public-site-and-private-repositories) first.
+**3. Release the repository.** Which of these steps apply depends on the repository and the [variables](#2-add-repository-variables-non-reserved-names) of ImplPlanViewer:
 
-1. Add the repository to the **Repository access** of `GH_PAT`.
-2. Then add it to `IMPLPLAN_ALLOW_PRIVATE_REPOS`, for example `acme/kitchen,acme/garden`. In the opposite order, every run fails until the token can read it.
+1. Only if the repository is private: add it to the **Repository access** of [`GH_PAT`](#3-create-the-tokens). This does not publish anything yet.
+2. Push the plans to the default branch. **For a public repository, this publishes them**, unless step 4 or 5 of this list applies.
+3. Only if it is private: add it to `IMPLPLAN_ALLOW_PRIVATE_REPOS`, for example `acme/kitchen,acme/garden`. **This publishes the plans**, unless step 4 or 5 of this list applies. If `GH_PAT` cannot read the repository yet, every run fails.
+4. Only if `IMPLPLAN_INCLUDE_REPOS` is set: add the repository there. The list only limits what discovery finds. A private repository that is not approved yet makes every run fail.
+5. Only with `IMPLPLAN_DISCOVERY_MODE=topic`: add the topic from `IMPLPLAN_TOPIC` (`impl-plan-viewer`) to the source repository. `IMPLPLAN_INCLUDE_REPOS` does not replace it.
+
+> ⚠️ **From now on, new plans are published on their own** as soon as they are on the default branch and the next run starts. If a new plan must not appear, add its number to `IMPLPLAN_EXCLUDE_PLANS` **before** you push it.
 
 **4. Optional: update the site right after a change.** Without this step, the daily run picks up changes.
 
-1. Commit `.github/workflows/notify-plan-viewer.yml` from step 1 to the default branch, whatever its name. If you use your own copy of the viewer, change the repository in the URL at its end.
+1. Commit `.github/workflows/notify-plan-viewer.yml` from step 1 to the default branch, whatever its name. If you use your own copy of the viewer, change the repository in the URL.
 2. Add the Actions secret [`PLAN_VIEWER_TOKEN`](#3-create-the-tokens) to the source repository.
 
 The workflow runs when files in `implementation-plans/` change on the default branch, once a week, and by hand. It fails if GitHub rejects the event.
@@ -416,7 +422,7 @@ The workflow runs when files in `implementation-plans/` change on the default br
 **5. Check the result.**
 
 1. Run **Actions → Notify ImplPlanViewer → Run workflow** in the source repository. If it fails because GitHub answers with 401, 403 or 404, the token is missing, has expired or lacks access. Without step 4, run **Build and Deploy** in ImplPlanViewer instead.
-2. Open the new run of **Build and Deploy** in ImplPlanViewer. Its summary has a row for the repository, in which **Files found** and **Plans published** should be the same. Below the table, it names the plans with errors and warnings. If the row is missing, go back to steps 2 and 3.
+2. Open the new run of **Build and Deploy** in ImplPlanViewer. Its summary has a row for the repository, in which **Files found** and **Plans published** should be the same. Below the table, it names the plans with errors and warnings. If the row is missing, go back to step 3.
 3. Open the site and select the repository.
 
 There is no configuration file in the source repository. `.impl-plan-viewer.yml` from the first design (display name, icon, category) was dropped for the MVP and is not read. Name, description and topics come from GitHub.
