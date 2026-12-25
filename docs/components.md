@@ -98,20 +98,26 @@ This document lists every Vue component in `plan-viewer/src/components`, includi
 
 ### `plan/PlanFilters.vue`
 - **Props:** none
-- **Emits:**
-  - `update:filters(filters: FilterState)`
-- **Usage:**
+- **Emits:** none
+- **Usage:** Reads and changes the filters in the address, see `usePlanList`
   ```vue
-  <PlanFilters @update:filters="onFiltersChanged" />
+  <PlanFilters />
+  ```
+
+### `plan/PlanSort.vue`
+- **Props:** none
+- **Emits:** none
+- **Usage:** Reads and changes the order in the address, see `usePlanList`
+  ```vue
+  <PlanSort />
   ```
 
 ### `plan/PlanSearch.vue`
 - **Props:** none
-- **Emits:**
-  - `update:query(query: string)`
-- **Usage:**
+- **Emits:** none
+- **Usage:** Changes the search in the address, next to a list while typing, on other pages with Enter, see `useSearch`
   ```vue
-  <PlanSearch @update:query="onQueryChanged" />
+  <PlanSearch />
   ```
 
 ### `plan/HighlightedText.vue`
@@ -141,16 +147,14 @@ This document lists every Vue component in `plan-viewer/src/components`, includi
 ### `repository/RepositorySelector.vue`
 - **Props:**
   - `repositories: Repository[]`
-  - `modelValue: string`
-  - `disabled?: boolean` (default: `false`)
+  - `selected: Repository | null`, `null` stands for all repositories
 - **Emits:**
-  - `update:modelValue(value: string)`
-  - `select(value: string)`
+  - `select(repository: Repository | null)`
 - **Usage:**
   ```vue
   <RepositorySelector
-    v-model="selectedRepository"
     :repositories="repositories"
+    :selected="repository"
     @select="selectRepository"
   />
   ```
@@ -350,4 +354,15 @@ Every button, card and text field uses these components. Colors and sizes come f
 - **Usage:**
   ```vue
   <BaseInput id="search" v-model="query" type="search" placeholder="Search plans" />
+  ```
+
+### `ui/BaseSelect.vue`
+- **Props:**
+  - `modelValue: T`, other attributes go to the `<select>`
+  - `options: readonly { value: T; label: string }[]`, `T` is a string type
+- **Emits:**
+  - `update:modelValue(value: T)`
+- **Usage:**
+  ```vue
+  <BaseSelect id="sort" v-model="sort" :options="options" />
   ```

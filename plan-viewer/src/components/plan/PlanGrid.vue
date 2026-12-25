@@ -39,7 +39,7 @@ const onClearFilters = (): void => {
 <template>
   <section class="plan-grid" data-testid="plan-grid">
     <ul v-if="hasPlans" class="plan-grid__list" role="list">
-      <li v-for="plan in plans" :key="plan.id" class="plan-grid__item">
+      <li v-for="plan in plans" :key="`${plan.repository} ${plan.id}`" class="plan-grid__item">
         <PlanCard :plan="plan" :to="getPlanLink(plan)" :compact="compact" :highlight="highlight" />
       </li>
     </ul>

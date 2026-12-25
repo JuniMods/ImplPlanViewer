@@ -30,9 +30,11 @@ const createKeyboardTargetMock = (): KeyboardTargetMock => {
         shiftKey: event.shiftKey ?? false,
         defaultPrevented: false,
         target: event.target ?? null,
-        preventDefault: vi.fn(function thisDefaultPrevented() {
-          keyboardEvent.defaultPrevented = true
-        }),
+        preventDefault:
+          event.preventDefault ??
+          vi.fn(function thisDefaultPrevented() {
+            keyboardEvent.defaultPrevented = true
+          }),
       } as unknown as KeyboardEvent
 
       listeners.forEach((listener) => listener(keyboardEvent))
@@ -144,6 +146,22 @@ describe('useKeyboard composable', () => {
 
     scope.stop()
     vi.unstubAllGlobals()
+  })
+
+  it('leaves keys without a handler to the browser and other listeners', () => {
+    const keyboardTarget = createKeyboardTargetMock()
+    const preventDefault = vi.fn()
+    const scope = effectScope()
+    scope.run(() => useKeyboard({ keyboardTarget, onBackToIndex: () => undefined }))
+
+    for (const key of ['/', 'ArrowLeft', 'ArrowRight', 'a']) {
+      keyboardTarget.dispatch({ key, preventDefault })
+    }
+    expect(preventDefault).not.toHaveBeenCalled()
+
+    keyboardTarget.dispatch({ key: 'Escape', preventDefault })
+    expect(preventDefault).toHaveBeenCalledTimes(1)
+    scope.stop()
   })
 
   it('removes listeners on cleanup', () => {

@@ -63,7 +63,9 @@ const typeColorClass = computed(() => `plan-card--${getTypeBadgeStyle(props.plan
     data-testid="plan-card"
   >
     <header class="plan-card__header">
-      <p class="plan-card__number">{{ formatPlanNumber(plan) }}</p>
+      <p class="plan-card__number">
+        <HighlightedText :text="formatPlanNumber(plan)" :query="highlight" />
+      </p>
       <PlanBadge kind="type" :value="plan.type" :highlight="highlight" />
     </header>
 
@@ -224,18 +226,19 @@ const typeColorClass = computed(() => `plan-card--${getTypeBadgeStyle(props.plan
 .plan-card__date {
   font-size: var(--text-caption);
   line-height: var(--line-height-caption);
-  color: var(--color-text-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
+/* Never cut off: numbers repeat between repositories, and only the end of the name may differ. */
 .plan-card__repository {
-  max-width: 65%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-medium);
 }
 
 .plan-card__date {
   flex-shrink: 0;
+  color: var(--color-text-muted);
 }
 
 .plan-card--plan-feature {

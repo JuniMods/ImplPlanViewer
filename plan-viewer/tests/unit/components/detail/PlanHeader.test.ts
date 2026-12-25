@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import PlanHeader from '../../../../src/components/detail/PlanHeader.vue'
+import { useRepositoriesStore } from '../../../../src/stores'
 import { PlanType, Priority, type PlanMetadata, type Repository } from '../../../../src/types'
 import { createPlan } from '../../../support/createPlan'
 import { BASE_PATH, renderWithRouter } from '../../../support/renderWithRouter'
@@ -20,8 +21,16 @@ const repository: Repository = {
   updatedAt: '2026-01-01T00:00:00.000Z',
 }
 
-const renderHeader = async (plan: PlanMetadata): Promise<string> =>
-  (await renderWithRouter(PlanHeader, { props: { plan, repository } })).html
+const renderHeader = async (plan: PlanMetadata, path = '/'): Promise<string> =>
+  (
+    await renderWithRouter(PlanHeader, {
+      path,
+      props: { plan, repository },
+      seed: () => {
+        useRepositoriesStore().all = [repository]
+      },
+    })
+  ).html
 
 describe('PlanHeader', () => {
   it('renders breadcrumb, title, badge row, and source links', async () => {
@@ -50,12 +59,17 @@ describe('PlanHeader', () => {
     expect(html).toContain('implementation-plans/055_plan_header.md')
   })
 
-  it('shows a plan without a number and links back to its repository', async () => {
+  it('shows a plan without a number', async () => {
     const html = await renderHeader(createPlan({ number: 0 }))
 
     expect(html).toContain('#---')
     expect(html).toContain('data-testid="plan-header-copy"')
-    expect(html).toContain(`href="${BASE_PATH}JuniMods/ImplPlanViewer"`)
+  })
+
+  it('links back to the list with its filters', async () => {
+    const html = await renderHeader(createPlan(), '/JuniMods/ImplPlanViewer?type=feature')
+
+    expect(html).toContain(`href="${BASE_PATH}JuniMods/ImplPlanViewer?type=feature"`)
   })
 
   it('uses only http(s) source links from the manifest', async () => {

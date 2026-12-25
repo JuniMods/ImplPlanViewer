@@ -63,6 +63,7 @@ ImplPlanViewer/
 │   │   │   │   ├── PlanGrid.vue
 │   │   │   │   ├── PlanFilters.vue
 │   │   │   │   ├── PlanSearch.vue
+│   │   │   │   ├── PlanSort.vue
 │   │   │   │   └── PlanBadge.vue
 │   │   │   │
 │   │   │   └── detail/
@@ -80,14 +81,15 @@ ImplPlanViewer/
 │   │   ├── composables/                 # Vue 3 composition functions
 │   │   │   ├── useTheme.ts
 │   │   │   ├── useKeyboard.ts
-│   │   │   ├── useFilter.ts
+│   │   │   ├── usePlanList.ts
+│   │   │   ├── useDraft.ts
 │   │   │   ├── useSearch.ts
 │   │   │   └── useMarkdown.ts
 │   │   │
 │   │   ├── stores/                      # Pinia stores
 │   │   │   ├── repositories.ts
 │   │   │   ├── plans.ts
-│   │   │   ├── filters.ts
+│   │   │   ├── planList.ts
 │   │   │   └── theme.ts
 │   │   │
 │   │   ├── types/                       # TypeScript types
@@ -632,33 +634,22 @@ const breakpoints = {
 - Repository selector updates route and filters
 
 **State:**
-- Reads: `repositoryStore.current`, `themeStore.mode`
-- Writes: `repositoryStore.selectRepository()`
+- Reads: `usePlanList()`, `themeStore.mode`
 
 #### RepositorySelector.vue
 
 **Purpose:** Dropdown for switching repositories
 
-**Props:** None
+**Props:**
+- `repositories: Repository[]`
+- `selected: Repository | null` - `null` stands for all repositories
 
 **Emits:**
-- `change(repositoryId: string)` - Repository changed
+- `select(repository: Repository | null)`
 
 **Structure:**
-- Autocomplete dropdown (Vuetify `v-autocomplete`)
-- Repository items show: name, plan count badge, private icon
-- Search/filter repositories by name
-- Current selection highlighted
-
-**Features:**
-- Keyboard navigation (arrow keys, enter)
-- Shows loading state while switching
-- Persists selection to URL query param
-- Group by organization (if multi-org)
-
-**State:**
-- Reads: `repositoryStore.all`, `repositoryStore.current`
-- Writes: `repositoryStore.selectRepository()`
+- Native select with "All repositories" first
+- Each repository with full name, plan count and whether it is private
 
 #### ThemeToggle.vue
 
@@ -727,13 +718,10 @@ const breakpoints = {
 
 **Props:** None
 
-**Emits:**
-- `update:filters` - Filters changed
-
 **Structure:**
 - Type chips (feature, bug, refactor, etc.)
 - Priority chips (critical, high, medium, low)
-- Scope autocomplete (extracted from all plans)
+- Scope autocomplete (single scopes of the shown plans)
 - Completion range slider (0-100%)
 - Clear filters button
 
@@ -742,20 +730,26 @@ const breakpoints = {
 - AND logic between categories
 - Updates URL query params
 - Shows active filter count badge
-- Persists to session storage
 
 **State:**
-- Reads: `filterStore.types`, `filterStore.priorities`, etc.
-- Writes: `filterStore.setFilters()`
+- `usePlanList()`
+
+#### PlanSort.vue
+
+**Purpose:** Order of the plan list
+
+**Structure:**
+- Select with last update, number, priority and progress, each in both directions
+
+**Behavior:**
+- Updates URL query param `sort`
+- Unknown values come last in both directions. Equal values: repository, number, title
 
 #### PlanSearch.vue
 
 **Purpose:** Full-text search across plans
 
 **Props:** None
-
-**Emits:**
-- `update:query` - Search query changed
 
 **Structure:**
 - Search input with icon
@@ -766,14 +760,13 @@ const breakpoints = {
 
 **Behavior:**
 - Focuses on `/` keypress
-- Searches: title, objective, scope, change areas
-- Case-insensitive
+- Searches title, number, type, priority, scope and all published texts
+- Case-insensitive, every word has to occur
 - Highlights matches in results
-- Updates URL query param
+- Updates URL query param. On the page of a plan only on `Enter`, which leads to the list
 
 **State:**
-- Reads: `searchStore.query`
-- Writes: `searchStore.setQuery()`
+- `useSearch()`
 
 ### 5.3 Plan Detail Components
 
@@ -1059,7 +1052,6 @@ Success Criteria (4/7 complete) [========>   ] 57%
 ```typescript
 {
   all: Repository[];              // All discovered repos
-  current: Repository | null;     // Selected repo
   loading: boolean;
   error: string | null;
 }
@@ -1068,7 +1060,6 @@ Success Criteria (4/7 complete) [========>   ] 57%
 **Getters:**
 ```typescript
 {
-  currentId: (state) => state.current?.id,
   repoById: (state) => (id: string) => Repository | undefined,
   sortedByPlanCount: (state) => Repository[],
   privateRepos: (state) => Repository[],
@@ -1080,9 +1071,6 @@ Success Criteria (4/7 complete) [========>   ] 57%
 ```typescript
 {
   loadRepositories(manifest: RepositoriesManifest),
-  selectRepository(id: string),
-  selectRepositoryByName(fullName: string),
-  clearSelection(),
 }
 ```
 
@@ -1120,42 +1108,18 @@ Success Criteria (4/7 complete) [========>   ] 57%
 }
 ```
 
-#### filterStore.ts
+#### planListStore.ts
 
 **State:**
 ```typescript
 {
-  types: PlanType[];                  // Selected types
-  priorities: PlanPriority[];         // Selected priorities
-  scopes: string[];                   // Selected scope tags
-  completionMin: number;              // 0-100
-  completionMax: number;              // 0-100
-  searchQuery: string;
+  repository: Repository | null;      // null: all repositories
+  query: LocationQuery;               // Query of the list
 }
 ```
 
-**Getters:**
-```typescript
-{
-  hasActiveFilters: (state) => boolean,
-  activeFilterCount: (state) => number,
-  filterFunction: (state) => (plan: PlanMetadata) => boolean,
-}
-```
-
-**Actions:**
-```typescript
-{
-  setTypes(types: PlanType[]),
-  setPriorities(priorities: PlanPriority[]),
-  setScopes(scopes: string[]),
-  setCompletionRange(min: number, max: number),
-  setSearchQuery(query: string),
-  clearFilters(),
-  applyFromUrlQuery(query: URLSearchParams),
-  toUrlQuery(): URLSearchParams,
-}
-```
+Filters, search and order are read from `query`. Only the router writes this store, whenever the
+address changes. Components change the address with `usePlanList()`.
 
 #### themeStore.ts
 
@@ -1190,14 +1154,18 @@ Success Criteria (4/7 complete) [========>   ] 57%
 
 **LocalStorage Keys:**
 - `impl-viewer-theme`: Theme mode
-- `impl-viewer-filters`: Active filters (JSON)
-- `impl-viewer-last-repo`: Last selected repository
+- `impl-viewer-last-repo`: Repository selected last. Only used if the address is just `/`
+
+**SessionStorage Keys:**
+- `impl-viewer-last-list`: Address of the last plan list, for the way back after a reload on the page of a plan
 
 **URL State:**
-- Repository: `/:repoId` (route param)
-- Plan: `/:repoId/:planId` (route param)
-- Filters: `?type=feature&priority=high` (query params)
-- Search: `?q=authentication` (query param)
+- All repositories: `/?repo=all`
+- Repository: `/:owner/:repo`
+- Plan: `/:owner/:repo/:number`
+- Filters: `?type=feature&priority=high&scope=api&completionMin=20&completionMax=80`
+- Search: `?q=authentication`
+- Order: `?sort=priority-desc`
 
 ---
 
@@ -1964,7 +1932,7 @@ Test data is invented and lives next to the tests:
 
 ### 15.2 UX Decisions
 
-- [ ] Default sort order for plan list (number, date, or priority)?
+- [x] Default sort order for plan list: last update, newest first. Numbers repeat between repositories and many plans have none, and priorities do not show what is going on.
 - [ ] Should filters be OR or AND within same category?
 - [ ] Enable plan comparison view (side-by-side)?
 - [ ] Allow users to bookmark/favorite plans?

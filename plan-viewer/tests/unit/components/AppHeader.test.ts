@@ -41,8 +41,9 @@ const repositoriesManifest: RepositoriesManifest = {
   ],
 }
 
-const renderHeader = async (loadRepositories = true): Promise<string> => {
+const renderHeader = async (loadRepositories = true, path = '/'): Promise<string> => {
   const { html } = await renderWithRouter(AppHeader, {
+    path,
     seed: () => {
       if (loadRepositories) {
         useRepositoriesStore().loadRepositories(repositoriesManifest)
@@ -82,16 +83,31 @@ describe('AppHeader', () => {
     expect(brand).not.toContain('aria-label')
   })
 
-  it('links to the overview and the current repository below the base path', async () => {
+  it('links to the overview and the current list below the base path', async () => {
     const html = await renderHeader()
     const hrefs = [...html.matchAll(/<a [^>]*?href="([^"]*)"/gu)].map((match) => match[1])
 
-    expect(hrefs.slice(0, 3)).toEqual([BASE_PATH, BASE_PATH, `${BASE_PATH}JuniMods/Alpha`])
+    expect(hrefs.slice(0, 3)).toEqual([BASE_PATH, BASE_PATH, `${BASE_PATH}?repo=all`])
+
+    const filtered = await renderHeader(true, '/junimods/beta?type=feature&q=shed')
+    expect(filtered).toContain(`href="${BASE_PATH}JuniMods/Beta?type=feature&amp;q=shed"`)
   })
 
-  it('links "Plans" to the overview when no repository is selected', async () => {
-    const html = await renderHeader(false)
+  it.each([
+    ['/?repo=all', ['Plans']],
+    ['/JuniMods/Beta?type=feature', ['Plans']],
+    ['/404', []],
+  ])('marks at most one link as the current page: %s', async (path, expected) => {
+    const html = await renderHeader(true, path)
+    const current = [...html.matchAll(/<a [^>]*aria-current="page"[^>]*>(.*?)<\/a>/gu)]
 
-    expect(html).toMatch(/<a [^>]*href="\/ImplPlanViewer\/"[^>]*>(?:<!--\[-->)?Plans\b/u)
+    expect(current.map(([, text]) => text?.replace(/<[^>]*>/gu, '').trim())).toEqual(expected)
+  })
+
+  it('shows repository and search of the address', async () => {
+    const html = await renderHeader(true, '/?repo=beta&q=shed')
+
+    expect(html).toMatch(/<option value="JuniMods\/Beta"[^>]* selected/u)
+    expect(html).toMatch(/<input [^>]*value="shed"/u)
   })
 })

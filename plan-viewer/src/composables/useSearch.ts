@@ -1,126 +1,28 @@
-import { storeToRefs } from 'pinia'
-import {
-  computed,
-  getCurrentScope,
-  onScopeDispose,
-  ref,
-  watch,
-  type Ref,
-  type WatchStopHandle,
-} from 'vue'
+import { useDraft, type UseDraftResult } from './useDraft'
+import { usePlanList } from './usePlanList'
 
-import { useFiltersStore } from '../stores'
-
-export interface UseSearchOptions {
-  debounceMs?: number
+export interface UseSearchResult extends UseDraftResult<string> {
+  clear: () => void
 }
 
-export interface UseSearchResult {
-  query: Ref<string>
-  searchQuery: Ref<string>
-  isDebouncing: Readonly<Ref<boolean>>
-  setQuery: (query: string) => void
-  clearQuery: () => void
-  flush: () => void
-  cleanup: () => void
-}
+/** Text of the search field. Next to a list it searches while typing, elsewhere on Enter. */
+export const useSearch = (): UseSearchResult => {
+  const { options, clearCount, isShown, update } = usePlanList()
 
-export const useSearch = (options: UseSearchOptions = {}): UseSearchResult => {
-  const filtersStore = useFiltersStore()
-  const { searchQuery } = storeToRefs(filtersStore)
+  const search = useDraft({
+    source: () => options.value.searchQuery,
+    apply: (searchQuery) => void update({ searchQuery }),
+    isApplied: (draft, searchQuery) => draft.trim() === searchQuery,
+    isLive: isShown,
+    resetOn: () => clearCount.value,
+  })
 
-  const debounceMs = Math.max(0, options.debounceMs ?? 300)
-  const query = ref(searchQuery.value)
-  const isDebouncing = ref(false)
-  let pendingQuery: string | null = null
-  let debounceHandle: ReturnType<typeof setTimeout> | null = null
-  const stopHandles: WatchStopHandle[] = []
-
-  const clearDebounce = (): void => {
-    if (debounceHandle !== null) {
-      clearTimeout(debounceHandle)
-      debounceHandle = null
+  const clear = (): void => {
+    search.setDraft('')
+    if (isShown.value) {
+      search.flush()
     }
-
-    pendingQuery = null
-    isDebouncing.value = false
   }
 
-  const applyQuery = (nextQuery: string): void => {
-    clearDebounce()
-    filtersStore.setSearchQuery(nextQuery)
-    query.value = filtersStore.searchQuery
-  }
-
-  const scheduleQuery = (nextQuery: string): void => {
-    if (nextQuery === searchQuery.value) {
-      clearDebounce()
-      return
-    }
-
-    if (debounceMs === 0) {
-      applyQuery(nextQuery)
-      return
-    }
-
-    if (debounceHandle !== null) {
-      clearTimeout(debounceHandle)
-    }
-
-    pendingQuery = nextQuery
-    isDebouncing.value = true
-    debounceHandle = setTimeout(() => {
-      const queryToApply = pendingQuery
-      if (queryToApply !== null) {
-        applyQuery(queryToApply)
-      }
-    }, debounceMs)
-  }
-
-  stopHandles.push(
-    watch(query, (nextQuery) => {
-      scheduleQuery(nextQuery)
-    })
-  )
-
-  stopHandles.push(
-    watch(searchQuery, (nextQuery) => {
-      if (query.value !== nextQuery) {
-        query.value = nextQuery
-      }
-
-      if (pendingQuery !== null && pendingQuery !== nextQuery) {
-        clearDebounce()
-      }
-    })
-  )
-
-  const cleanup = (): void => {
-    clearDebounce()
-    stopHandles.forEach((stop) => stop())
-    stopHandles.length = 0
-  }
-
-  if (getCurrentScope()) {
-    onScopeDispose(cleanup)
-  }
-
-  return {
-    query,
-    searchQuery,
-    isDebouncing: computed(() => isDebouncing.value),
-    setQuery: (nextQuery: string): void => {
-      query.value = nextQuery
-    },
-    clearQuery: (): void => {
-      query.value = ''
-      applyQuery('')
-    },
-    flush: (): void => {
-      if (pendingQuery !== null) {
-        applyQuery(pendingQuery)
-      }
-    },
-    cleanup,
-  }
+  return { ...search, clear }
 }

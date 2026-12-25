@@ -2,8 +2,9 @@
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
+import { usePlanList } from '../../composables'
 import type { PlanMetadata, Repository } from '../../types'
-import { formatPlanNumber, getPlanSourceUrl, getRepositoryLocation } from '../../utils'
+import { formatPlanNumber, getPlanSourceUrl } from '../../utils'
 import { splitScope } from '../../utils/parsers/scopeAreas'
 import PlanBadge from '../plan/PlanBadge.vue'
 import { BaseButton, BaseCard } from '../ui'
@@ -12,6 +13,8 @@ const props = defineProps<{
   plan: PlanMetadata
   repository: Repository
 }>()
+
+const { location: listLocation } = usePlanList()
 
 const scopeValues = computed(() => splitScope(props.plan.scope))
 
@@ -35,9 +38,7 @@ const copyLink = async (): Promise<void> => {
 <template>
   <BaseCard as="header" class="plan-header" data-testid="plan-header">
     <div class="plan-header__top-row">
-      <RouterLink :to="getRepositoryLocation(repository)" data-testid="plan-header-back"
-        >← Back to Index</RouterLink
-      >
+      <RouterLink :to="listLocation" data-testid="plan-header-back">← Back to Index</RouterLink>
 
       <div class="plan-header__actions">
         <p class="plan-header__copy-status" role="status">

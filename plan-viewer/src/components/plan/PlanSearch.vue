@@ -1,22 +1,18 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 
-import { useSearch } from '../../composables'
-import { usePlansStore } from '../../stores'
+import { useKeyboard, usePlanList, useSearch } from '../../composables'
+import { isComposing } from '../../utils'
 import { BaseButton, BaseIcon, BaseInput } from '../ui'
 
-const emit = defineEmits<{
-  'update:query': [query: string]
-}>()
-
-const { query, searchQuery, clearQuery, flush } = useSearch({ debounceMs: 300 })
+const { draft, setDraft, flush, clear } = useSearch()
 const searchInput = ref<InstanceType<typeof BaseInput> | null>(null)
 
-const plansStore = usePlansStore()
+const { plans } = usePlanList()
 const hint = computed(() =>
-  plansStore.currentPlans.some((plan) => plan.freeTextWithheld)
-    ? 'Search title, scope, or change areas'
-    : 'Search title, objective, scope, or change areas'
+  plans.value.some((plan) => plan.freeTextWithheld)
+    ? 'Search title, number, scope, and all sections except objective, current state, and notes'
+    : 'Search title, number, scope, and all sections'
 )
 
 const focusSearchInput = (): void => {
@@ -24,56 +20,17 @@ const focusSearchInput = (): void => {
 }
 
 const clearSearch = (): void => {
-  clearQuery()
+  clear()
   focusSearchInput()
 }
 
-const shouldIgnoreShortcutTarget = (target: EventTarget | null): boolean => {
-  if (!(target instanceof HTMLElement)) {
-    return false
+const submit = (event: KeyboardEvent): void => {
+  if (!isComposing(event)) {
+    flush()
   }
-
-  if (target.isContentEditable) {
-    return true
-  }
-
-  return ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
 }
 
-const onGlobalKeydown = (event: KeyboardEvent): void => {
-  if (
-    event.defaultPrevented ||
-    event.key !== '/' ||
-    event.metaKey ||
-    event.ctrlKey ||
-    event.altKey
-  ) {
-    return
-  }
-
-  if (shouldIgnoreShortcutTarget(event.target)) {
-    return
-  }
-
-  event.preventDefault()
-  focusSearchInput()
-}
-
-watch(
-  searchQuery,
-  (nextQuery) => {
-    emit('update:query', nextQuery)
-  },
-  { immediate: true }
-)
-
-onMounted(() => {
-  window.addEventListener('keydown', onGlobalKeydown)
-})
-
-onBeforeUnmount(() => {
-  window.removeEventListener('keydown', onGlobalKeydown)
-})
+useKeyboard({ onFocusSearch: focusSearchInput })
 </script>
 
 <template>
@@ -83,7 +40,7 @@ onBeforeUnmount(() => {
     <BaseInput
       id="plan-search-input"
       ref="searchInput"
-      v-model="query"
+      :model-value="draft"
       class="plan-search__input"
       type="search"
       data-testid="plan-search-input"
@@ -91,10 +48,11 @@ onBeforeUnmount(() => {
       :title="hint"
       autocomplete="off"
       aria-keyshortcuts="/"
-      @keydown.enter="flush"
+      @update:model-value="setDraft"
+      @keydown.enter="submit"
     />
     <BaseButton
-      v-if="query"
+      v-if="draft"
       icon
       class="plan-search__clear"
       data-testid="plan-search-clear"

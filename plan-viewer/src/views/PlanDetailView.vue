@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
-import { useKeyboard } from '../composables'
+import { useKeyboard, usePlanList } from '../composables'
 import ErrorBoundary from '../components/common/ErrorBoundary.vue'
 import {
   AIIntentCard,
@@ -20,12 +20,13 @@ import {
 import { BaseButton, BaseCard } from '../components/ui'
 import { usePlansStore, useRepositoriesStore } from '../stores'
 import type { PlanMetadata } from '../types'
-import { getPlanLocation, getRepositoryLocation } from '../utils'
+import { getPlanLocation } from '../utils'
 
 const route = useRoute()
 const router = useRouter()
 const repositoriesStore = useRepositoriesStore()
 const plansStore = usePlansStore()
+const { location: listLocation } = usePlanList()
 
 const repository = computed(() =>
   repositoriesStore.resolve(`${route.params.owner}/${route.params.repo}`)
@@ -55,7 +56,7 @@ const navigateToIndex = (index: number): void => {
 }
 
 const goBackToIndex = (): void => {
-  void router.push(repository.value ? getRepositoryLocation(repository.value) : { name: 'home' })
+  void router.push(listLocation.value)
 }
 
 useKeyboard({
@@ -64,18 +65,6 @@ useKeyboard({
   onNextPlan: () => navigateToIndex(currentPlanIndex.value + 1),
   onBackToIndex: goBackToIndex,
 })
-
-// Header and "Plans" link follow the stores, so a deep link has to select its repository there.
-watch(
-  repository,
-  (current) => {
-    if (current) {
-      repositoriesStore.selectRepository(current.id)
-      plansStore.selectRepository(current.fullName)
-    }
-  },
-  { immediate: true }
-)
 
 const sections = computed(() => [
   ...(plan.value?.freeTextWithheld ? [] : [{ id: 'plan-objective', label: 'Objective' }]),

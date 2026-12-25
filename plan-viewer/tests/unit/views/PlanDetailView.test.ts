@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { usePlansStore, useRepositoriesStore } from '../../../src/stores'
+import { usePlanListStore, usePlansStore, useRepositoriesStore } from '../../../src/stores'
 import type { PlanMetadata, Repository } from '../../../src/types'
 import { parsePlan } from '../../../src/utils/parsers/planParser'
 import PlanDetailView from '../../../src/views/PlanDetailView.vue'
@@ -84,13 +84,11 @@ const renderPlanDetailView = async (
     seed: () => {
       useRepositoriesStore().$patch({
         all: [otherRepository, repository],
-        current: otherRepository,
         loading: false,
         error: null,
       })
       usePlansStore().$patch({
         byRepository: { [repository.fullName]: plans, [otherRepository.fullName]: [] },
-        currentRepository: otherRepository.fullName,
         loading: false,
         error: null,
       })
@@ -196,8 +194,7 @@ describe('PlanDetailView', () => {
   it('selects the repository of a deep link and links back to it', async () => {
     const html = await renderPlanDetailView('/JuniMods/ImplPlanViewer/67')
 
-    expect(useRepositoriesStore().current?.fullName).toBe('JuniMods/ImplPlanViewer')
-    expect(usePlansStore().currentRepository).toBe('JuniMods/ImplPlanViewer')
+    expect(usePlanListStore().repository?.fullName).toBe('JuniMods/ImplPlanViewer')
     expect(html).toMatch(/href="\/ImplPlanViewer\/JuniMods\/ImplPlanViewer"[^>]*plan-header-back/u)
     expect(html).toContain('Plan 1 of 2')
     expect(html).toContain('href="/ImplPlanViewer/JuniMods/ImplPlanViewer/068"')

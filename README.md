@@ -83,11 +83,11 @@ When AI agents generate implementation plans as structured markdown files, they'
 ## ✨ Features
 
 ### 📊 Plan Index View
-- Card-based layout showing all plans across repositories
+- Card-based layout showing the plans of all repositories or of a single one
 - Filter by repository, type (feature/bug/refactor), priority, scope
-- Sort by date, priority, or completion status
+- Sort by last update (default), number, priority or progress. Plans without a value come last.
 - Color-coded badges for quick visual scanning
-- Search across plan titles and objectives
+- Search titles, numbers (`#007`), scopes and all published texts. A plan has to contain every word. Objective, current state and notes are only found if the pipeline publishes them.
 
 ### 📄 Plan Detail View
 Rich structured rendering of each plan:
@@ -105,12 +105,15 @@ Rich structured rendering of each plan:
 - Dropdown to switch between tracked repositories
 - Shows plan count per repository
 - Auto-updates when new repos are discovered
-- Persists selection in URL for sharing
+- Selection, search, filters and order are part of the URL, so links, reloads and "Back" show the same list
+- Remembers the last selected repository for the start page
 
 ### 🔗 Links
+- Start page: `/` opens the repository that was selected last, otherwise all repositories
+- All repositories: `/?repo=all`, e.g. `/?repo=all&type=feature&q=login&sort=priority-desc`
 - Repository: `/<owner>/<repo>`, e.g. `/my-org/my-repo?type=feature&priority=high`
 - Plan: `/<owner>/<repo>/<number>`, e.g. `/my-org/my-repo/001`. If a plan has no number or shares it with another plan, its file name takes the place of the number.
-- Links in the old format (`/<repo or ID>/<plan ID>`) redirect to the new address
+- Links in the old format (`/<repo or ID>/<plan ID>`, `/?repo=<repo>`) redirect to the new address
 - The build writes a copy of `index.html` as `404.html`, so GitHub Pages also opens the app for deep links and reloads (with status 404)
 
 ### 🎨 Theming
@@ -120,9 +123,9 @@ Rich structured rendering of each plan:
 - Colors, fonts and spacing follow [DESIGN.md](DESIGN.md)
 
 ### ⌨️ Keyboard Navigation
-- `←` / `→` to navigate between plans
+- `←` / `→` to navigate between plans, in the order of the repository regardless of filters and sorting
 - `Esc` to return to index
-- `/` to focus search
+- `/` to focus search. On the page of a plan, `Enter` shows the results in the list.
 
 ## 🚀 Getting Started
 

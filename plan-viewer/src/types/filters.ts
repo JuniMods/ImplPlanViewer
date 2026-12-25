@@ -1,7 +1,20 @@
 import type { PlanType, Priority } from './plan'
-import { isPlanType, isPriority } from './plan'
 
-export interface FilterState {
+/** Field and direction. The first entry is the default. */
+export const PLAN_SORTS = [
+  'updated-desc',
+  'updated-asc',
+  'number-asc',
+  'number-desc',
+  'priority-desc',
+  'priority-asc',
+  'progress-desc',
+  'progress-asc',
+] as const
+
+export type PlanSort = (typeof PLAN_SORTS)[number]
+
+export interface PlanFilterValues {
   types: PlanType[]
   priorities: Priority[]
   scopes: string[]
@@ -10,40 +23,7 @@ export interface FilterState {
   searchQuery: string
 }
 
-export type FilterUpdate = Partial<FilterState>
-
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null
-
-const hasString = (value: Record<string, unknown>, key: string): boolean =>
-  typeof value[key] === 'string'
-
-const hasStringArray = (value: Record<string, unknown>, key: string): boolean =>
-  Array.isArray(value[key]) && (value[key] as unknown[]).every((entry) => typeof entry === 'string')
-
-const isCompletionValue = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100
-
-export const isFilterState = (value: unknown): value is FilterState => {
-  if (!isObject(value)) {
-    return false
-  }
-
-  return (
-    Array.isArray(value.types) &&
-    value.types.every((entry) => isPlanType(entry)) &&
-    Array.isArray(value.priorities) &&
-    value.priorities.every((entry) => isPriority(entry)) &&
-    hasStringArray(value, 'scopes') &&
-    isCompletionValue(value.completionMin) &&
-    isCompletionValue(value.completionMax) &&
-    value.completionMin <= value.completionMax &&
-    hasString(value, 'searchQuery')
-  )
-}
-
-export const assertFilterState = (value: unknown): asserts value is FilterState => {
-  if (!isFilterState(value)) {
-    throw new TypeError('Invalid filter state payload')
-  }
+/** Everything the query of a plan list can say. */
+export interface PlanListOptions extends PlanFilterValues {
+  sort: PlanSort
 }
