@@ -1013,7 +1013,9 @@ Since this is a desktop management UI:
 ### Print
 
 - Light colors in both themes, without header, footer, buttons and filters
-- Closed areas are printed open, long code lines and wide tables wrap
+- Closed areas are printed open, long code lines wrap
+- Tables fit the paper: long paths and identifiers break, ordinary words do not. From seven columns on, all columns are equally wide with smaller text, and words break if there is no other way
+- What, Why and How stand below each other
 - Areas that can continue on the next page are blocks, not grids: Chromium prints split grids on top of each other
 
 ---

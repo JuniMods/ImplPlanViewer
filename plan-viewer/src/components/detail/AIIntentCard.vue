@@ -163,4 +163,20 @@ watch(
 .ai-intent-card__fallback {
   color: var(--color-text-secondary);
 }
+
+/* A third of the paper is too narrow for tables. No grids for the same reason as in `BaseCard`. */
+@media print {
+  .ai-intent-card__content,
+  .ai-intent-card__section {
+    display: block;
+  }
+
+  .ai-intent-card__section + .ai-intent-card__section {
+    margin-top: var(--space-3);
+  }
+
+  .ai-intent-card__label {
+    margin-bottom: var(--space-2);
+  }
+}
 </style>

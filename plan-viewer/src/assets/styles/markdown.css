@@ -101,9 +101,20 @@
     white-space: pre-wrap;
   }
 
-  /* Paper does not scroll, so wide tables have to fit. */
-  .markdown th,
-  .markdown td {
+  /* Paper does not scroll, so tables have to fit. Up to six columns do if long words break. */
+  .markdown .long-word {
+    overflow-wrap: anywhere;
+  }
+
+  /* More columns share the width equally. Otherwise the short ones get too narrow for their words. */
+  .markdown table:has(th:nth-child(7)) {
+    width: 100%;
+    table-layout: fixed;
+    font-size: var(--text-overline);
+  }
+
+  .markdown table:has(th:nth-child(7)) :is(th, td) {
+    padding: var(--space-1);
     overflow-wrap: anywhere;
   }
 }

@@ -65,6 +65,24 @@ describe('createMarkdownRenderer', () => {
     expect(html).toMatch(/<\/table>\n<\/section>\n<p>Text<\/p>\n$/u)
   })
 
+  it('marks only long words in tables, so that they can break on paper', async () => {
+    const path = 'src/components/WindowEditor.vue'
+    const html = await createMarkdownRenderer().render(
+      [`| ${path} | Name |`, '| - | - |', `| Edit \`${path}\` | <b>"${path}"</b> |`, '', path].join(
+        '\n'
+      )
+    )
+
+    const marked = `<span class="long-word">${path}</span>`
+    expect(html).toContain(`<th>${marked}</th>`)
+    expect(html).toContain('<th>Name</th>')
+    expect(html).toContain(`<td>Edit <code class="inline-code">${marked}</code></td>`)
+    expect(html).toContain(
+      `<td><span class="long-word">&lt;b&gt;&quot;${path}&quot;&lt;/b&gt;</span></td>`
+    )
+    expect(html).toContain(`<p>${path}</p>`)
+  })
+
   it('falls back to plain text for unknown languages and validates input', async () => {
     const renderer = createMarkdownRenderer()
 
