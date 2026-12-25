@@ -13,6 +13,7 @@ const props = withDefaults(
     compact?: boolean
     /** Search text to mark in the cards. */
     highlight?: string
+    emptyTitle?: string
     emptyMessage?: string
     showClearFilters?: boolean
   }>(),
@@ -20,6 +21,7 @@ const props = withDefaults(
     getPlanLink: () => null,
     compact: false,
     highlight: '',
+    emptyTitle: '',
     emptyMessage: '',
     showClearFilters: false,
   }
@@ -46,9 +48,12 @@ const onClearFilters = (): void => {
     <EmptyState
       v-else
       :filtered="showClearFilters"
+      :title="emptyTitle"
       :message="emptyMessage"
       @clear="onClearFilters"
-    />
+    >
+      <slot name="empty" />
+    </EmptyState>
   </section>
 </template>
 

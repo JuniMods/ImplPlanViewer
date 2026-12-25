@@ -47,7 +47,7 @@ const repositories: Repository[] = [
 const alpha = repositories[0] as Repository
 
 const openPath = async (path: string) => {
-  const router = createAppRouter(createMemoryHistory('/ImplPlanViewer/'))
+  const router = createAppRouter({ history: createMemoryHistory('/ImplPlanViewer/') })
   await router.push(path)
   await router.isReady()
   return router
@@ -77,15 +77,11 @@ describe('router configuration', () => {
     const repositoriesStore = useRepositoriesStore()
     repositoriesStore.$patch({
       all: repositories,
-      loading: false,
-      error: null,
     })
 
     const plansStore = usePlansStore()
     plansStore.$patch({
       byRepository: plansByRepository,
-      loading: false,
-      error: null,
     })
 
     globalScope.document = { title: '' }
@@ -107,7 +103,7 @@ describe('router configuration', () => {
   })
 
   it('sets route title on successful repository navigation', async () => {
-    const router = createAppRouter(createMemoryHistory())
+    const router = createAppRouter({ history: createMemoryHistory() })
 
     await router.push('/1')
     await router.isReady()
@@ -116,8 +112,33 @@ describe('router configuration', () => {
     expect(globalScope.document?.title).toBe('JuniMods/Alpha – Implementation Plan Viewer')
   })
 
+  it('waits for the data before it decides which addresses exist', async () => {
+    useRepositoriesStore().all = []
+    const router = createAppRouter({
+      history: createMemoryHistory(),
+      loadData: async () => {
+        await Promise.resolve()
+        useRepositoriesStore().all = repositories
+      },
+    })
+
+    await router.push('/JuniMods/Alpha/042')
+
+    expect(router.currentRoute.value.name).toBe('plan-detail')
+  })
+
+  it('leaves the address of a plan alone if its repository could not be loaded', async () => {
+    useRepositoriesStore().all = [{ ...alpha, loadStatus: 'failed' }]
+    usePlansStore().byRepository = {}
+
+    expect((await openPath('/JuniMods/Alpha/042?q=a')).currentRoute.value.fullPath).toBe(
+      '/JuniMods/Alpha/042?q=a'
+    )
+    expect((await openPath('/JuniMods/Missing/042')).currentRoute.value.path).toBe('/404')
+  })
+
   it('redirects unknown repositories to not-found', async () => {
-    const router = createAppRouter(createMemoryHistory())
+    const router = createAppRouter({ history: createMemoryHistory() })
 
     await router.push('/999')
     await router.isReady()
@@ -128,7 +149,7 @@ describe('router configuration', () => {
   })
 
   it('redirects unknown plans to not-found', async () => {
-    const router = createAppRouter(createMemoryHistory())
+    const router = createAppRouter({ history: createMemoryHistory() })
 
     await router.push('/1/999')
     await router.isReady()
@@ -138,7 +159,7 @@ describe('router configuration', () => {
   })
 
   it('supports known plan routes', async () => {
-    const router = createAppRouter(createMemoryHistory())
+    const router = createAppRouter({ history: createMemoryHistory() })
 
     await router.push('/1/42')
     await router.isReady()
@@ -174,7 +195,9 @@ describe('router configuration', () => {
   })
 
   it('hands scrolling and focus over to showNavigationTarget', () => {
-    expect(createAppRouter(createMemoryHistory()).options.scrollBehavior).toBe(showNavigationTarget)
+    expect(createAppRouter({ history: createMemoryHistory() }).options.scrollBehavior).toBe(
+      showNavigationTarget
+    )
   })
 
   it('keeps the title of the shown page when a navigation fails', async () => {

@@ -98,7 +98,7 @@ describe('HomeView', () => {
     expect(html).toContain('No plans yet')
     expect(html).toContain('No plans found in this repository yet.')
     expect(html).not.toContain('No plans match')
-    expect(html).not.toContain('data-testid="home-view-error"')
+    expect(html).not.toContain('data-testid="data-notices"')
     expect(getPlanCount(html)).toBe('0 plans')
   })
 
@@ -110,16 +110,74 @@ describe('HomeView', () => {
     expect(html).toContain('No plans found in any repository yet.')
   })
 
-  it('names repositories whose plans are missing', async () => {
-    const seed = (): void => {
-      usePlansStore().byRepository = { 'JuniMods/Alpha': plansByRepository['JuniMods/Alpha'] }
+  describe('when plans are missing', () => {
+    const failBeta = (): void => {
+      useRepositoriesStore().all = [
+        repositories[0]!,
+        createRepository(2, 'JuniMods/Beta', { planCount: 0, loadStatus: 'failed' }),
+      ]
+      usePlansStore().byRepository = { ...plansByRepository, 'JuniMods/Beta': [] }
+      usePlansStore().validationByRepository = {
+        'JuniMods/Beta': { errors: ['See the job of this repository.'], warnings: [] },
+      }
     }
 
-    expect(await renderHomeView('/JuniMods/Beta', seed)).toContain(
-      'No plans loaded for JuniMods/Beta.'
-    )
-    expect(await renderHomeView('/', seed)).toContain('No plans loaded for JuniMods/Beta.')
-    expect(await renderHomeView('/JuniMods/Alpha', seed)).not.toContain('No plans loaded')
+    it('names failed repositories in every list that contains them', async () => {
+      for (const path of ['/', '/JuniMods/Beta']) {
+        const html = await renderHomeView(path, failBeta)
+        expect(html).toMatch(/failed-repositories.*JuniMods\/Beta.*could not be loaded/su)
+        expect(html).not.toContain('See the job of this repository.')
+      }
+      expect(await renderHomeView('/JuniMods/Alpha', failBeta)).not.toContain('data-notices')
+    })
+
+    it('does not call a failed repository empty or blame the filters', async () => {
+      const html = await renderHomeView('/JuniMods/Beta?q=shed', failBeta)
+
+      expect(html).toContain('Plans not available')
+      expect(html).toContain('Not loaded')
+      expect(html).not.toContain('No plans yet')
+      expect(html).not.toContain('No plans match')
+      expect(html).not.toContain('data-testid="plan-empty-state-clear"')
+    })
+
+    it('lists what the pipeline and the app left out, but not the warnings of single plans', async () => {
+      const seed = (): void => {
+        const store = usePlansStore()
+        const { path } = plansByRepository['JuniMods/Alpha'][0]!
+        store.validationByRepository = {
+          'JuniMods/Alpha': {
+            errors: ['implementation-plans/7_shed.md: Binary file'],
+            warnings: [`${path}: Type is unknown`, 'All files: no dates'],
+          },
+        }
+        store.issues = [
+          { repository: 'JuniMods/Beta', message: 'beta.json: plans[3].title is empty' },
+          { repository: null, message: 'other.json: is unknown' },
+          { repository: 'JuniMods/Removed', message: 'repositories.json: is invalid' },
+        ]
+      }
+
+      const all = await renderHomeView('/', seed)
+      expect(all).toContain('missing or incomplete (5)')
+      expect(all).not.toContain('Type is unknown')
+
+      const alpha = await renderHomeView('/JuniMods/Alpha', seed)
+      for (const text of ['Binary file', 'no dates', 'other.json', 'repositories.json']) {
+        expect(alpha).toContain(text)
+      }
+      expect(alpha).not.toContain('beta.json')
+    })
+
+    it('says how to start if there is no repository at all', async () => {
+      const html = await renderHomeView('/', () => {
+        useRepositoriesStore().all = []
+        usePlansStore().byRepository = {}
+      })
+
+      expect(html).toContain('No repositories yet')
+      expect(html).toContain('How to add plans')
+    })
   })
 
   it('loads repository from route param and shows filtered empty state', async () => {

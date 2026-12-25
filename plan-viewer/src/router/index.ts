@@ -7,8 +7,9 @@ import {
   type RouterHistory,
 } from 'vue-router'
 
-import ErrorView from '../views/ErrorView.vue'
-import { recoverFromMissingChunks } from './chunkRecovery'
+import { useRepositoriesStore } from '../stores'
+import { trackLoading } from './loadingIndicator'
+import { handleNavigationErrors } from './navigationErrors'
 import { showNavigationTarget } from './navigationTarget'
 import { trackPlanList } from './planListTracking'
 import { resolveTarget } from './routeTarget'
@@ -44,13 +45,6 @@ const routes: RouteRecordRaw[] = [
     component: PlanDetailView,
   },
   {
-    path: '/error',
-    name: 'error',
-    // Loaded with the app: it has to work when other view files are missing.
-    component: ErrorView,
-    meta: { title: 'Error' },
-  },
-  {
     path: '/404',
     name: 'not-found',
     component: NotFoundView,
@@ -84,11 +78,33 @@ const createDefaultHistory = (): RouterHistory =>
     ? createMemoryHistory(import.meta.env.BASE_URL)
     : createWebHistory(import.meta.env.BASE_URL)
 
-export const createAppRouter = (history: RouterHistory = createDefaultHistory()) => {
+/** The address of a plan whose repository could not be loaded. The page explains that. */
+const isPlanUnavailable = ({ name, params }: RouteLocation): boolean =>
+  name === 'plan-detail' &&
+  useRepositoriesStore().resolve(`${String(params.owner)}/${String(params.repo)}`)?.loadStatus ===
+    'failed'
+
+export interface AppRouterOptions {
+  history?: RouterHistory
+  /** Resolves when the stores are filled. Before that nobody can tell which addresses exist. */
+  loadData?: () => Promise<void>
+}
+
+export const createAppRouter = ({
+  history = createDefaultHistory(),
+  loadData = () => Promise.resolve(),
+}: AppRouterOptions = {}) => {
   const router = createRouter({
     history,
     routes,
     scrollBehavior: showNavigationTarget,
+  })
+
+  trackLoading(router)
+
+  // A guard of its own: after `await`, the next one could no longer find the stores of its app.
+  router.beforeEach(async () => {
+    await loadData()
   })
 
   router.beforeEach((to) => {
@@ -99,7 +115,7 @@ export const createAppRouter = (history: RouterHistory = createDefaultHistory())
     const target = resolveTarget(to)
 
     if (!target) {
-      return { name: 'not-found' }
+      return isPlanUnavailable(to) ? true : { name: 'not-found' }
     }
 
     // One address per list and plan: old links and other spellings lead to the canonical one.
@@ -116,11 +132,7 @@ export const createAppRouter = (history: RouterHistory = createDefaultHistory())
   })
 
   trackPlanList(router)
-  recoverFromMissingChunks(router)
+  handleNavigationErrors(router)
 
   return router
 }
-
-const router = createAppRouter(createDefaultHistory())
-
-export default router

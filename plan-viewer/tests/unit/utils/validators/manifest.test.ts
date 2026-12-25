@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  assertValidRepoPlansManifest,
-  assertValidRepositoriesManifest,
-  isValidRepoPlansManifest,
-  isValidRepositoriesManifest,
   checkRepoPlansManifest,
   checkRepositoriesManifest,
 } from '../../../../src/utils/validators/manifest'
@@ -37,7 +33,6 @@ describe('manifest validator', () => {
     const result = checkRepositoriesManifest(manifest)
 
     expect(result).toEqual([])
-    expect(isValidRepositoriesManifest(manifest)).toBe(true)
   })
 
   it('reports invalid repositories manifest fields', () => {
@@ -96,10 +91,9 @@ describe('manifest validator', () => {
     expect(result).toEqual([{ path: 'repositories[1].id', message: 'is used twice: 1' }])
   })
 
-  it('throws in assert mode when repositories manifest is invalid', () => {
-    expect(() => assertValidRepositoriesManifest(null)).toThrow(
-      'Invalid repositories manifest: must be an object'
-    )
+  it('rejects anything but an object', () => {
+    expect(checkRepositoriesManifest(null)).toEqual([{ path: '', message: 'must be an object' }])
+    expect(checkRepoPlansManifest(undefined)).toEqual([{ path: '', message: 'must be an object' }])
   })
 
   it('accepts valid repository plans manifest', () => {
@@ -113,7 +107,6 @@ describe('manifest validator', () => {
     const result = checkRepoPlansManifest(manifest)
 
     expect(result).toEqual([])
-    expect(isValidRepoPlansManifest(manifest)).toBe(true)
   })
 
   // The pipeline adds these fields if a repository failed or a plan has gaps.
@@ -135,15 +128,15 @@ describe('manifest validator', () => {
     }
 
     expect(
-      isValidRepositoriesManifest({
+      checkRepositoriesManifest({
         version: '1.0.0',
         generatedAt: '2026-01-01T00:00:00.000Z',
         totalRepositories: 1,
         repositories: [repository],
       })
-    ).toBe(true)
+    ).toEqual([])
     expect(
-      isValidRepoPlansManifest({
+      checkRepoPlansManifest({
         repository: 'JuniMods/Broken',
         generatedAt: '2026-01-01T00:00:00.000Z',
         loadStatus: 'failed',
@@ -151,7 +144,7 @@ describe('manifest validator', () => {
         totalPlans: 0,
         plans: [],
       })
-    ).toBe(true)
+    ).toEqual([])
   })
 
   it('reports invalid repository plans manifest fields', () => {
@@ -179,12 +172,6 @@ describe('manifest validator', () => {
     })
 
     expect(result).toEqual([{ path: 'plans[1].id', message: 'is used twice: same' }])
-  })
-
-  it('throws in assert mode when repository plans manifest is invalid', () => {
-    expect(() => assertValidRepoPlansManifest(undefined)).toThrow(
-      'Invalid repository plans manifest: must be an object'
-    )
   })
 
   it('reports total mismatch errors for manifest counts', () => {

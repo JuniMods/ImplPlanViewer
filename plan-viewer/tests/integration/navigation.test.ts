@@ -47,15 +47,11 @@ const seedStores = () => {
   const repositoriesStore = useRepositoriesStore()
   repositoriesStore.$patch({
     all: repositories,
-    loading: false,
-    error: null,
   })
 
   const plansStore = usePlansStore()
   plansStore.$patch({
     byRepository: plansByRepository,
-    loading: false,
-    error: null,
   })
 }
 
@@ -64,7 +60,7 @@ const renderRoute = async (path: string) => {
   setActivePinia(pinia)
   seedStores()
 
-  const router = createAppRouter(createMemoryHistory())
+  const router = createAppRouter({ history: createMemoryHistory() })
   await router.push(path)
   await router.isReady()
 

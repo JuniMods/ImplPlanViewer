@@ -1,6 +1,6 @@
-import { createSSRApp, defineComponent } from 'vue'
+import { createSSRApp, defineComponent, h } from 'vue'
 import { renderToString } from 'vue/server-renderer'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import ErrorBoundary from '../../../src/components/common/ErrorBoundary.vue'
 
@@ -34,5 +34,19 @@ describe('ErrorBoundary', () => {
     expect(html).toContain('Something went wrong')
     expect(html).toContain('Exploded while rendering')
     expect(html).toContain('Try again')
+  })
+  it('writes caught errors to the console', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const error = new Error('Broken section')
+    const BrokenSection = {
+      setup: () => {
+        throw error
+      },
+    }
+
+    await renderToString(createSSRApp(() => h(ErrorBoundary, null, () => h(BrokenSection))))
+
+    expect(log).toHaveBeenCalledWith('Rendering failed', error)
+    log.mockRestore()
   })
 })

@@ -1,5 +1,3 @@
-export type PlanId = string
-
 export * from './filters'
 export * from './manifest'
 export * from './plan'

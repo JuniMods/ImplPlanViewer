@@ -14,5 +14,5 @@ export type { UseKeyboardOptions, UseKeyboardResult } from './useKeyboard'
 export { useMarkdown } from './useMarkdown'
 export type { UseMarkdownResult } from './useMarkdown'
 
-export { useMarkdownHtml } from './useMarkdownHtml'
+export { isMarkdownFailing, useMarkdownHtml } from './useMarkdownHtml'
 export type { UseMarkdownHtmlResult } from './useMarkdownHtml'

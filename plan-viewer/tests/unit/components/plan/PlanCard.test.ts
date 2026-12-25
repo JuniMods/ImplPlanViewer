@@ -20,6 +20,14 @@ const renderCard = async (plan: PlanMetadata, compact = false): Promise<string> 
 }
 
 describe('PlanCard', () => {
+  it('counts the warnings of a plan', async () => {
+    const complete = await renderCard(createPlan())
+    const incomplete = await renderCard(createPlan({ validationIssues: ['No type', 'No scope'] }))
+
+    expect(complete).not.toContain('data-testid="plan-card-warnings"')
+    expect(incomplete).toMatch(/plan-card-warnings.*2\s+warnings/su)
+  })
+
   it('renders plan content with badges and progress details', async () => {
     const html = await renderCard(
       createPlan({

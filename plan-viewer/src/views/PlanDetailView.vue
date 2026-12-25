@@ -2,14 +2,16 @@
 import { computed } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
-import { useKeyboard, usePlanList } from '../composables'
+import { isMarkdownFailing, useKeyboard, usePlanList } from '../composables'
 import ErrorBoundary from '../components/common/ErrorBoundary.vue'
+import ReloadButton from '../components/common/ReloadButton.vue'
 import {
   AIIntentCard,
   MetadataFooter,
   NotesSection,
   ObjectiveBlock,
   PlanHeader,
+  PlanIssues,
   PlanNavigation,
   PhaseTimeline,
   RolloutPanel,
@@ -66,16 +68,18 @@ useKeyboard({
   onBackToIndex: goBackToIndex,
 })
 
+// The template calls the notes optional, so unlike other sections they leave no gap.
+const hasNotes = computed(() => Boolean(plan.value?.notes?.trim()))
+
 const sections = computed(() => [
   ...(plan.value?.freeTextWithheld ? [] : [{ id: 'plan-objective', label: 'Objective' }]),
   { id: 'plan-intent', label: 'AI Intent' },
   { id: 'plan-timeline', label: 'Timeline' },
   { id: 'plan-testing', label: 'Testing' },
   { id: 'plan-success', label: 'Success' },
-  ...(plan.value?.freeTextWithheld ? [] : [{ id: 'plan-notes', label: 'Notes' }]),
+  ...(hasNotes.value ? [{ id: 'plan-notes', label: 'Notes' }] : []),
 ])
 
-const isNotFound = computed(() => !repository.value || !plan.value)
 const generatedAt = computed(() =>
   repository.value ? plansStore.generatedAtByRepository[repository.value.fullName] : undefined
 )
@@ -83,7 +87,21 @@ const generatedAt = computed(() =>
 
 <template>
   <section class="plan-detail-view" data-testid="plan-detail-view">
-    <BaseCard v-if="isNotFound" as="article" data-testid="plan-detail-not-found">
+    <BaseCard
+      v-if="!plan && repository?.loadStatus === 'failed'"
+      as="article"
+      data-testid="plan-detail-unavailable"
+    >
+      <h1>Plan not available</h1>
+      <p class="plan-detail-view__not-found-copy">
+        The plans of {{ repository.fullName }} could not be loaded when this site was last updated.
+        Try again after the next successful update.
+      </p>
+      <ReloadButton />
+      <RouterLink :to="{ name: 'home' }">← Back to plans</RouterLink>
+    </BaseCard>
+
+    <BaseCard v-else-if="!plan || !repository" as="article" data-testid="plan-detail-not-found">
       <h1>Plan not found</h1>
       <p class="plan-detail-view__not-found-copy">
         The requested repository or plan could not be resolved from the loaded manifests.
@@ -92,12 +110,26 @@ const generatedAt = computed(() =>
     </BaseCard>
 
     <ErrorBoundary
-      v-else-if="plan && repository"
+      v-else
       title="Unable to render plan details"
+      title-tag="h1"
       description="One or more detail sections failed while rendering this plan."
       reset-label="Retry details"
+      :reset-key="route.path"
     >
       <PlanHeader :plan="plan" :repository="repository" />
+
+      <BaseCard
+        v-if="isMarkdownFailing"
+        as="div"
+        padding="compact"
+        role="status"
+        data-testid="plan-detail-unformatted"
+      >
+        <p>Some texts could not be formatted and appear as they were written.</p>
+        <ReloadButton />
+      </BaseCard>
+      <PlanIssues v-if="plan.validationIssues.length > 0" :issues="plan.validationIssues" />
 
       <BaseCard
         as="nav"
@@ -163,7 +195,7 @@ const generatedAt = computed(() =>
         />
       </section>
 
-      <section v-if="!plan.freeTextWithheld" id="plan-notes">
+      <section v-if="hasNotes" id="plan-notes">
         <NotesSection :notes="plan.notes" />
       </section>
 

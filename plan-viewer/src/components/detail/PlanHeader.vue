@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { usePlanList } from '../../composables'
@@ -20,17 +20,27 @@ const scopeValues = computed(() => splitScope(props.plan.scope))
 
 const copyState = ref<'idle' | 'copied' | 'failed'>('idle')
 
+watch(
+  () => props.plan,
+  () => {
+    copyState.value = 'idle'
+  }
+)
+
 const copyLink = async (): Promise<void> => {
   if (typeof window === 'undefined' || typeof navigator === 'undefined' || !navigator.clipboard) {
     copyState.value = 'failed'
     return
   }
 
-  try {
-    await navigator.clipboard.writeText(window.location.href)
-    copyState.value = 'copied'
-  } catch {
-    copyState.value = 'failed'
+  const { plan } = props
+  const result = await navigator.clipboard.writeText(window.location.href).then(
+    () => 'copied' as const,
+    () => 'failed' as const
+  )
+
+  if (plan === props.plan) {
+    copyState.value = result
   }
 }
 </script>

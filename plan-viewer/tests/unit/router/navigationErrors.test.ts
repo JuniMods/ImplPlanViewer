@@ -1,9 +1,13 @@
+import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 
-import { recoverFromMissingChunks } from '../../../src/router/chunkRecovery'
+import { MissingDataError } from '../../../src/bootstrap/missingDataError'
+import { handleNavigationErrors } from '../../../src/router/navigationErrors'
+import { useAppStatusStore } from '../../../src/stores'
 
 const page = { template: '<div />' }
+const LOAD_ERROR = { kind: 'load', target: '/ImplPlanViewer/plan' }
 const chunkError = new Error('Failed to fetch dynamically imported module')
 
 let isChunkMissing = true
@@ -17,7 +21,10 @@ const createTestRouter = (): Router => {
     history: createMemoryHistory('/ImplPlanViewer/'),
     routes: [
       { path: '/', component: page },
-      { path: '/error', name: 'error', component: page },
+      {
+        path: '/data',
+        component: () => Promise.reject(new MissingDataError(['a.json: is empty'])),
+      },
       {
         path: '/plan',
         component: () => {
@@ -34,7 +41,7 @@ const createTestRouter = (): Router => {
       },
     ],
   })
-  recoverFromMissingChunks(router)
+  handleNavigationErrors(router)
   return router
 }
 
@@ -43,11 +50,14 @@ const open = async (router: Router, path: string): Promise<void> => {
   await new Promise((resolve) => setTimeout(resolve))
 }
 
-describe('recoverFromMissingChunks', () => {
+describe('handleNavigationErrors', () => {
   beforeEach(() => {
     isChunkMissing = true
     reportsPreloadError = true
     storage = new Map()
+    setActivePinia(createPinia())
+    vi.stubGlobal('navigator', { onLine: true })
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
     assign = vi.fn()
     reload = vi.fn()
 
@@ -66,6 +76,7 @@ describe('recoverFromMissingChunks', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
+    vi.restoreAllMocks()
   })
 
   it('loads the target page from the server', async () => {
@@ -82,13 +93,20 @@ describe('recoverFromMissingChunks', () => {
     expect(assign).not.toHaveBeenCalled()
   })
 
-  it('shows the error view instead of reloading a second time', async () => {
+  it('keeps the placeholder until the server answers', async () => {
+    await open(createTestRouter(), '/plan')
+
+    expect(useAppStatusStore()).toMatchObject({ error: null, isLoading: true })
+  })
+
+  it('shows an error and leaves the address alone instead of reloading a second time', async () => {
     await open(createTestRouter(), '/plan')
     const reloadedRouter = createTestRouter()
     await open(reloadedRouter, '/plan')
 
     expect(assign).toHaveBeenCalledOnce()
-    expect(reloadedRouter.currentRoute.value.name).toBe('error')
+    expect(reloadedRouter.currentRoute.value.fullPath).toBe('/')
+    expect(useAppStatusStore()).toMatchObject({ error: LOAD_ERROR, isLoading: false })
   })
 
   it('reloads again for a later deployment once a navigation succeeded', async () => {
@@ -108,7 +126,7 @@ describe('recoverFromMissingChunks', () => {
     await open(router, '/plan')
 
     expect(assign).not.toHaveBeenCalled()
-    expect(router.currentRoute.value.name).toBe('error')
+    expect(useAppStatusStore().error).toEqual(LOAD_ERROR)
   })
 
   it('does not reload when the storage silently drops the value', async () => {
@@ -117,15 +135,33 @@ describe('recoverFromMissingChunks', () => {
     await open(router, '/plan')
 
     expect(assign).not.toHaveBeenCalled()
-    expect(router.currentRoute.value.name).toBe('error')
+    expect(useAppStatusStore().error).toEqual(LOAD_ERROR)
   })
 
-  it('leaves other navigation errors alone', async () => {
-    reportsPreloadError = false
-    const router = createTestRouter()
-    await open(router, '/plan')
+  it('does not reload without a connection', async () => {
+    vi.stubGlobal('navigator', { onLine: false })
+    await open(createTestRouter(), '/plan')
 
     expect(assign).not.toHaveBeenCalled()
-    expect(router.currentRoute.value.fullPath).toBe('/')
+    expect(useAppStatusStore().error).toEqual(LOAD_ERROR)
+  })
+
+  it('explains missing data', async () => {
+    await open(createTestRouter(), '/data')
+
+    expect(useAppStatusStore().error).toEqual({ kind: 'data', details: ['a.json: is empty'] })
+  })
+
+  it('shows other errors without a reload and writes them to the console', async () => {
+    reportsPreloadError = false
+    await open(createTestRouter(), '/plan')
+
+    expect(assign).not.toHaveBeenCalled()
+    expect(useAppStatusStore().error).toEqual({
+      kind: 'unexpected',
+      target: '/ImplPlanViewer/plan',
+      details: [chunkError.message],
+    })
+    expect(console.error).toHaveBeenCalledWith(expect.any(String), chunkError)
   })
 })

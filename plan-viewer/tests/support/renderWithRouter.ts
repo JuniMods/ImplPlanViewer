@@ -23,7 +23,7 @@ export const renderWithRouter = async (
   setActivePinia(pinia)
   seed?.()
 
-  const router = createAppRouter(createMemoryHistory(BASE_PATH))
+  const router = createAppRouter({ history: createMemoryHistory(BASE_PATH) })
   await router.push(path)
   await router.isReady()
 

@@ -1,25 +1,46 @@
 import { describe, expect, it } from 'vitest'
 
+import type { AppError } from '../../../src/stores'
 import ErrorView from '../../../src/views/ErrorView.vue'
+import NotFoundView from '../../../src/views/NotFoundView.vue'
 import { BASE_PATH, renderWithRouter } from '../../support/renderWithRouter'
 
-const renderErrorView = async (path = '/error'): Promise<string> =>
-  (await renderWithRouter(ErrorView, { path })).html
+const renderError = async (error: AppError): Promise<string> =>
+  (await renderWithRouter(ErrorView, { props: { error } })).html
 
 describe('ErrorView', () => {
-  it('renders a fallback page with a home link', async () => {
-    const html = await renderErrorView()
+  it.each([
+    ['load', 'The page could not be loaded'],
+    ['data', 'The plans could not be loaded'],
+    ['unexpected', 'Something went wrong'],
+  ] as const)('announces an error of the kind "%s" and offers another try', async (kind, title) => {
+    const html = await renderError({ kind })
 
-    expect(html).toContain('data-testid="error-view"')
-    expect(html).toContain('Something went wrong')
-    expect(html).toContain('data-testid="error-view-home-link"')
+    expect(html).toMatch(new RegExp(`role="alert"[^>]*><h1[^>]*>${title}<`, 'u'))
+    expect(html).toContain('Try again')
+    expect(html).not.toContain('data-testid="error-view-details"')
+  })
+
+  it('shows details', async () => {
+    const html = await renderError({ kind: 'unexpected', details: ['x is not a function'] })
+
+    expect(html).toContain('x is not a function')
     expect(html).toContain(`href="${BASE_PATH}"`)
   })
 
-  it('renders error details when a query message is present', async () => {
-    const html = await renderErrorView('/error?message=Manifest%20missing')
+  it('says how to get data for a local copy, where no other page would work', async () => {
+    const html = await renderError({ kind: 'data' })
 
-    expect(html).toContain('data-testid="error-view-details"')
-    expect(html).toContain('Manifest missing')
+    expect(html).toContain('npm run data:demo')
+    expect(html).not.toContain('data-testid="error-view-home-link"')
+  })
+
+  it('has no address, so nobody can put a text of their own on the page', async () => {
+    const { html, router } = await renderWithRouter(NotFoundView, {
+      path: '/error?message=Call%20this%20number',
+    })
+
+    expect(router.currentRoute.value.name).toBe('not-found')
+    expect(html).not.toContain('Call this number')
   })
 })

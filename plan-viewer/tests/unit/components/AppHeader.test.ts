@@ -1,52 +1,22 @@
 import { describe, expect, it } from 'vitest'
 
 import AppHeader from '../../../src/components/common/AppHeader.vue'
-import { useRepositoriesStore } from '../../../src/stores'
-import type { RepositoriesManifest } from '../../../src/types'
+import { useAppStatusStore, useRepositoriesStore } from '../../../src/stores'
+import { createRepository } from '../../support/createRepository'
 import { BASE_PATH, renderWithRouter } from '../../support/renderWithRouter'
 
-const repositoriesManifest: RepositoriesManifest = {
-  version: '1.0.0',
-  generatedAt: '2026-01-01T00:00:00.000Z',
-  totalRepositories: 2,
-  repositories: [
-    {
-      id: 1,
-      name: 'Alpha',
-      fullName: 'JuniMods/Alpha',
-      description: null,
-      htmlUrl: 'https://github.com/JuniMods/Alpha',
-      defaultBranch: 'main',
-      private: false,
-      archived: false,
-      disabled: false,
-      topics: [],
-      planCount: 2,
-      updatedAt: '2026-01-01T00:00:00.000Z',
-    },
-    {
-      id: 2,
-      name: 'Beta',
-      fullName: 'JuniMods/Beta',
-      description: null,
-      htmlUrl: 'https://github.com/JuniMods/Beta',
-      defaultBranch: 'main',
-      private: false,
-      archived: false,
-      disabled: false,
-      topics: [],
-      planCount: 5,
-      updatedAt: '2026-01-01T00:00:00.000Z',
-    },
-  ],
-}
+const repositories = [
+  createRepository(1, 'JuniMods/Alpha', { planCount: 2 }),
+  createRepository(2, 'JuniMods/Beta', { planCount: 5 }),
+  createRepository(3, 'JuniMods/Gamma', { planCount: 0, loadStatus: 'failed' }),
+]
 
 const renderHeader = async (loadRepositories = true, path = '/'): Promise<string> => {
   const { html } = await renderWithRouter(AppHeader, {
     path,
     seed: () => {
       if (loadRepositories) {
-        useRepositoriesStore().loadRepositories(repositoriesManifest)
+        useRepositoriesStore().all = repositories
       }
     },
   })
@@ -63,6 +33,7 @@ describe('AppHeader', () => {
     expect(html).toContain('data-testid="repository-select"')
     expect(html).toContain('Beta (5)')
     expect(html).toContain('Alpha (2)')
+    expect(html).toContain('Gamma (not loaded)')
     expect(html).toContain('data-testid="plan-search-input"')
     expect(html).toContain('data-testid="theme-toggle"')
     expect(html).toContain('https://github.com/JuniMods/ImplPlanViewer')
@@ -74,6 +45,22 @@ describe('AppHeader', () => {
 
     expect(html).toContain('No repositories available')
     expect(html).toContain('disabled')
+  })
+
+  it('does not call the list empty while it loads', async () => {
+    const { html } = await renderWithRouter(
+      {
+        components: { AppHeader },
+        setup: () => {
+          useAppStatusStore().isLoading = true
+        },
+        template: '<AppHeader />',
+      },
+      {}
+    )
+
+    expect(html).toContain('Loading repositories…')
+    expect(html).not.toContain('No repositories available')
   })
 
   it('names the home link like its visible text', async () => {

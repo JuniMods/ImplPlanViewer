@@ -105,10 +105,3 @@ export const isValid = <T>(check: Check<T>, value: unknown): value is T => check
 
 export const formatIssue = ({ path, message }: ValidationIssue): string =>
   `${path} ${message}`.trim()
-
-export function assertValid<T>(check: Check<T>, value: unknown, name: string): asserts value is T {
-  const issues = check(value)
-  if (issues.length > 0) {
-    throw new TypeError(`Invalid ${name}: ${issues.map(formatIssue).join('; ')}`)
-  }
-}
