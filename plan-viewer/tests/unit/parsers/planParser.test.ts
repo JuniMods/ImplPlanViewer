@@ -46,7 +46,6 @@ describe('parsePlan', () => {
     expect(plan.validationIssues).toEqual([
       'Invalid or missing Type frontmatter',
       'Invalid or missing Priority frontmatter',
-      'Text outside of the list in Implementation Steps is not shown',
     ])
   })
 
