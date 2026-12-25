@@ -116,6 +116,19 @@ describe('theme store', () => {
     expect(() => store.saveToStorage()).not.toThrow()
   })
 
+  it('works if the browser denies access to its storage', () => {
+    const store = useThemeStore()
+    globalScope.window = {
+      get localStorage(): never {
+        throw new Error('denied')
+      },
+    }
+
+    expect(() => store.loadFromStorage()).not.toThrow()
+    store.setMode(ThemeMode.DARK)
+    expect(store.effectiveTheme).toBe(ThemePreference.DARK)
+  })
+
   it('ignores invalid mode values passed to setMode', () => {
     const store = useThemeStore()
 
