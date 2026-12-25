@@ -21,7 +21,7 @@ const TEXTS: Record<AppError['kind'], { title: string; message: string }> = {
   },
   unexpected: {
     title: 'Something went wrong',
-    message: 'An unexpected error occurred in the app.',
+    message: 'The app ran into an unexpected problem. Try again or go back to the plans.',
   },
 }
 

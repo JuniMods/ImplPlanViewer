@@ -25,14 +25,15 @@ describe('ErrorBoundary', () => {
     expect(html).not.toContain('data-testid="error-boundary-fallback"')
   })
 
-  it('renders fallback with error details for provided errors', async () => {
+  it('renders a general message instead of the one of the error', async () => {
     const html = await renderBoundary(`
       <ErrorBoundary :error="new Error('Exploded while rendering')" />
     `)
 
     expect(html).toContain('data-testid="error-boundary-fallback"')
     expect(html).toContain('Something went wrong')
-    expect(html).toContain('Exploded while rendering')
+    expect(html).toContain('An unexpected error occurred while rendering this section.')
+    expect(html).not.toContain('Exploded while rendering')
     expect(html).toContain('Try again')
   })
   it('writes caught errors to the console', async () => {

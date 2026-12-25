@@ -21,11 +21,14 @@ describe('ErrorView', () => {
     expect(html).not.toContain('data-testid="error-view-details"')
   })
 
-  it('shows details', async () => {
-    const html = await renderError({ kind: 'unexpected', details: ['x is not a function'] })
+  it('says what is wrong with the data', async () => {
+    const html = await renderError({ kind: 'data', details: ['a.json: is empty'] })
 
-    expect(html).toContain('x is not a function')
-    expect(html).toContain(`href="${BASE_PATH}"`)
+    expect(html).toContain('a.json: is empty')
+  })
+
+  it('leads back to the plans', async () => {
+    expect(await renderError({ kind: 'unexpected' })).toContain(`href="${BASE_PATH}"`)
   })
 
   it('says how to get data for a local copy, where no other page would work', async () => {

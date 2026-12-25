@@ -12,15 +12,24 @@ const chunkError = new Error('Failed to fetch dynamically imported module')
 
 let isChunkMissing = true
 let reportsPreloadError = true
+let latePage: Promise<typeof page>
+let failLatePage: () => void
 let storage: Map<string, string>
 let assign: ReturnType<typeof vi.fn>
 let reload: ReturnType<typeof vi.fn>
+
+/** Vite reports a failed import with this event before it rejects. */
+const reportChunkError = (): void => {
+  window.dispatchEvent(Object.assign(new Event('vite:preloadError'), { payload: chunkError }))
+}
 
 const createTestRouter = (): Router => {
   const router = createRouter({
     history: createMemoryHistory('/ImplPlanViewer/'),
     routes: [
       { path: '/', component: page },
+      { path: '/other', component: page },
+      { path: '/late', component: () => latePage },
       {
         path: '/data',
         component: () => Promise.reject(new MissingDataError(['a.json: is empty'])),
@@ -32,9 +41,7 @@ const createTestRouter = (): Router => {
             return Promise.resolve(page)
           }
           if (reportsPreloadError) {
-            // Vite reports a failed import with this event before it rejects.
-            const event = Object.assign(new Event('vite:preloadError'), { payload: chunkError })
-            window.dispatchEvent(event)
+            reportChunkError()
           }
           return Promise.reject(chunkError)
         },
@@ -45,15 +52,23 @@ const createTestRouter = (): Router => {
   return router
 }
 
+const waitForTasks = () => new Promise((resolve) => setTimeout(resolve))
+
 const open = async (router: Router, path: string): Promise<void> => {
   await router.push(path).catch(() => undefined)
-  await new Promise((resolve) => setTimeout(resolve))
+  await waitForTasks()
 }
 
 describe('handleNavigationErrors', () => {
   beforeEach(() => {
     isChunkMissing = true
     reportsPreloadError = true
+    latePage = new Promise((_resolve, reject) => {
+      failLatePage = () => {
+        reportChunkError()
+        reject(chunkError)
+      }
+    })
     storage = new Map()
     setActivePinia(createPinia())
     vi.stubGlobal('navigator', { onLine: true })
@@ -160,8 +175,45 @@ describe('handleNavigationErrors', () => {
     expect(useAppStatusStore().error).toEqual({
       kind: 'unexpected',
       target: '/ImplPlanViewer/plan',
-      details: [chunkError.message],
     })
     expect(console.error).toHaveBeenCalledWith(expect.any(String), chunkError)
+  })
+
+  it.each([
+    ['another page', '/other', true],
+    ['another page, offline', '/other', false],
+    ['the current page', '/', true],
+  ])('ignores a late error after a link to %s', async (_name, nextPath, onLine) => {
+    vi.stubGlobal('navigator', { onLine })
+    const log = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const router = createTestRouter()
+    await open(router, '/')
+
+    const late = open(router, '/late')
+    await waitForTasks()
+    await open(router, nextPath)
+    failLatePage()
+    await late
+
+    expect(router.currentRoute.value.path).toBe(nextPath)
+    expect(useAppStatusStore().error).toBeNull()
+    expect(assign).not.toHaveBeenCalled()
+    expect(storage.size).toBe(0)
+    expect(log).toHaveBeenCalledExactlyOnceWith(expect.any(String), chunkError)
+  })
+
+  it('still handles the error if the same page was requested twice', async () => {
+    const router = createTestRouter()
+    await open(router, '/')
+
+    const first = open(router, '/late')
+    await waitForTasks()
+    const second = open(router, '/late')
+    await waitForTasks()
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    failLatePage()
+    await Promise.all([first, second])
+
+    expect(assign).toHaveBeenCalledExactlyOnceWith('/ImplPlanViewer/late')
   })
 })

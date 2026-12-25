@@ -8,6 +8,7 @@ export interface AppError {
   kind: 'load' | 'data' | 'unexpected'
   /** Address to load again. Without it, the current one. */
   target?: string
+  /** What is wrong with the data. Messages of exceptions only go to the console. */
   details?: string[]
 }
 
@@ -29,11 +30,7 @@ export const useAppStatusStore = defineStore('appStatus', {
 
     failUnexpectedly(error: unknown, target?: string): void {
       console.error('Unexpected application error', error)
-      this.fail({
-        kind: 'unexpected',
-        target,
-        details: error instanceof Error && error.message ? [error.message] : [],
-      })
+      this.fail({ kind: 'unexpected', target })
     },
   },
 })

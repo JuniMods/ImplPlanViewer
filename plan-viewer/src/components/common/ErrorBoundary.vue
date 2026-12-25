@@ -41,19 +41,6 @@ const root = ref<HTMLElement | null>(null)
 const capturedError = ref<unknown>(null)
 const activeError = computed(() => props.error ?? capturedError.value)
 const hasError = computed(() => activeError.value != null)
-const errorDetails = computed(() => {
-  const currentError = activeError.value
-
-  if (currentError instanceof Error) {
-    return currentError.message
-  }
-
-  if (typeof currentError === 'string' && currentError.trim()) {
-    return currentError
-  }
-
-  return null
-})
 
 const reset = async () => {
   capturedError.value = null
@@ -89,7 +76,6 @@ onErrorCaptured((error) => {
       <slot name="fallback" :error="activeError" :reset="reset">
         <component :is="titleTag" class="error-boundary__title">{{ title }}</component>
         <p class="error-boundary__description">{{ description }}</p>
-        <p v-if="errorDetails" class="error-boundary__details">{{ errorDetails }}</p>
         <BaseButton @click="reset">{{ resetLabel }}</BaseButton>
       </slot>
     </div>
@@ -132,17 +118,6 @@ onErrorCaptured((error) => {
 
 .error-boundary__description {
   color: var(--color-text-secondary);
-}
-
-.error-boundary__details {
-  max-width: 100%;
-  overflow-x: auto;
-  border-radius: var(--radius-sm);
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-error-tint);
-  color: var(--color-on-error-tint);
-  font-family: var(--font-mono);
-  font-size: var(--text-code);
 }
 
 /* Same reason as in `BaseCard`. */
