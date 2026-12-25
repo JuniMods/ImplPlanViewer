@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import type { ProposedChange } from '../../../src/types'
-import { parseScopeAreas, splitScope } from '../../../src/utils/parsers/scopeAreas'
+import {
+  findScopeAreaChange,
+  parseScopeAreas,
+  splitScope,
+} from '../../../src/utils/parsers/scopeAreas'
 
 const createChange = (heading: string, what = '', how = ''): ProposedChange => ({
   heading,
@@ -70,5 +74,47 @@ garden. Watershed is another word.
 
   it('has no areas without scope and headings', () => {
     expect(parseScopeAreas('text', null, [createChange('')])).toEqual([])
+  })
+})
+
+describe('findScopeAreaChange', () => {
+  it('finds the change of every area that the parser took from a heading', () => {
+    const changes = [
+      createChange('`Shed` (roof, door)'),
+      createChange('Fence'),
+      createChange('**fence**'),
+      createChange(''),
+    ]
+    const areas = parseScopeAreas('', 'garden, shed, fence (north)', changes)
+
+    expect(areas.map((area) => [area.name, findScopeAreaChange(area, changes)])).toEqual([
+      ['garden', -1],
+      ['shed', 0],
+      ['fence', 1],
+    ])
+  })
+
+  it('finds the change that decided the kind of change if several are about the area', () => {
+    const changes = [
+      createChange('Shed (door)', 'Red paint'),
+      createChange('Shed (lamp)', 'Remove the lamp'),
+      createChange('Shed (roof)', 'Add a roof'),
+      createChange('Fence (north)', 'Green paint'),
+      createChange('Fence (south)', 'Blue paint'),
+    ]
+    const areas = parseScopeAreas('', null, changes)
+
+    expect(
+      areas.map((area) => [area.name, area.changeType, findScopeAreaChange(area, changes)])
+    ).toEqual([
+      ['Shed', 'remove', 1],
+      ['Fence', undefined, 3],
+    ])
+  })
+
+  it('still finds a change if the kind of change does not fit any of them', () => {
+    const area = { name: 'Shed', source: 'heading', changeType: 'add', mentions: 1 } as const
+
+    expect(findScopeAreaChange(area, [createChange('Fence'), createChange('Shed')])).toBe(1)
   })
 })

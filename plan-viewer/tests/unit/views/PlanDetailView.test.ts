@@ -132,6 +132,13 @@ describe('PlanDetailView', () => {
     }
   })
 
+  it('connects the areas of the scope map with the cards of their changes', async () => {
+    const html = await renderPlanDetailView('/JuniMods/ImplPlanViewer/67')
+
+    expect(html).toMatch(/<article[^>]*id="plan-change-1"/u)
+    expect(html).toMatch(/<button[^>]*scope-impact-map__name[^>]*>\s*Detail Layout\s*<\/button>/u)
+  })
+
   it('names withheld free text once instead of showing empty sections', async () => {
     const html = await renderPlanDetailView('/JuniMods/ImplPlanViewer/67', [
       createParsedPlan('67_detail.md', false),

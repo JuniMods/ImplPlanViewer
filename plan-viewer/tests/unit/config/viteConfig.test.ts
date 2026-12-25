@@ -25,7 +25,6 @@ describe('vite bundle optimization config', () => {
     expect(manualChunks('/project/node_modules/shiki/dist/core.mjs')).toBeUndefined()
     expect(manualChunks('/project/node_modules/@shikijs/langs/dist/yaml.mjs')).toBeUndefined()
     expect(manualChunks('/project/node_modules/markdown-it/dist/index.mjs')).toBeUndefined()
-    expect(manualChunks('/project/node_modules/d3/src/index.js')).toBeUndefined()
   })
 })
 

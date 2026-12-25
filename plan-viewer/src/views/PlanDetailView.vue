@@ -59,6 +59,18 @@ const goBackToIndex = (): void => {
   void router.push(listLocation.value)
 }
 
+/** Shows the change an area of the scope map belongs to and continues there with the keyboard. */
+const openChange = (index: number): void => {
+  const card = document.getElementById(`plan-change-${index + 1}`)
+  const details = card?.querySelector('details')
+
+  if (card && details) {
+    details.open = true
+    card.scrollIntoView({ block: 'nearest' })
+    details.querySelector('summary')?.focus()
+  }
+}
+
 useKeyboard({
   enabled: computed(() => Boolean(repository.value && plan.value)),
   onPreviousPlan: () => navigateToIndex(currentPlanIndex.value - 1),
@@ -136,12 +148,18 @@ const generatedAt = computed(() =>
           </p>
           <AIIntentCard
             v-for="(change, index) in plan.proposedChanges"
+            :id="`plan-change-${index + 1}`"
             :key="`${change.heading}-${index}`"
+            class="plan-detail-view__change"
             :change="change"
             :index="index"
           />
         </BaseCard>
-        <ScopeImpactMap :scope-areas="plan.scopeAreas" :plan-label="plan.title" />
+        <ScopeImpactMap
+          :scope-areas="plan.scopeAreas"
+          :changes="plan.proposedChanges"
+          @select-change="openChange"
+        />
       </section>
 
       <section id="plan-timeline">
@@ -200,6 +218,11 @@ const generatedAt = computed(() =>
 .plan-detail-view__not-found-copy,
 .plan-detail-view__empty {
   color: var(--color-text-secondary);
+}
+
+/* Marks the card that the scope map has opened, also after a mouse click. */
+.plan-detail-view__change:focus-within {
+  border-color: var(--color-primary);
 }
 
 @media (min-width: 1280px) {

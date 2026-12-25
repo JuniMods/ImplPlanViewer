@@ -204,11 +204,12 @@ This document lists every Vue component in `plan-viewer/src/components`, includi
 ### `detail/ScopeImpactMap.vue`
 - **Props:**
   - `scopeAreas?: ScopeArea[]` (default: `[]`)
-  - `planLabel?: string` (default: `'Implementation Plan'`)
-- **Emits:** none
-- **Usage:**
+  - `changes?: ProposedChange[]` (default: `[]`), makes the areas selectable that belong to one of them
+- **Emits:**
+  - `select-change(index: number)`, position of the change in `changes`
+- **Usage:** Why this is no graph: [DESIGN.md](../DESIGN.md#scope-map)
   ```vue
-  <ScopeImpactMap :scope-areas="plan.scopeAreas" :plan-label="plan.title" />
+  <ScopeImpactMap :scope-areas="plan.scopeAreas" :changes="plan.proposedChanges" @select-change="openChange" />
   ```
 
 ### `detail/PhaseTimeline.vue`

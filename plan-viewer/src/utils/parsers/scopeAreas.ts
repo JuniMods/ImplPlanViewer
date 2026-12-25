@@ -40,6 +40,9 @@ export const splitScope = (scope: string): string[] => {
 /** `Client UI (dialogs, toasts)` is about the area `Client UI`. */
 const removeDetails = (name: string): string => name.replace(/\s*\([^()]*\)$/u, '') || name
 
+const getChangeAreaName = (change: ProposedChange): string =>
+  removeDetails(toPlainText(change.heading))
+
 /** The first verb decides, so "Add delete button" adds something. Names in code are no verbs. */
 const detectChangeType = ({
   heading,
@@ -50,6 +53,20 @@ const detectChangeType = ({
     .map((text) => text.replace(/`[^`]*`/gu, '').match(CHANGE_VERB_PATTERN))
     .find((result) => result !== null)
   return match ? CHANGE_TYPES.find((_type, index) => match[index + 1]) : undefined
+}
+
+/**
+ * Index of the change about this area, or -1 if only the scope names it. Of several changes, it is
+ * the one that decided the kind of change of the area.
+ */
+export const findScopeAreaChange = (area: ScopeArea, changes: ProposedChange[]): number => {
+  const isAboutArea = (change: ProposedChange): boolean =>
+    getChangeAreaName(change).toLowerCase() === area.name.toLowerCase()
+  const index = changes.findIndex(
+    (change) => isAboutArea(change) && detectChangeType(change) === area.changeType
+  )
+
+  return index >= 0 ? index : changes.findIndex(isAboutArea)
 }
 
 const toComparable = (text: string): string => text.replace(/\s+/gu, ' ').toLowerCase()
@@ -83,7 +100,7 @@ export const parseScopeAreas = (
   }
 
   for (const change of changes) {
-    const name = removeDetails(toPlainText(change.heading))
+    const name = getChangeAreaName(change)
     if (!name) {
       continue
     }
