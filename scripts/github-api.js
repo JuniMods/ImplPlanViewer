@@ -101,12 +101,21 @@ const request = async (path, { token, accept, read }) => {
   }
 }
 
+const parseJson = (text) => {
+  try {
+    return JSON.parse(text)
+  } catch {
+    // The original message quotes the response, and the workflow log is public.
+    throw new Error('Response is not valid JSON')
+  }
+}
+
 // Both return null for 404.
 const requestJson = (path, token) =>
   request(path, {
     token,
     accept: 'application/vnd.github+json',
-    read: (response) => response.json(),
+    read: async (response) => parseJson(await response.text()),
   })
 
 // The default media type leaves `content` empty for files over 1 MB, the raw one does not.

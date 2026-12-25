@@ -119,6 +119,7 @@ if (require.main === module) {
 }
 
 module.exports = {
+  describeMissingPlans,
   fetchPlans,
   parseRepositoryInput,
 }

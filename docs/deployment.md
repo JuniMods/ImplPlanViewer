@@ -127,7 +127,10 @@ The manifests contain the same information in optional fields:
 `scripts/fetch-plans.js` drops the plans listed in `IMPLPLAN_EXCLUDE_PLANS` before it loads any content. Logs, artifacts, the run summary and the manifests neither name nor count them.
 
 - After changing the secret, start a new run of **Build and Deploy**. Do not use **Re-run failed jobs**: it reuses the results of the other repositories. If one of them still contains a plan that is now excluded, **Build Vue Application** fails and nothing is published. This check cannot help if only **Deploy to GitHub Pages** is repeated, because that publishes the site as it was built before the change.
-- Artifacts of earlier runs keep a plan for up to one day. Delete them, or the runs, if it should disappear at once.
+- When the new run has succeeded, delete all earlier runs of **Build and Deploy**. Deleting only their artifacts is not enough:
+  - The artifacts expire after one day, but the run summaries, annotations and logs stay public much longer. They contain the number of plans and the path of every plan with an error or warning. Compared with a newer run, they also show how many plans are missing.
+  - **Re-run all jobs** uses the workflow and scripts of the original commit and loads all plans again. A run from before `IMPLPLAN_EXCLUDE_PLANS` was supported would publish every plan.
+- The log shows whether the secret is set, because GitHub prints `***` for a secret with a value and nothing for a missing one. It does not show the value.
 - An invalid value fails the fetch jobs and **Build Vue Application**, so nothing is published. The message does not show the value.
 - If a repository has no other plans, it is published with 0 plans and the usual warning. If no plans remain on the whole site, the run fails and the previous site stays online, including plans that are now excluded. Unpublish it under **Settings → Pages** in that case.
 

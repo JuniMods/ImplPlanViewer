@@ -5,6 +5,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 
+const { describeMissingPlans: describeListing } = require('../../scripts/fetch-plans.js')
 const { isExcludedPlan, parsePlanExclusions } = require('../../scripts/plan-exclusions.js')
 
 const INVALID_VALUES = [
@@ -58,6 +59,9 @@ const createResult = ({ files = [], errors = [], warnings = [] }) => ({
   plans: files.map((name) => ({ path: `implementation-plans/${name}` })),
   validation: { errors, warnings },
 })
+
+const describeMissingPlans = (folders) =>
+  describeListing(folders.map((name) => ({ type: 'dir', name })))
 
 test('nothing is excluded without a value', () => {
   for (const value of [undefined, '', ' \n']) {
@@ -113,6 +117,7 @@ test('stored results with a plan that is now excluded are not published', (t) =>
     { files: ['001_a.md', '012_secret.md'] },
     { errors: ['implementation-plans/12-secret.md: File not found'] },
     { warnings: ['implementation-plans/012_secret.md: Missing Scope frontmatter'] },
+    { warnings: [describeMissingPlans(['done', '012_secret'])] },
   ]) {
     const { status, stdout, stderr } = collect(t, createResult(result), 'Acme/garden:12')
     assert.equal(status, 1)
@@ -125,7 +130,10 @@ test('stored results with a plan that is now excluded are not published', (t) =>
 test('stored results without excluded plans are published', (t) => {
   const result = createResult({
     files: ['001_a.md', '112_b.md'],
-    warnings: ['implementation-plans/001_a.md: See implementation-plans/012_other.md'],
+    warnings: [
+      'implementation-plans/001_a.md: See implementation-plans/012_other.md',
+      describeMissingPlans(['112_done', 'done_12']),
+    ],
   })
   const { status, stdout, stderr } = collect(t, result, 'acme/garden:12; acme/kitchen:1')
 

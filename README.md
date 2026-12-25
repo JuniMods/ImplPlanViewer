@@ -283,7 +283,7 @@ acme/garden:12,15; acme/kitchen:3
 - An invalid value stops the run, and the published site stays as it is.
 - Numbers and repositories that do not exist are ignored without a message. Check the site after a change, and update the secret if a repository or plan is renamed.
 - Only the plan itself is left out. If another plan mentions it, that text is still published.
-- Start a new run after a change, see [Excluded plans](docs/deployment.md#excluded-plans).
+- After a change, start a new run. When it has succeeded, delete the earlier runs, because they still contain data about the plans. See [Excluded plans](docs/deployment.md#excluded-plans).
 
 ### 1) Configure ImplPlanViewer repository settings
 

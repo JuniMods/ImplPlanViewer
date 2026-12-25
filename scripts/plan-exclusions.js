@@ -6,6 +6,8 @@ const ENTRY_PATTERN = /^([\w.-]+\/[\w.-]+)\s*:\s*(\d+(?:\s*,\s*\d+)*)$/
 const FILE_NUMBER_PATTERN = /^\d+/
 // Messages of fetch-plans.js and parse-plans.js start with the path of the plan.
 const MESSAGE_PATH_PATTERN = /^implementation-plans\/(.+)/s
+// The only message that names folders instead, see describeMissingPlans in fetch-plans.js.
+const MESSAGE_FOLDERS_PATTERN = /^implementation-plans: .*Subfolders are not read: (.+)/s
 
 const normalizeNumber = (digits) => digits.replace(/^0+(?=\d)/, '')
 
@@ -33,6 +35,11 @@ const parsePlanExclusions = (value) => {
   return exclusions
 }
 
+const getNamesInMessage = (message) => {
+  const path = message.match(MESSAGE_PATH_PATTERN)?.[1]
+  return path ? [path] : (message.match(MESSAGE_FOLDERS_PATTERN)?.[1].split(', ') ?? [])
+}
+
 const isExcludedPlan = (exclusions, repository, fileName) => {
   const digits = fileName.match(FILE_NUMBER_PATTERN)?.[0]
   return (
@@ -45,11 +52,9 @@ const isExcludedPlan = (exclusions, repository, fileName) => {
 const assertNoExcludedPlans = (exclusions, parsedResults) => {
   for (const { repository, plans = [], validation = {} } of parsedResults) {
     const messages = [...(validation.errors ?? []), ...(validation.warnings ?? [])]
-    const fileNames = [...plans.map((plan) => plan.path), ...messages]
-      .map((text) => text?.match(MESSAGE_PATH_PATTERN)?.[1])
-      .filter(Boolean)
+    const names = [...plans.map((plan) => plan.path ?? ''), ...messages].flatMap(getNamesInMessage)
 
-    if (fileNames.some((fileName) => isExcludedPlan(exclusions, repository, fileName))) {
+    if (names.some((name) => isExcludedPlan(exclusions, repository, name))) {
       throw new Error(
         'The stored results do not match the current settings. Start a new run of this workflow instead of re-running jobs.'
       )
