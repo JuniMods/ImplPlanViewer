@@ -51,6 +51,10 @@ describe('ScopeImpactMap', () => {
     expect(html).not.toMatch(/data-testid="scope-impact-map-(?:add|modify|remove|empty)"/u)
   })
 
+  it('keeps the list semantics that Safari drops without list markers', async () => {
+    expect(await renderMap([createArea('Compost')])).toMatch(/<ul[^>]* role="list"/u)
+  })
+
   it('makes only areas selectable that belong to a change', async () => {
     const html = await renderMap(
       [createArea('Shed'), createArea('client', { source: 'frontmatter' })],
@@ -58,7 +62,7 @@ describe('ScopeImpactMap', () => {
     )
 
     expect(html.match(/<button[^>]*>[^<]*<\/button>/gu)?.map(getText)).toEqual(['Shed'])
-    expect(getText(html)).toContain('Select an area to open its change.')
+    expect(getText(html)).toContain('Select an underlined area to open its change.')
     expect(getText(html)).toContain('client 1 mention')
   })
 
@@ -66,7 +70,7 @@ describe('ScopeImpactMap', () => {
     const html = await renderMap([createArea('client', { source: 'frontmatter' })])
 
     expect(html).not.toContain('<button')
-    expect(html).not.toContain('Select an area')
+    expect(html).not.toContain('Select an')
   })
 
   it('says so if the plan names no areas', async () => {

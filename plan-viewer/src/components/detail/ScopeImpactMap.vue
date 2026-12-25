@@ -60,7 +60,7 @@ const isSelectable = computed(() => areas.value.some(({ changeIndex }) => change
     <p v-else class="scope-impact-map__hint" data-testid="scope-impact-map-summary">
       {{ formatCount(areas.length, 'area') }}. The kind of change is derived from the wording of the
       plan.
-      <template v-if="isSelectable">Select an area to open its change.</template>
+      <template v-if="isSelectable">Select an underlined area to open its change.</template>
     </p>
 
     <section
@@ -75,7 +75,7 @@ const isSelectable = computed(() => areas.value.some(({ changeIndex }) => change
         {{ group.label }} ({{ group.areas.length }})
       </h3>
 
-      <ul class="scope-impact-map__areas">
+      <ul class="scope-impact-map__areas" role="list">
         <li v-for="area in group.areas" :key="area.name" class="scope-impact-map__area">
           <button
             v-if="area.changeIndex >= 0"
@@ -152,6 +152,7 @@ const isSelectable = computed(() => areas.value.some(({ changeIndex }) => change
 }
 
 .scope-impact-map__area {
+  position: relative;
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -170,18 +171,40 @@ const isSelectable = computed(() => areas.value.some(({ changeIndex }) => change
 
 .scope-impact-map__name--selectable {
   border: 0;
-  border-radius: var(--radius-sm);
   padding: 0;
   background: none;
   color: var(--color-primary);
   text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 2px;
   cursor: pointer;
   transition: color var(--transition-fast);
 }
 
 .scope-impact-map__name--selectable:hover {
   color: var(--color-primary-hover);
-  text-decoration: underline;
+}
+
+/* Stretches the button over the whole box, including its border. */
+.scope-impact-map__name--selectable::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-default);
+}
+
+.scope-impact-map__name--selectable:hover::after {
+  border-color: var(--color-primary);
+}
+
+.scope-impact-map__name--selectable:focus-visible {
+  outline: none;
+}
+
+.scope-impact-map__name--selectable:focus-visible::after {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 
 .scope-impact-map__mentions {
