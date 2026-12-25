@@ -77,6 +77,15 @@ watch(
   { immediate: true }
 )
 
+const sections = computed(() => [
+  ...(plan.value?.freeTextWithheld ? [] : [{ id: 'plan-objective', label: 'Objective' }]),
+  { id: 'plan-intent', label: 'AI Intent' },
+  { id: 'plan-timeline', label: 'Timeline' },
+  { id: 'plan-testing', label: 'Testing' },
+  { id: 'plan-success', label: 'Success' },
+  ...(plan.value?.freeTextWithheld ? [] : [{ id: 'plan-notes', label: 'Notes' }]),
+])
+
 const isNotFound = computed(() => !repository.value || !plan.value)
 const generatedAt = computed(() =>
   repository.value ? plansStore.generatedAtByRepository[repository.value.fullName] : undefined
@@ -107,12 +116,14 @@ const generatedAt = computed(() =>
         class="plan-detail-view__section-nav"
         aria-label="Plan sections"
       >
-        <BaseButton v-if="!plan.freeTextWithheld" href="#plan-objective">Objective</BaseButton>
-        <BaseButton href="#plan-intent">AI Intent</BaseButton>
-        <BaseButton href="#plan-timeline">Timeline</BaseButton>
-        <BaseButton href="#plan-testing">Testing</BaseButton>
-        <BaseButton href="#plan-success">Success</BaseButton>
-        <BaseButton v-if="!plan.freeTextWithheld" href="#plan-notes">Notes</BaseButton>
+        <!-- Router links count as the current page, no matter which section they lead to. -->
+        <BaseButton
+          v-for="{ id, label } in sections"
+          :key="id"
+          :to="{ hash: `#${id}`, query: route.query }"
+          aria-current="false"
+          >{{ label }}</BaseButton
+        >
       </BaseCard>
 
       <BaseCard
@@ -214,6 +225,16 @@ const generatedAt = computed(() =>
   :deep(.plan-navigation),
   :deep(.plan-header__top-row) {
     display: none !important;
+  }
+
+  /* Same reason as in `BaseCard`. */
+  .plan-detail-view,
+  .plan-detail-view__split-grid {
+    display: block;
+  }
+
+  .plan-detail-view__split-grid > :deep(* + *) {
+    margin-top: var(--space-4);
   }
 }
 </style>

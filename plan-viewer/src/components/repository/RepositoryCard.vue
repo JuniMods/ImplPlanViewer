@@ -62,7 +62,7 @@ const visibilityLabel = computed(() => (props.repository?.private ? 'Private' : 
         </div>
       </dl>
 
-      <ul class="repository-card__states">
+      <ul v-if="repository.archived || repository.disabled" class="repository-card__states">
         <li v-if="repository.archived">Archived</li>
         <li v-if="repository.disabled">Disabled</li>
       </ul>
@@ -95,6 +95,7 @@ const visibilityLabel = computed(() => (props.repository?.private ? 'Private' : 
 }
 
 .repository-card__name {
+  min-width: 0;
   font-size: var(--text-h3);
   line-height: var(--line-height-h3);
 }
@@ -132,12 +133,17 @@ const visibilityLabel = computed(() => (props.repository?.private ? 'Private' : 
 .repository-card__badge,
 .repository-card__states li,
 .repository-card__topics li {
+  min-width: 0;
   border-radius: var(--radius-sm);
   padding: 0 var(--space-2);
   font-size: var(--text-caption);
   line-height: 22px;
   background: var(--color-neutral-tint);
   color: var(--color-on-neutral-tint);
+}
+
+.repository-card__badge {
+  flex-shrink: 0;
 }
 
 .repository-card__link {

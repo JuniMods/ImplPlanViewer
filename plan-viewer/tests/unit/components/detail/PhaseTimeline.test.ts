@@ -49,6 +49,32 @@ describe('PhaseTimeline', () => {
     expect(html).toContain('○')
   })
 
+  it('shows progress per phase as text and dot, and the status of each step as text', async () => {
+    const step = (text: string, completed: boolean | null) => ({ text, completed })
+    const html = await renderTimeline([
+      { number: 1, name: 'Done', steps: [step('A', true)] },
+      { number: 2, name: 'Partial', steps: [step('B', true), step('C', false), step('D', false)] },
+      { number: 3, name: 'Open', steps: [step('E', false)] },
+      { number: 4, name: 'Unknown', steps: [step('F', null)] },
+    ])
+    const getAll = (pattern: RegExp) => [...html.matchAll(pattern)].map(([, value]) => value)
+
+    expect(
+      getAll(/phase-timeline__item phase-timeline__item--(\w+)|phase-timeline__item--(\w+)/gu)
+    ).toEqual(['done', 'partial', 'open', 'unknown'])
+    expect(html).toContain('1/1 steps complete (100%)')
+    expect(html).toContain('1/3 steps complete (33%)')
+    expect(html).toContain('0/1 steps complete (0%)')
+    expect(getAll(/class="sr-only"[^>]*>([^<]*)</gu)).toEqual([
+      'Done:',
+      'Done:',
+      'Open:',
+      'Open:',
+      'Open:',
+      'Status unknown:',
+    ])
+  })
+
   it('names the status unknown for steps without a checkbox', async () => {
     const html = await renderTimeline([
       { number: 1, name: 'Paint', steps: [{ text: 'Buy paint', completed: null }] },

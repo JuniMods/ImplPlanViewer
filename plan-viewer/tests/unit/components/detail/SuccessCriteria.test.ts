@@ -36,6 +36,8 @@ describe('SuccessCriteria', () => {
     expect(html).toContain('Dependency contracts are satisfied')
     expect(html).toContain('✓')
     expect(html).toContain('○')
+    expect(html.match(/>Done:</gu)).toHaveLength(2)
+    expect(html.match(/>Open:</gu)).toHaveLength(1)
   })
 
   it('renders empty state when criteria are missing', async () => {

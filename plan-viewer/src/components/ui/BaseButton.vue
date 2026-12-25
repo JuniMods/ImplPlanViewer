@@ -66,9 +66,11 @@ const attributes = computed(() => {
 }
 
 .base-button--icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 32px;
   padding: 0;
-  font-size: var(--text-h3);
 }
 
 .base-button:not(:disabled):hover {
@@ -83,5 +85,11 @@ const attributes = computed(() => {
   color: var(--color-text-muted);
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+@media print {
+  .base-button {
+    display: none;
+  }
 }
 </style>

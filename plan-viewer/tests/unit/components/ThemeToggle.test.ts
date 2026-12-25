@@ -29,21 +29,24 @@ const renderToggle = async (mode?: ThemeMode | 'unexpected'): Promise<string> =>
   return renderToString(app)
 }
 
+const getIcon = (html: string): string | undefined => /<path d="([^"]+)"/u.exec(html)?.[1]
+
 describe('ThemeToggle', () => {
-  it('renders light and dark icons with matching labels', async () => {
+  it('renders a different icon per mode with matching label and tooltip', async () => {
     const lightHtml = await renderToggle(ThemeMode.LIGHT)
     const darkHtml = await renderToggle(ThemeMode.DARK)
 
-    expect(lightHtml).toContain('☀️')
-    expect(lightHtml).toContain('Switch theme (current: light)')
-    expect(darkHtml).toContain('🌙')
-    expect(darkHtml).toContain('Switch theme (current: dark)')
+    expect(getIcon(lightHtml)).not.toBe(getIcon(darkHtml))
+    expect(lightHtml).toContain('aria-label="Switch theme (current: light)"')
+    expect(lightHtml).toContain('title="Switch theme (current: light)"')
+    expect(darkHtml).toContain('aria-label="Switch theme (current: dark)"')
+    expect(darkHtml).toContain('title="Switch theme (current: dark)"')
   })
 
   it('falls back to system presentation for unexpected mode values', async () => {
     const html = await renderToggle('unexpected')
 
-    expect(html).toContain('🖥️')
+    expect(getIcon(html)).toBe(getIcon(await renderToggle(ThemeMode.SYSTEM)))
     expect(html).toContain('Switch theme (current: system)')
   })
 })

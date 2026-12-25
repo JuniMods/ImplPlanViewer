@@ -54,3 +54,22 @@ export const truncateText = (
 
   return wasLineTruncated ? appendEllipsis(output, ellipsis) : output
 }
+
+export interface TextPart {
+  text: string
+  isMatch: boolean
+}
+
+/** Splits a text at every occurrence of the query, regardless of upper and lower case. */
+export const splitMatches = (text: string, query: string): TextPart[] => {
+  const needle = query.trim().replace(/[\\^$.*+?()[\]{}|/]/gu, String.raw`\$&`)
+  if (!needle) {
+    return [{ text, isMatch: false }]
+  }
+
+  // The group keeps the matches in the result, at every odd position.
+  return text
+    .split(new RegExp(`(${needle})`, 'iu'))
+    .map((part, index) => ({ text: part, isMatch: index % 2 === 1 }))
+    .filter((part) => part.text !== '')
+}

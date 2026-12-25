@@ -106,7 +106,6 @@
   --shadow-md: 0 4px 6px light-dark(rgb(0 0 0 / 0.1), rgb(0 0 0 / 0.4));
   --shadow-lg: 0 10px 15px light-dark(rgb(0 0 0 / 0.1), rgb(0 0 0 / 0.5));
 
-  --z-raised: 100;
   --z-sticky: 200;
   --z-dropdown: 900;
 
@@ -129,4 +128,15 @@
 
 :root[data-theme='dark'] {
   color-scheme: dark;
+}
+
+/* Paper is white. Without backgrounds, badges, progress bars and phase dots would lose their meaning. */
+@media print {
+  :root {
+    print-color-adjust: exact;
+  }
+
+  :root[data-theme] {
+    color-scheme: light;
+  }
 }

@@ -79,9 +79,11 @@ onErrorCaptured((error) => {
 </template>
 
 <style scoped>
-.error-boundary,
+/* The content stands here instead of in the grid around the boundary, so the gap has to as well. */
 .error-boundary__content {
-  min-height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
 }
 
 .error-boundary__fallback {
@@ -114,5 +116,16 @@ onErrorCaptured((error) => {
   color: var(--color-on-error-tint);
   font-family: var(--font-mono);
   font-size: var(--text-code);
+}
+
+/* Same reason as in `BaseCard`. */
+@media print {
+  .error-boundary__content {
+    display: block;
+  }
+
+  .error-boundary__content > :deep(* + *) {
+    margin-top: var(--space-6);
+  }
 }
 </style>

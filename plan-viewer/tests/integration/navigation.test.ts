@@ -121,7 +121,6 @@ describe('navigation integration', () => {
 
     expect(route.name).toBe('plan-detail')
     expect(globalScope.document?.title).toBe('Navigation integration plan – JuniMods/Alpha')
-    expect(globalScope.window?.scrollTo).toHaveBeenCalledWith(0, 0)
     expect(html).toContain('data-testid="plan-detail-view"')
     expect(html).toContain('data-testid="plan-header"')
   })

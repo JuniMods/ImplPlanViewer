@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 
 import { useMarkdown, useMarkdownHtml } from '../../composables'
 import type { ProposedChange } from '../../types'
+import { BaseDisclosure } from '../ui'
 
 const props = defineProps<{
   change: ProposedChange
@@ -32,22 +33,17 @@ watch(
     isOpen.value = nextIndex === 0
   }
 )
-
-const onToggle = (event: Event): void => {
-  const details = event.currentTarget
-  if (details instanceof HTMLDetailsElement) {
-    isOpen.value = details.open
-  }
-}
 </script>
 
 <template>
   <article class="ai-intent-card" data-testid="ai-intent-card">
-    <details class="ai-intent-card__panel" :open="isOpen" @toggle="onToggle">
-      <summary class="ai-intent-card__summary" data-testid="ai-intent-card-summary">
-        <span class="ai-intent-card__heading">{{ index + 1 }}. {{ headingText }}</span>
+    <BaseDisclosure v-model:open="isOpen">
+      <template #summary>
+        <h3 class="ai-intent-card__heading" data-testid="ai-intent-card-summary">
+          {{ index + 1 }}. {{ headingText }}
+        </h3>
         <span v-if="emoji">{{ emoji }}</span>
-      </summary>
+      </template>
 
       <div class="ai-intent-card__content">
         <section
@@ -55,7 +51,7 @@ const onToggle = (event: Event): void => {
           class="ai-intent-card__section"
           data-testid="ai-intent-what"
         >
-          <h3 class="ai-intent-card__label">What</h3>
+          <h4 class="ai-intent-card__label">What</h4>
           <!-- eslint-disable vue/no-v-html -->
           <div
             v-if="whatHtml && !whatError"
@@ -74,7 +70,7 @@ const onToggle = (event: Event): void => {
           class="ai-intent-card__section"
           data-testid="ai-intent-why"
         >
-          <h3 class="ai-intent-card__label">Why</h3>
+          <h4 class="ai-intent-card__label">Why</h4>
           <!-- eslint-disable vue/no-v-html -->
           <div
             v-if="whyHtml && !whyError"
@@ -93,7 +89,7 @@ const onToggle = (event: Event): void => {
           class="ai-intent-card__section"
           data-testid="ai-intent-how"
         >
-          <h3 class="ai-intent-card__label">How</h3>
+          <h4 class="ai-intent-card__label">How</h4>
           <!-- eslint-disable vue/no-v-html -->
           <div
             v-if="howHtml && !howError"
@@ -112,7 +108,7 @@ const onToggle = (event: Event): void => {
           class="ai-intent-card__section ai-intent-card__section--wide"
           data-testid="ai-intent-details"
         >
-          <h3 class="ai-intent-card__label">Details</h3>
+          <h4 class="ai-intent-card__label">Details</h4>
           <!-- eslint-disable vue/no-v-html -->
           <div
             v-if="detailsHtml && !detailsError"
@@ -126,7 +122,7 @@ const onToggle = (event: Event): void => {
           </p>
         </section>
       </div>
-    </details>
+    </BaseDisclosure>
   </article>
 </template>
 
@@ -136,29 +132,13 @@ const onToggle = (event: Event): void => {
   border-radius: var(--radius-md);
 }
 
-.ai-intent-card__panel {
-  padding: var(--space-3) var(--space-4);
-}
-
-.ai-intent-card__summary {
-  list-style: none;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.ai-intent-card__summary::-webkit-details-marker {
-  display: none;
-}
-
 .ai-intent-card__heading {
+  min-width: 0;
   font-size: var(--text-h4);
-  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-h4);
 }
 
 .ai-intent-card__content {
-  margin-top: var(--space-3);
   display: grid;
   gap: var(--space-3);
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -182,5 +162,21 @@ const onToggle = (event: Event): void => {
 
 .ai-intent-card__fallback {
   color: var(--color-text-secondary);
+}
+
+/* A third of the paper is too narrow for tables. No grids for the same reason as in `BaseCard`. */
+@media print {
+  .ai-intent-card__content,
+  .ai-intent-card__section {
+    display: block;
+  }
+
+  .ai-intent-card__section + .ai-intent-card__section {
+    margin-top: var(--space-3);
+  }
+
+  .ai-intent-card__label {
+    margin-bottom: var(--space-2);
+  }
 }
 </style>

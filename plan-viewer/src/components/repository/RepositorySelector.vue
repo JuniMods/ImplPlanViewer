@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, useId, watch } from 'vue'
 
 import type { Repository } from '../../types'
 import { findRepository } from '../../utils'
@@ -20,6 +20,9 @@ const emit = defineEmits<{
   'update:modelValue': [value: string]
   select: [value: string]
 }>()
+
+const inputId = useId()
+const optionsId = useId()
 
 const inputValue = computed({
   get: () => props.modelValue,
@@ -64,13 +67,14 @@ watch(
 
 <template>
   <div class="repository-selector">
-    <label class="sr-only" for="repository-select">Repository</label>
+    <label class="sr-only" :for="inputId">Repository</label>
     <BaseInput
-      id="repository-select"
+      :id="inputId"
       v-model="inputValue"
       data-testid="repository-select"
       type="text"
-      list="repository-select-options"
+      :list="optionsId"
+      :title="inputValue"
       :placeholder="inputPlaceholder"
       :disabled="isDisabled"
       autocomplete="off"
@@ -78,17 +82,12 @@ watch(
       @keydown.enter.prevent="emitSelection(inputValue)"
     />
 
-    <datalist id="repository-select-options">
+    <datalist :id="optionsId">
       <option v-if="repositories.length === 0" value="">No repositories available</option>
       <option v-for="repository in repositories" :key="repository.id" :value="repository.fullName">
-        {{ repository.name }} ({{ repository.planCount }})
+        {{ repository.name }} ({{ repository.planCount
+        }}{{ repository.private ? ', private' : '' }})
       </option>
     </datalist>
   </div>
 </template>
-
-<style scoped>
-.repository-selector {
-  max-width: 256px;
-}
-</style>

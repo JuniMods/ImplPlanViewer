@@ -29,6 +29,7 @@ defineExpose({ focus })
   background: var(--color-surface);
   color: var(--color-text);
   font-size: var(--text-body);
+  text-overflow: ellipsis;
 }
 
 .base-input::placeholder {

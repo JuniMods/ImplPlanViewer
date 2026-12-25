@@ -90,18 +90,38 @@ const renderHomeView = async (path = '/', configure?: () => void): Promise<strin
   return html
 }
 
+const getPlanCount = (html: string): string | undefined =>
+  /data-testid="plan-count"[^>]*>([^<]*)</u.exec(html)?.[1]?.trim()
+
 describe('HomeView', () => {
-  it('renders repository selector, filters, search, and plan grid', async () => {
+  it('renders repository, filters and plan grid', async () => {
     const html = await renderHomeView()
 
     expect(html).toContain('data-testid="home-view"')
     expect(html).toContain('id="plans"')
-    expect(html).toContain('data-testid="repository-select"')
     expect(html).toContain('data-testid="error-boundary"')
-    expect(html).toContain('data-testid="plan-search"')
     expect(html).toContain('data-testid="plan-filters"')
     expect(html).toContain('data-testid="plan-grid"')
     expect(html).toContain('Alpha plan')
+    expect(getPlanCount(html)).toBe('1 plan')
+  })
+
+  it('leaves repository selection and search to the header', async () => {
+    const html = await renderHomeView()
+
+    expect(html).not.toContain('data-testid="repository-select"')
+    expect(html).not.toContain('data-testid="plan-search"')
+  })
+
+  it('does not blame filters for a repository without plans', async () => {
+    const html = await renderHomeView('/', () => {
+      usePlansStore().byRepository = { 'JuniMods/Alpha': [] }
+    })
+
+    expect(html).toContain('No plans yet')
+    expect(html).toContain('No plans found in this repository yet.')
+    expect(html).not.toContain('No plans match')
+    expect(getPlanCount(html)).toBe('0 plans')
   })
 
   it('loads repository from route param and shows filtered empty state', async () => {
@@ -112,7 +132,9 @@ describe('HomeView', () => {
 
     expect(html).toContain('Beta repository')
     expect(html).toContain('No results')
+    expect(html).toContain('No plans match the current filters.')
     expect(html).toContain('data-testid="plan-empty-state-clear"')
+    expect(getPlanCount(html)).toBe('0 of 1 plan')
   })
 
   it('links every card to its plan in the shown repository', async () => {

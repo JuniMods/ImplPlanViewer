@@ -37,6 +37,9 @@ This document decides how the app looks. Where the planning documents in `INITIA
 | Focus | Ring only, without the additional shadow | The ring alone reaches 3:1, and the shadow replaced the shadow of cards |
 | Screen sizes | 1024px and wider, no phone or tablet layouts | The app is a desktop tool |
 | Components | Only what the app uses is built | Unused variants were untested and broke unnoticed |
+| Icons | A few own SVG paths in `BaseIcon`, no emojis | Emojis look different on every system and ignore the theme, and a library is not worth it for six icons |
+| Repository and search | Once, in the header | They stay in reach while scrolling. The overview had both a second time |
+| Long lists | All cards are rendered, no pages and no virtual scrolling | 500 plans still scroll smoothly |
 
 The code has exactly one place for these values: `plan-viewer/src/assets/styles/design-tokens.css`. Components use its tokens and contain no fixed colors. `tests/unit/styles/designSystem.test.ts` checks this and the contrast in both themes. The tables below also describe elements that do not exist yet (e.g. modals, tabs, select); they apply once such an element is needed.
 
@@ -260,6 +263,7 @@ All spacing values are multiples of the base unit for consistent rhythm.
 - Horizontal padding: `24px`
 - Background: `White`
 - Border bottom: `1px solid Gray 200`
+- Stays at the top while scrolling. Always one row, only the repository and search fields get narrower
 
 #### Main Content Area
 - Padding: `24px`
@@ -699,7 +703,28 @@ Text on background, with the measured contrast.
 
 ---
 
+### Collapsible Areas
+
+| Property | Value |
+|----------|-------|
+| Click target | The whole closed area, padding `12px 16px` |
+| Arrow | `16px`, points right when closed and down when open |
+| Hover Background | `Gray 50` |
+
+---
+
 ### Progress Indicators
+
+#### Phase Dots
+
+| Progress | Dot |
+|----------|-----|
+| All steps done | Filled, `Success` |
+| Some steps done | Ring, `Primary` |
+| No step done | Ring, `Gray 500` |
+| Unknown | Dotted ring, `Gray 500` |
+
+The progress also stands below the name of the phase as text.
 
 #### Progress Bar
 
@@ -789,7 +814,7 @@ Text on background, with the measured contrast.
 
 ### Icon Library
 
-**Recommended**: Heroicons, Lucide, or Phosphor Icons
+`BaseIcon` contains the icons, drawn on a 24 × 24 grid with a `2px` line in the text color. If the app needs many more, use Heroicons, Lucide, or Phosphor Icons instead.
 
 ### Icon Sizes
 
@@ -846,9 +871,8 @@ Text on background, with the measured contrast.
 | Layer | Z-Index | Examples |
 |-------|---------|----------|
 | Base | `0` | Page content |
-| Raised | `100` | Cards with elevation |
 | Sticky | `200` | Sticky headers |
-| Dropdown | `900` | Menus, popovers |
+| Dropdown | `900` | Menus, popovers, skip link |
 | Modal | `1000` | Modal dialogs |
 | Tooltip | `1100` | Tooltips |
 | Notification | `1200` | Toasts, alerts |
@@ -945,6 +969,7 @@ Since this is a desktop management UI:
 - **Minimum supported width**: `1024px`
 - **Optimal experience**: `1280px - 1920px`
 - **Maximum content width**: `1440px` (centered on larger screens)
+- **Zoom**: 1920px at 200% leaves 960px. Nothing may be cut off or need sideways scrolling there
 
 ---
 
@@ -982,6 +1007,16 @@ Since this is a desktop management UI:
 - Focus indicators must be visible
 - Escape closes modals and dropdowns
 - Enter/Space activates buttons and links
+- Arrow keys and Escape switch plans and pages only if the focused element does not use them itself, like text fields, wide code blocks and wide tables. Buttons and links do not use them, so the keys keep working after a click
+- A new page moves the focus to its title, a link to a section to the title of the section
+
+### Print
+
+- Light colors in both themes, without header, footer, buttons and filters
+- Closed areas are printed open, long code lines wrap
+- Tables fit the paper: long paths and identifiers break, ordinary words do not. From seven columns on, all columns are equally wide with smaller text, and words break if there is no other way
+- What, Why and How stand below each other
+- Areas that can continue on the next page are blocks, not grids: Chromium prints split grids on top of each other
 
 ---
 
@@ -990,7 +1025,7 @@ Since this is a desktop management UI:
 - All values are CSS variables in `plan-viewer/src/assets/styles/design-tokens.css`. The file replaces the example that used to be here.
 - `light-dark(<light>, <dark>)` holds both theme values of a color. `useTheme` sets `data-theme`, which switches `color-scheme` and with it also native controls and scrollbars.
 - Transition variables contain duration and easing: `transition: color var(--transition-fast)`.
-- `BaseButton`, `BaseCard` and `BaseInput` in `plan-viewer/src/components/ui` are the only buttons, cards and text fields. `BaseButton` is the secondary button; the app has no action that needs another variant.
+- `BaseButton`, `BaseCard`, `BaseDisclosure` and `BaseInput` in `plan-viewer/src/components/ui` are the only buttons, cards, collapsible areas and text fields. `BaseButton` is the secondary button; the app has no action that needs another variant.
 - Rendered Markdown gets its styles from `plan-viewer/src/assets/styles/markdown.css`.
 
 ---

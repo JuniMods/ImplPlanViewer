@@ -4,18 +4,26 @@ import { RouterLink, type RouteLocationRaw } from 'vue-router'
 
 import type { PlanMetadata } from '../../types'
 import { formatDate, formatPlanNumber, getTypeBadgeStyle, truncateText } from '../../utils'
+import { splitMatches } from '../../utils/formatters/text'
+import { splitScope } from '../../utils/parsers/scopeAreas'
 import { BaseCard } from '../ui'
+import HighlightedText from './HighlightedText.vue'
 import PlanBadge from './PlanBadge.vue'
+
+const MAX_SCOPES = 2
 
 const props = withDefaults(
   defineProps<{
     plan: PlanMetadata
     to?: RouteLocationRaw | null
     compact?: boolean
+    /** Search text to mark in the card. */
+    highlight?: string
   }>(),
   {
     to: null,
     compact: false,
+    highlight: '',
   }
 )
 
@@ -26,6 +34,20 @@ const objective = computed(
     truncateText(props.plan.objectiveExcerpt, { maxChars: props.compact ? 90 : 130 }) ||
     'No objective summary available.'
 )
+
+const isFound = (scope: string): boolean =>
+  splitMatches(scope, props.highlight).some(({ isMatch }) => isMatch)
+
+const scopes = computed(() => {
+  // Found scopes come first, so "+n" does not hide why the search shows this card.
+  const all = splitScope(props.plan.scope).sort(
+    (left, right) => Number(isFound(right)) - Number(isFound(left))
+  )
+  return {
+    shown: (all.length > 0 ? all : ['']).slice(0, MAX_SCOPES),
+    hiddenCount: Math.max(0, all.length - MAX_SCOPES),
+  }
+})
 
 const dateLabel = computed(() => formatDate(props.plan.updatedAt) || 'Unknown date')
 
@@ -42,29 +64,44 @@ const typeColorClass = computed(() => `plan-card--${getTypeBadgeStyle(props.plan
   >
     <header class="plan-card__header">
       <p class="plan-card__number">{{ formatPlanNumber(plan) }}</p>
-      <PlanBadge kind="type" :value="plan.type" />
+      <PlanBadge kind="type" :value="plan.type" :highlight="highlight" />
     </header>
 
     <h3 class="plan-card__title">
-      <RouterLink v-if="to" :to="to" class="plan-card__link" data-testid="plan-card-link">{{
-        title
-      }}</RouterLink>
-      <template v-else>{{ title }}</template>
+      <RouterLink v-if="to" :to="to" class="plan-card__link" data-testid="plan-card-link"
+        ><HighlightedText :text="title" :query="highlight"
+      /></RouterLink>
+      <HighlightedText v-else :text="title" :query="highlight" />
     </h3>
-    <p v-if="!plan.freeTextWithheld" class="plan-card__objective">{{ objective }}</p>
+    <p v-if="!plan.freeTextWithheld" class="plan-card__objective">
+      <HighlightedText :text="objective" :query="highlight" />
+    </p>
 
     <div class="plan-card__badges">
-      <PlanBadge kind="scope" :value="plan.scope" />
-      <PlanBadge kind="priority" :value="plan.priority" />
+      <PlanBadge kind="priority" :value="plan.priority" :highlight="highlight" />
+      <PlanBadge
+        v-for="scope in scopes.shown"
+        :key="scope"
+        kind="scope"
+        :value="truncateText(scope, { maxChars: 32 })"
+        :highlight="highlight"
+      />
+      <span
+        v-if="scopes.hiddenCount > 0"
+        class="plan-card__more-scopes"
+        data-testid="plan-card-more-scopes"
+        >+{{ scopes.hiddenCount }}<span class="sr-only"> more scopes</span></span
+      >
     </div>
 
-    <div class="plan-card__progress" aria-label="Completion progress">
-      <div class="plan-card__progress-track">
+    <div class="plan-card__progress">
+      <div class="plan-card__progress-track" aria-hidden="true">
         <div
           class="plan-card__progress-fill"
           :style="{ width: `${plan.completionPercentage ?? 0}%` }"
         />
       </div>
+      <span class="sr-only">Completion:</span>
       <span class="plan-card__progress-value">{{
         plan.completionPercentage === null ? 'Unknown' : `${plan.completionPercentage}%`
       }}</span>
@@ -80,6 +117,8 @@ const typeColorClass = computed(() => `plan-card--${getTypeBadgeStyle(props.plan
 <style scoped>
 .plan-card {
   position: relative;
+  align-content: start;
+  height: 100%;
   border-left-width: 4px;
   transition:
     box-shadow var(--transition-normal),
@@ -145,7 +184,13 @@ const typeColorClass = computed(() => `plan-card--${getTypeBadgeStyle(props.plan
   min-height: calc(var(--line-height-body-small) * 2);
 }
 
+.plan-card__more-scopes {
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+}
+
 .plan-card__badges {
+  align-items: center;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);

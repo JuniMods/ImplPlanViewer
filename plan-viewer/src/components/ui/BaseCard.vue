@@ -3,7 +3,7 @@ withDefaults(
   defineProps<{
     /** HTML element of the card. */
     as?: string
-    padding?: 'compact' | 'default'
+    padding?: 'none' | 'compact' | 'default'
   }>(),
   { as: 'section', padding: 'default' }
 )
@@ -27,11 +27,26 @@ withDefaults(
   box-shadow: var(--shadow-sm);
 }
 
+.base-card--none {
+  padding: 0;
+}
+
 .base-card--compact {
   padding: var(--space-4);
 }
 
 .base-card--default {
   padding: var(--space-5);
+}
+
+/* Chromium prints grids that continue on the next page on top of each other. */
+@media print {
+  .base-card {
+    display: block;
+  }
+
+  .base-card > :deep(* + *) {
+    margin-top: var(--space-3);
+  }
 }
 </style>

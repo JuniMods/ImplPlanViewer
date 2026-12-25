@@ -2,29 +2,18 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { useSearch } from '../../composables'
-import { useFiltersStore, usePlansStore } from '../../stores'
-import type { PlanMetadata } from '../../types'
-import { BaseButton, BaseCard, BaseInput } from '../ui'
+import { usePlansStore } from '../../stores'
+import { BaseButton, BaseIcon, BaseInput } from '../ui'
 
 const emit = defineEmits<{
   'update:query': [query: string]
 }>()
 
-const plansStore = usePlansStore()
-const filtersStore = useFiltersStore()
 const { query, searchQuery, clearQuery, flush } = useSearch({ debounceMs: 300 })
 const searchInput = ref<InstanceType<typeof BaseInput> | null>(null)
 
-const filteredResultCount = computed(
-  () =>
-    plansStore.currentPlans.filter((plan: PlanMetadata) => filtersStore.filterFunction(plan)).length
-)
-
-const resultLabel = computed(
-  () => `${filteredResultCount.value} result${filteredResultCount.value === 1 ? '' : 's'}`
-)
-
-const placeholder = computed(() =>
+const plansStore = usePlansStore()
+const hint = computed(() =>
   plansStore.currentPlans.some((plan) => plan.freeTextWithheld)
     ? 'Search title, scope, or change areas'
     : 'Search title, objective, scope, or change areas'
@@ -88,60 +77,74 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <BaseCard padding="compact" class="plan-search" data-testid="plan-search">
-    <div class="plan-search__input-wrapper">
-      <span aria-hidden="true">🔍</span>
-      <label class="sr-only" for="plan-search-input">Search plans</label>
-      <BaseInput
-        id="plan-search-input"
-        ref="searchInput"
-        v-model="query"
-        type="search"
-        data-testid="plan-search-input"
-        :placeholder="placeholder"
-        autocomplete="off"
-        @keydown.enter="flush"
-      />
-      <BaseButton
-        v-if="query"
-        data-testid="plan-search-clear"
-        aria-label="Clear search"
-        @click="clearSearch"
-      >
-        Clear
-      </BaseButton>
-    </div>
-
-    <div class="plan-search__meta">
-      <span class="plan-search__count" data-testid="plan-search-count" aria-live="polite">{{
-        resultLabel
-      }}</span>
-      <kbd class="plan-search__shortcut" aria-label="Keyboard shortcut">/</kbd>
-    </div>
-  </BaseCard>
+  <div class="plan-search" role="search" data-testid="plan-search">
+    <BaseIcon name="search" class="plan-search__icon" />
+    <label class="sr-only" for="plan-search-input">Search plans</label>
+    <BaseInput
+      id="plan-search-input"
+      ref="searchInput"
+      v-model="query"
+      class="plan-search__input"
+      type="search"
+      data-testid="plan-search-input"
+      :placeholder="hint"
+      :title="hint"
+      autocomplete="off"
+      aria-keyshortcuts="/"
+      @keydown.enter="flush"
+    />
+    <BaseButton
+      v-if="query"
+      icon
+      class="plan-search__clear"
+      data-testid="plan-search-clear"
+      aria-label="Clear search"
+      title="Clear search"
+      @click="clearSearch"
+    >
+      <BaseIcon name="close" />
+    </BaseButton>
+    <kbd v-else class="plan-search__shortcut" aria-hidden="true">/</kbd>
+  </div>
 </template>
 
 <style scoped>
-.plan-search__input-wrapper,
-.plan-search__meta {
+.plan-search {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
 }
 
-.plan-search__meta {
-  justify-content: space-between;
+.plan-search__icon,
+.plan-search__shortcut {
+  position: absolute;
+  color: var(--color-text-muted);
+  pointer-events: none;
 }
 
-.plan-search__count {
-  font-size: var(--text-body-small);
-  color: var(--color-text-secondary);
+.plan-search__icon {
+  left: var(--space-3);
+}
+
+.plan-search__input {
+  padding-inline: var(--space-8);
+}
+
+/* The button beside it also exists in Firefox and can be reached with the keyboard. */
+.plan-search__input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.plan-search__clear {
+  position: absolute;
+  right: 2px;
+  border-color: transparent;
 }
 
 .plan-search__shortcut {
+  right: var(--space-2);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
   padding: 0 var(--space-2);
-  color: var(--color-text-secondary);
 }
 </style>

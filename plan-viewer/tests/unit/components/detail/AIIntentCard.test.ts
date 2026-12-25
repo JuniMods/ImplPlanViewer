@@ -33,7 +33,7 @@ describe('AIIntentCard', () => {
     expect(html).toContain('data-testid="ai-intent-card"')
     expect(html).toContain('1. Authentication Module')
     expect(html).toContain('🔐')
-    expect(html).toContain('class="ai-intent-card__panel" open')
+    expect(html).toMatch(/<details [^>]*\bopen\b/u)
     expect(html).toContain('data-testid="ai-intent-what-content"')
     expect(html).toContain('href="https://example.com/auth"')
     expect(html).toContain('target="_blank"')
@@ -67,6 +67,7 @@ describe('AIIntentCard', () => {
 
     expect(html).toContain('2. Change Area')
     expect(html).toContain('No details provided.')
-    expect(html).not.toContain('<details class="ai-intent-card__panel" open')
+    expect(html).toContain('<details ')
+    expect(html).not.toMatch(/<details [^>]*\bopen\b/u)
   })
 })

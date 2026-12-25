@@ -11,6 +11,9 @@ const LINK_REL = 'noopener noreferrer'
 const TASK_LIST_HTML =
   /^(?:<\/?label>|<input class="task-list-item-checkbox"(?: checked="")? disabled="" type="checkbox">)$/u
 
+/** Longer than ordinary words, so mostly paths and identifiers. */
+const LONG_WORD = /(\S{18,})/u
+
 const LOCAL_ORIGIN = 'https://viewer.invalid'
 
 /** Returns the absolute URL if the image is hosted elsewhere, otherwise null. */
@@ -31,6 +34,7 @@ export interface MarkdownRenderer {
 
 interface RenderEnvironment extends Env {
   highlightCode?: HighlightCode
+  isInTable?: boolean
 }
 
 const assertMarkdownInput = (content: unknown): string => {
@@ -127,8 +131,28 @@ export const createMarkdownRenderer = (): MarkdownRenderer => {
     return self.renderToken(tokens, idx, opts)
   }
 
+  // Paper does not scroll, so `markdown.css` lets long words in tables break there. It must not do
+  // that for whole cells: then columns get so narrow that ordinary words are torn as well.
+  const renderTableText = (content: string): string =>
+    content
+      .split(LONG_WORD)
+      .map((part) => {
+        const escaped = markdown.utils.escapeHtml(part)
+        return LONG_WORD.test(part) ? `<span class="long-word">${escaped}</span>` : escaped
+      })
+      .join('')
+
+  markdown.renderer.rules.text = (tokens, idx, _opts, env: RenderEnvironment = {}) =>
+    env.isInTable
+      ? renderTableText(tokens[idx].content)
+      : markdown.utils.escapeHtml(tokens[idx].content)
+
   const defaultCodeInline = markdown.renderer.rules.code_inline
-  markdown.renderer.rules.code_inline = (tokens, idx, opts, env, self) => {
+  markdown.renderer.rules.code_inline = (tokens, idx, opts, env: RenderEnvironment = {}, self) => {
+    if (env.isInTable) {
+      return `<code class="inline-code">${renderTableText(tokens[idx].content)}</code>`
+    }
+
     const escaped = markdown.utils.escapeHtml(tokens[idx].content)
 
     if (!defaultCodeInline) {
@@ -148,6 +172,16 @@ export const createMarkdownRenderer = (): MarkdownRenderer => {
       env?.highlightCode?.(content, getFenceLanguage(info)) ??
       `<pre class="shiki" tabindex="0"><code>${markdown.utils.escapeHtml(content)}</code></pre>`
     )
+  }
+
+  // Wide tables scroll, so the keyboard has to reach them. Not every browser does that by itself.
+  markdown.renderer.rules.table_open = (_tokens, _idx, _opts, env: RenderEnvironment = {}) => {
+    env.isInTable = true
+    return '<section class="table-scroller" role="group" aria-label="Scrollable table" tabindex="0">\n<table>\n'
+  }
+  markdown.renderer.rules.table_close = (_tokens, _idx, _opts, env: RenderEnvironment = {}) => {
+    env.isInTable = false
+    return '</table>\n</section>\n'
   }
 
   // markdown-it aligns table cells with style attributes, which the content security policy blocks.
