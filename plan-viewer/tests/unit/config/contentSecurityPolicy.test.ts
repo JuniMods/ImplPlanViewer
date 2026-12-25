@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { resolveConfig, type HtmlTagDescriptor, type ResolvedConfig } from 'vite'
+import { resolveConfig, type HtmlTagDescriptor } from 'vite'
 
 import {
-  buildContentSecurityPolicy,
+  CONTENT_SECURITY_POLICY,
   contentSecurityPolicyPlugin,
 } from '../../../config/contentSecurityPolicy'
 
@@ -13,18 +13,12 @@ const getDirective = (policy: string, name: string): string[] =>
     .find(([directive]) => directive === name)
     ?.slice(1) ?? []
 
-const transform = (env: Record<string, string> = {}): HtmlTagDescriptor[] => {
-  const plugin = contentSecurityPolicyPlugin()
-  const configResolved = plugin.configResolved as (config: ResolvedConfig) => void
-  const transformIndexHtml = plugin.transformIndexHtml as unknown as () => HtmlTagDescriptor[]
-
-  configResolved({ env } as unknown as ResolvedConfig)
-  return transformIndexHtml()
-}
+const transform = (): HtmlTagDescriptor[] =>
+  (contentSecurityPolicyPlugin().transformIndexHtml as unknown as () => HtmlTagDescriptor[])()
 
 describe('content security policy', () => {
-  it('allows neither inline scripts and styles, eval nor external hosts by default', () => {
-    const policy = buildContentSecurityPolicy()
+  it('allows neither inline scripts and styles, eval nor external hosts', () => {
+    const policy = CONTENT_SECURITY_POLICY
 
     expect(getDirective(policy, 'default-src')).toEqual(["'self'"])
     expect(getDirective(policy, 'script-src')).toEqual(["'self'"])
@@ -39,19 +33,10 @@ describe('content security policy', () => {
     expect(transform()).toEqual([
       {
         tag: 'meta',
-        attrs: { 'http-equiv': 'Content-Security-Policy', content: buildContentSecurityPolicy() },
+        attrs: { 'http-equiv': 'Content-Security-Policy', content: CONTENT_SECURITY_POLICY },
         injectTo: 'head-prepend',
       },
     ])
-  })
-
-  it('allows the analytics hosts only when analytics is enabled', () => {
-    const [tag] = transform({ VITE_ANALYTICS_ENABLED: 'true' })
-    const policy = String(tag.attrs?.content)
-
-    expect(policy).toBe(buildContentSecurityPolicy({ analytics: true }))
-    expect(getDirective(policy, 'script-src')).toContain('https://*.googletagmanager.com')
-    expect(getDirective(policy, 'script-src')).not.toContain("'unsafe-inline'")
   })
 })
 
@@ -60,14 +45,12 @@ describe('build configuration', () => {
     vi.unstubAllEnvs()
   })
 
-  it('exposes only the analytics variables to the bundle', async () => {
+  it('exposes no variables of the environment to the bundle', async () => {
     vi.stubEnv('VITE_GITHUB_TOKEN', 'dummy-token')
-    vi.stubEnv('VITE_ANALYTICS_MEASUREMENT_ID', 'G-123')
 
-    const config = await resolveConfig({ logLevel: 'silent' }, 'build')
+    const { env } = await resolveConfig({ logLevel: 'silent' }, 'build')
 
-    expect(config.env.VITE_ANALYTICS_MEASUREMENT_ID).toBe('G-123')
-    expect(config.env).not.toHaveProperty('VITE_GITHUB_TOKEN')
+    expect(Object.keys(env).sort()).toEqual(['BASE_URL', 'DEV', 'MODE', 'PROD'])
   })
 
   it('adds the policy to builds but not to the dev server', async () => {

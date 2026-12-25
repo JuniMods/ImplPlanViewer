@@ -1,5 +1,14 @@
-# Vue 3 + TypeScript + Vite
+# Plan Viewer App
 
-This template should help get you started developing with Vue 3 and TypeScript in Vite. The template uses Vue 3 `<script setup>` SFCs, check out the [script setup docs](https://v3.vuejs.org/api/sfc-script-setup.html#sfc-script-setup) to learn more.
+The Vue app of the [Implementation Plan Viewer](../README.md). Its plans come from `src/data/`, which the pipeline or `npm run data:demo` in the repository root creates.
 
-Learn more about the recommended Project Setup and IDE Support in the [Vue Docs TypeScript Guide](https://vuejs.org/guide/typescript/overview.html#project-setup).
+```bash
+npm run dev     # Development server
+npm test        # Unit and integration tests
+npm run lint
+npm run build
+```
+
+- Setup, configuration and all checks: [README](../README.md#-getting-started)
+- Components: [docs/components.md](../docs/components.md)
+- Colors, fonts and spacing: [DESIGN.md](../DESIGN.md)
