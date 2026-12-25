@@ -6,17 +6,16 @@ const http = require('node:http')
 const os = require('node:os')
 const path = require('node:path')
 
-const scriptsDir = path.join(__dirname, '../../scripts')
+const { FREE_TEXTS, PLAN_CONTENT } = require('./support/plans.js')
 
-const PLAN = `# Implementation Plan: Paint the shed
+const rootDir = path.join(__dirname, '../..')
 
-> **Type:** \`feature\`
-> **Scope:** Garden
-> **Priority:** \`low\`
-
-## Problem / Objective
-The shed is grey.
-`
+// The fetch jobs run without `npm ci`, so the scripts run from a copy without node_modules.
+const installDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-scripts-'))
+for (const entry of ['scripts', 'plan-viewer/src', 'plan-viewer/package.json']) {
+  fs.cpSync(path.join(rootDir, entry), path.join(installDir, entry), { recursive: true })
+}
+test.after(() => fs.rmSync(installDir, { recursive: true, force: true }))
 
 const createRepository = (id, name) => ({
   id,
@@ -48,7 +47,7 @@ const startGitHub = async (t, { plansByRepository, brokenRepositories = [] }) =>
     } else if (file && brokenRepositories.includes(name)) {
       response.writeHead(403).end('{"message":"Resource not accessible"}')
     } else if (file) {
-      response.end(PLAN)
+      response.end(PLAN_CONTENT)
     } else if (name) {
       response.end(
         JSON.stringify(
@@ -57,11 +56,13 @@ const startGitHub = async (t, { plansByRepository, brokenRepositories = [] }) =>
             name: entry.replace(/\/$/, ''),
             path: `implementation-plans/${entry}`,
             sha: 'same',
-            size: PLAN.length,
+            size: PLAN_CONTENT.length,
             html_url: `https://github.com/acme/${name}/blob/main/implementation-plans/${entry}`,
           }))
         )
       )
+    } else if (pathname.endsWith('/commits')) {
+      response.end(JSON.stringify([{ commit: { committer: { date: '2026-01-02T00:00:00Z' } } }]))
     } else {
       response.writeHead(404).end('{}')
     }
@@ -73,7 +74,7 @@ const startGitHub = async (t, { plansByRepository, brokenRepositories = [] }) =>
 
 const runScript = (cwd, script, { args = [], env = {}, input = '' } = {}) =>
   new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [path.join(scriptsDir, script), ...args], {
+    const child = spawn(process.execPath, [path.join(installDir, 'scripts', script), ...args], {
       cwd,
       env: { PATH: process.env.PATH, ...env },
     })
@@ -88,7 +89,7 @@ const runScript = (cwd, script, { args = [], env = {}, input = '' } = {}) =>
 
 // Runs the scripts in the order of build-and-deploy.yml. `artifacts` stands for the folder that
 // download-artifact fills.
-const runPipeline = async (t, github) => {
+const runPipeline = async (t, github, { parseEnv = {} } = {}) => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-'))
   t.after(() => fs.rmSync(cwd, { recursive: true, force: true }))
   const GITHUB_API_URL = await startGitHub(t, github)
@@ -102,6 +103,8 @@ const runPipeline = async (t, github) => {
   fs.writeFileSync(path.join(cwd, 'discovery.json'), discovery.stdout)
 
   const failedJobs = []
+  // Everything that ends up in public logs and artifacts
+  const logs = []
   for (const repository of JSON.parse(discovery.stdout).repositories) {
     const fetched = await runScript(cwd, 'fetch-plans.js', {
       env: {
@@ -114,10 +117,14 @@ const runPipeline = async (t, github) => {
       failedJobs.push(repository.fullName)
       continue
     }
-    const parsed = await runScript(cwd, 'parse-plans.js', { input: fetched.stdout })
+    const parsed = await runScript(cwd, 'parse-plans.js', {
+      input: fetched.stdout,
+      env: parseEnv,
+    })
     assert.equal(parsed.status, 0, parsed.stderr)
     fs.mkdirSync(artifacts, { recursive: true })
     fs.writeFileSync(path.join(artifacts, `parsed-${repository.id}.json`), parsed.stdout)
+    logs.push(fetched.stderr, parsed.stderr)
   }
 
   const collected = await runScript(cwd, 'collect-parsed-results.js', {
@@ -130,12 +137,26 @@ const runPipeline = async (t, github) => {
     env: { GITHUB_ACTIONS: 'true', GITHUB_STEP_SUMMARY: summaryFile },
   })
   const dataDir = path.join(cwd, 'plan-viewer/src/data')
+  const summary = fs.readFileSync(summaryFile, 'utf8')
+  const files = [artifacts, dataDir]
+    .filter((directory) => fs.existsSync(directory))
+    .flatMap((directory) => fs.readdirSync(directory).map((file) => path.join(directory, file)))
+    .map((file) => fs.readFileSync(file, 'utf8'))
 
   return {
     dataDir,
     failedJobs,
     generated,
-    summary: fs.readFileSync(summaryFile, 'utf8'),
+    published: [
+      ...logs,
+      ...files,
+      collected.stdout,
+      collected.stderr,
+      generated.stdout,
+      generated.stderr,
+      summary,
+    ].join('\n'),
+    summary,
     validate: () => runScript(cwd, 'validate-manifests.js'),
   }
 }
@@ -168,6 +189,11 @@ test('publishes several repositories although one of them fails', async (t) => {
       'acme/broken': [0, 'failed'],
     }
   )
+
+  const { plans } = JSON.parse(fs.readFileSync(path.join(dataDir, 'acme-a-b-2-plans.json'), 'utf8'))
+  assert.equal(plans[0].number, 1)
+  assert.equal(plans[0].updatedAt, '2026-01-02T00:00:00Z')
+  assert.equal(plans[0].rollout, '- Invite the neighbours.')
 
   const validation = await validate()
   assert.equal(validation.status, 0, validation.stdout)
@@ -252,4 +278,23 @@ test('publishes a repository without plan files next to others, with a warning',
 
   const validation = await validate()
   assert.equal(validation.status, 0, validation.stdout)
+})
+
+test('free text appears in no output, unless it is switched on', async (t) => {
+  const github = { plansByRepository: { garden: ['001_shed.md', 'ideas.md'] } }
+
+  const withheld = await runPipeline(t, github)
+  assert.equal(withheld.generated.status, 0, withheld.generated.stderr)
+  assert.equal((await withheld.validate()).status, 0)
+  assert.match(withheld.published, /Invite the neighbours\./)
+  for (const text of FREE_TEXTS) {
+    assert.ok(!withheld.published.includes(text), text)
+  }
+
+  const complete = await runPipeline(t, github, { parseEnv: { PUBLISH_FREE_TEXT: 'true' } })
+  assert.equal(complete.generated.status, 0, complete.generated.stderr)
+  assert.equal((await complete.validate()).status, 0)
+  for (const text of FREE_TEXTS) {
+    assert.ok(complete.published.includes(text), text)
+  }
 })

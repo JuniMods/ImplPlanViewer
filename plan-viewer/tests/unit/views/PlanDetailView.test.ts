@@ -1,16 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
 import { usePlansStore, useRepositoriesStore } from '../../../src/stores'
-import { PlanType, Priority, type PlanMetadata, type Repository } from '../../../src/types'
+import type { PlanMetadata, Repository } from '../../../src/types'
+import { parsePlan } from '../../../src/utils/parsers/planParser'
 import PlanDetailView from '../../../src/views/PlanDetailView.vue'
 import { renderWithRouter } from '../../support/renderWithRouter'
-
-type PlanDetailTestPlan = PlanMetadata & {
-  id?: string
-  title?: string
-  markdown?: string
-  generatedAt?: string
-}
 
 const repository: Repository = {
   id: 11,
@@ -27,7 +21,9 @@ const repository: Repository = {
   updatedAt: '2026-04-01T00:00:00.000Z',
 }
 
-const markdownPlan = `## Problem / Objective
+const markdownPlan = `# Implementation Plan: Detail view
+
+## Problem / Objective
 Build the detail screen.
 
 ## Current State
@@ -61,28 +57,16 @@ The route exists but no page is wired yet.
 - Keep links shareable.
 `
 
-const plansByRepository: Record<string, PlanDetailTestPlan[]> = {
-  'JuniMods/ImplPlanViewer': [
+const createParsedPlan = (name: string, publishFreeText = true): PlanMetadata =>
+  parsePlan(
     {
-      id: '67',
-      title: 'PlanDetailView page',
-      type: PlanType.FEATURE,
-      priority: Priority.MEDIUM,
-      scope: 'views',
-      markdown: markdownPlan,
-      generatedAt: '2026-04-01T10:00:00.000Z',
+      repository: repository.fullName,
+      path: `implementation-plans/${name}`,
+      name,
+      content: markdownPlan,
     },
-    {
-      id: '68',
-      title: 'Another plan',
-      type: PlanType.ENHANCEMENT,
-      priority: Priority.LOW,
-      scope: 'views',
-      markdown: markdownPlan,
-      generatedAt: '2026-04-01T10:00:00.000Z',
-    },
-  ],
-}
+    { publishFreeText }
+  )
 
 const otherRepository: Repository = {
   ...repository,
@@ -91,7 +75,10 @@ const otherRepository: Repository = {
   fullName: 'JuniMods/Other',
 }
 
-const renderPlanDetailView = async (path: string): Promise<string> => {
+const renderPlanDetailView = async (
+  path: string,
+  plans: PlanMetadata[] = [createParsedPlan('67_detail.md'), createParsedPlan('68_other.md')]
+): Promise<string> => {
   const { html } = await renderWithRouter(PlanDetailView, {
     path,
     seed: () => {
@@ -102,7 +89,7 @@ const renderPlanDetailView = async (path: string): Promise<string> => {
         error: null,
       })
       usePlansStore().$patch({
-        byRepository: { ...plansByRepository, [otherRepository.fullName]: [] },
+        byRepository: { [repository.fullName]: plans, [otherRepository.fullName]: [] },
         currentRepository: otherRepository.fullName,
         loading: false,
         error: null,
@@ -113,7 +100,7 @@ const renderPlanDetailView = async (path: string): Promise<string> => {
 }
 
 describe('PlanDetailView', () => {
-  it('renders full plan detail layout with parsed markdown sections', async () => {
+  it('renders all sections of a parsed plan', async () => {
     const html = await renderPlanDetailView('/JuniMods/ImplPlanViewer/67')
 
     expect(html).toContain('data-testid="plan-detail-view"')
@@ -128,8 +115,60 @@ describe('PlanDetailView', () => {
     expect(html).toContain('data-testid="success-criteria"')
     expect(html).toContain('data-testid="notes-section"')
     expect(html).toContain('data-testid="metadata-footer"')
+    expect(html).not.toContain('data-testid="plan-detail-free-text-withheld"')
     expect(html).toContain('data-testid="plan-navigation"')
-    expect(html).toContain('Detail Layout')
+    for (const text of [
+      'Implementation Plan: Detail view',
+      'Build the detail screen.',
+      'The route exists but no page is wired yet.',
+      'Detail Layout',
+      'Users need context for a single plan.',
+      'View Composition',
+      'Add integration test coverage',
+      'Verify detail sections render for a valid plan.',
+      'Release with existing views update.',
+      'Keyboard navigation works.',
+      'Keep links shareable.',
+    ]) {
+      expect(html).toContain(text)
+    }
+  })
+
+  it('names withheld free text once instead of showing empty sections', async () => {
+    const html = await renderPlanDetailView('/JuniMods/ImplPlanViewer/67', [
+      createParsedPlan('67_detail.md', false),
+    ])
+
+    expect(html).toContain('data-testid="plan-detail-free-text-withheld"')
+    for (const text of [
+      'data-testid="objective-block"',
+      'data-testid="notes-section"',
+      '#plan-objective',
+      '#plan-notes',
+      'No problem/objective details available.',
+      'No additional notes provided yet.',
+      'Build the detail screen.',
+    ]) {
+      expect(html).not.toContain(text)
+    }
+    expect(html).toContain('Users need context for a single plan.')
+    expect(html).toContain('Release with existing views update.')
+  })
+
+  it('shows no share of completed items if the progress is unknown', async () => {
+    const plan = createParsedPlan('67_detail.md')
+    const known = await renderPlanDetailView('/JuniMods/ImplPlanViewer/67', [plan])
+    const unknown = await renderPlanDetailView('/JuniMods/ImplPlanViewer/67', [
+      { ...plan, completionPercentage: null },
+    ])
+
+    expect(known).toMatch(/\d+\/\d+ steps complete/u)
+    expect(known).toMatch(/\d+\/\d+ criteria complete/u)
+    expect(known).toContain('role="progressbar"')
+    expect(unknown).not.toMatch(/(?:steps|criteria) complete/u)
+    expect(unknown).toMatch(/\d+ steps, status unknown/u)
+    expect(unknown).toMatch(/\d+ criteria, status unknown/u)
+    expect(unknown).not.toContain('role="progressbar"')
   })
 
   it('renders a not-found state for invalid route params', async () => {
@@ -146,6 +185,6 @@ describe('PlanDetailView', () => {
     expect(usePlansStore().currentRepository).toBe('JuniMods/ImplPlanViewer')
     expect(html).toMatch(/href="\/ImplPlanViewer\/JuniMods\/ImplPlanViewer"[^>]*plan-header-back/u)
     expect(html).toContain('Plan 1 of 2')
-    expect(html).toContain('href="/ImplPlanViewer/JuniMods/ImplPlanViewer/68"')
+    expect(html).toContain('href="/ImplPlanViewer/JuniMods/ImplPlanViewer/068"')
   })
 })

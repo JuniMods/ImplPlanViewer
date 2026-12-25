@@ -206,10 +206,11 @@ This document lists every Vue component in `plan-viewer/src/components`, includi
 ### `detail/PhaseTimeline.vue`
 - **Props:**
   - `phases?: Phase[]` (default: `[]`)
+  - `isProgressUnknown?: boolean` (default: `false`, shows no share of completed steps)
 - **Emits:** none
 - **Usage:**
   ```vue
-  <PhaseTimeline :phases="plan.phases" />
+  <PhaseTimeline :phases="plan.implementationSteps" />
   ```
 
 ### `detail/TestingPanel.vue`
@@ -232,7 +233,8 @@ This document lists every Vue component in `plan-viewer/src/components`, includi
 
 ### `detail/SuccessCriteria.vue`
 - **Props:**
-  - `criteria?: Criterion[]` (default: `[]`)
+  - `criteria?: ChecklistItem[]` (default: `[]`)
+  - `isProgressUnknown?: boolean` (default: `false`, shows no share of completed criteria)
 - **Emits:** none
 - **Usage:**
   ```vue
@@ -274,7 +276,7 @@ This document lists every Vue component in `plan-viewer/src/components`, includi
 - **Props:**
   - `content: string`
 - **Emits:** none
-- **Usage:** a single line of Markdown, e.g. a step or criterion
+- **Usage:** Markdown of a step or criterion. A single line stays inline, nested points become a list
   ```vue
   <InlineMarkdown :content="step.text" />
   ```

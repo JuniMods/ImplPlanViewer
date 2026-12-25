@@ -113,7 +113,7 @@ describe('repositories store', () => {
     expect(store.all).toEqual([])
     expect(store.current).toBeNull()
     expect(store.loading).toBe(false)
-    expect(store.error).toContain('Invalid repositories manifest payload')
+    expect(store.error).toContain('Invalid repositories manifest: totalRepositories')
   })
 
   it('preserves the selected repository across reloads when still present', () => {

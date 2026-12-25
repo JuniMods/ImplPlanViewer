@@ -3,12 +3,13 @@ import { createPinia, setActivePinia } from 'pinia'
 
 import { PlanType, Priority } from '../../../src/types'
 import type { PlanMetadata } from '../../../src/types'
+import { createPlan } from '../../support/createPlan'
 import { useFiltersStore } from '../../../src/stores/filters'
 
 const plans: PlanMetadata[] = [
-  { type: PlanType.FEATURE, scope: 'stores', priority: Priority.HIGH },
-  { type: PlanType.BUG_FIX, scope: 'ui', priority: Priority.LOW },
-  { type: PlanType.REFACTOR, scope: 'parsers', priority: Priority.MEDIUM },
+  createPlan({ type: PlanType.FEATURE, scope: 'stores', priority: Priority.HIGH }),
+  createPlan({ type: PlanType.BUG_FIX, scope: 'ui', priority: Priority.LOW }),
+  createPlan({ type: PlanType.REFACTOR, scope: 'parsers', priority: Priority.MEDIUM }),
 ]
 
 describe('filters store', () => {
@@ -52,10 +53,24 @@ describe('filters store', () => {
     expect(store.completionMin).toBe(10)
     expect(store.completionMax).toBe(90)
 
-    const withCompletion = plans.map((plan, index) => ({ ...plan, completion: index * 50 }))
+    const withCompletion = plans.map((plan, index) => ({
+      ...plan,
+      completionPercentage: index * 50,
+    }))
     expect(
       withCompletion.filter((plan) => store.filterFunction(plan)).map((plan) => plan.scope)
     ).toEqual(['ui'])
+  })
+
+  it('shows plans with unknown progress only while the range is not limited', () => {
+    const store = useFiltersStore()
+    const plan = createPlan({ completionPercentage: null })
+
+    expect(store.filterFunction(plan)).toBe(true)
+    store.setCompletionRange(50, 100)
+    expect(store.filterFunction(plan)).toBe(false)
+    store.setCompletionRange(0, 50)
+    expect(store.filterFunction(plan)).toBe(false)
   })
 
   it('applies URL query values and serializes back to URL query', () => {

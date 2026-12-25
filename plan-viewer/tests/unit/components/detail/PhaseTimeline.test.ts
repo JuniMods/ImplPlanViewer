@@ -49,6 +49,17 @@ describe('PhaseTimeline', () => {
     expect(html).toContain('○')
   })
 
+  it('names the status unknown for steps without a checkbox', async () => {
+    const html = await renderTimeline([
+      { number: 1, name: 'Paint', steps: [{ text: 'Buy paint', completed: null }] },
+    ])
+
+    expect(html).toContain('1 steps, status unknown')
+    expect(html).toContain('Status unknown')
+    expect(html).not.toContain('0%')
+    expect(html).not.toContain('○')
+  })
+
   it('shows empty state when no phases are available', async () => {
     const html = await renderTimeline([])
 

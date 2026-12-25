@@ -40,3 +40,9 @@ test('intermediate results expire, so that an old run cannot publish them again'
     assert.match(upload.split('\n\n')[0], /retention-days: 1$/m)
   }
 })
+
+test('free text is published only if the repository variable says so', () => {
+  const workflow = read('build-and-deploy.yml')
+  const lines = workflow.match(/^.*PUBLISH_FREE_TEXT.*$/gm)
+  assert.deepEqual(lines, ['          PUBLISH_FREE_TEXT: ${{ vars.IMPLPLAN_PUBLISH_FREE_TEXT }}'])
+})

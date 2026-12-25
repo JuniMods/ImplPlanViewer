@@ -5,6 +5,8 @@ import { assertValidRepoPlansManifest, findPlan } from '../utils'
 
 interface PlansState {
   byRepository: Record<string, PlanMetadata[]>
+  /** Time at which the pipeline wrote the plans of a repository. */
+  generatedAtByRepository: Record<string, string>
   currentRepository: string | null
   loading: boolean
   error: string | null
@@ -16,6 +18,7 @@ const getErrorMessage = (error: unknown): string =>
 export const usePlansStore = defineStore('plans', {
   state: (): PlansState => ({
     byRepository: {},
+    generatedAtByRepository: {},
     currentRepository: null,
     loading: false,
     error: null,
@@ -54,6 +57,10 @@ export const usePlansStore = defineStore('plans', {
           ...this.byRepository,
           [manifest.repository]: [...manifest.plans],
         }
+        this.generatedAtByRepository = {
+          ...this.generatedAtByRepository,
+          [manifest.repository]: manifest.generatedAt,
+        }
 
         if (this.currentRepository === null) {
           this.currentRepository = manifest.repository
@@ -71,13 +78,16 @@ export const usePlansStore = defineStore('plans', {
 
       try {
         const nextByRepository: Record<string, PlanMetadata[]> = {}
+        const nextGeneratedAt: Record<string, string> = {}
 
         for (const manifest of manifests) {
           assertValidRepoPlansManifest(manifest)
           nextByRepository[manifest.repository] = [...manifest.plans]
+          nextGeneratedAt[manifest.repository] = manifest.generatedAt
         }
 
         this.byRepository = nextByRepository
+        this.generatedAtByRepository = nextGeneratedAt
 
         if (this.currentRepository && nextByRepository[this.currentRepository]) {
           return
@@ -86,6 +96,7 @@ export const usePlansStore = defineStore('plans', {
         this.currentRepository = Object.keys(nextByRepository)[0] ?? null
       } catch (error) {
         this.byRepository = {}
+        this.generatedAtByRepository = {}
         this.currentRepository = null
         this.error = getErrorMessage(error)
       } finally {

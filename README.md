@@ -196,6 +196,7 @@ INCLUDE_REPOS=
 EXCLUDE_REPOS=
 EXCLUDE_PLANS=
 ALLOW_PRIVATE_REPOS=
+PUBLISH_FREE_TEXT=
 REPOSITORY=owner/repo
 MANIFEST_DATA_DIR=plan-viewer/src/data
 MANIFEST_INPUT=
@@ -204,7 +205,7 @@ PARSE_INPUT=
 
 > For GitHub repository **Variables** (Actions UI), use non-reserved names:
 > `IMPLPLAN_ORG`, `IMPLPLAN_TOPIC`, `IMPLPLAN_DISCOVERY_MODE`, `IMPLPLAN_INCLUDE_REPOS`,
-> `IMPLPLAN_EXCLUDE_REPOS`, `IMPLPLAN_ALLOW_PRIVATE_REPOS`.
+> `IMPLPLAN_EXCLUDE_REPOS`, `IMPLPLAN_ALLOW_PRIVATE_REPOS`, `IMPLPLAN_PUBLISH_FREE_TEXT`.
 
 ### App environment (`plan-viewer/.env`)
 
@@ -234,6 +235,22 @@ Both modes need `GITHUB_ORG`, skip archived repositories and skip private reposi
 
 Discovery fails, and the published site stays as it is, if a GitHub request fails, an approved repository is not accessible, an `INCLUDE_REPOS` entry matches nothing, or no repository with plans is found.
 
+### Free text of plans
+
+The sections Problem / Objective, Current State and Notes are left out by default. `parse-plans.js` drops them before anything is stored, and the site shows a short hint instead. Set the variable `IMPLPLAN_PUBLISH_FREE_TEXT` to `true` to publish them, or `PUBLISH_FREE_TEXT=true` when you run the script yourself. Any other value, or none, leaves them out.
+
+- The setting applies to all repositories, from the next new run of **Build and Deploy** on.
+- Free text is recognized by its heading, on any level: `## Notes`, `### Notes`, or `Notes` with `-----` or `=====` below. The heading must be the name of a section:
+  - _Problem_, _Objective_ or _Goal_ (also in the plural), _Problem / Objective_, _Problem / Goal_, _Current State_, _Notes_ or _Note_
+  - optionally with a number, an emoji, _Additional_, _Further_, _General_, _More_ or _Other_ in front, _Statement_ behind, or brackets at the end: `### 2. Additional Notes`, `### Notes (for later)`
+- As a sub-section, it ends at the next heading of the same or a higher level. After that, the section around it goes on.
+- A bold line or a line in a quote counts only if the whole line is one of these names without any addition, such as `**Notes:**` or `> **Current State**`. Such free text ends at the next heading, not at the next bold line. `**Note:**` does not count.
+- If a sub-section of free text contains checkboxes, or What, Why or How of a change, the progress of the plan is unknown and the run summary shows a warning. The same applies below an unknown heading with `-----` or `=====` below it. This does not depend on the setting.
+- Headings in fenced code blocks, in comments and in lines with an indentation of four or more spaces are content. If a fenced code block or comment does not seem to be closed, the headings in it count. If several ends are missing, this cannot always be noticed.
+- Sections of the first or second level with an unknown heading never appear.
+- **Everything else in the other sections is always published.** This includes sub-headings with any other wording, such as `### Background`, `### Release notes` or `### Notes on the costs`, labels within the text such as `- **Note:** …` or `**Notes.** …`, headings in lists, and HTML such as `<h2>Notes</h2>`.
+- The setting changes nothing but the free text itself. While it is left out, the run summary only counts unknown headings and free text within other sections instead of naming them.
+
 ### Manual pipeline commands (optional)
 
 ```bash
@@ -244,7 +261,10 @@ node scripts/discover-repositories.js
 REPOSITORY=owner/repo node scripts/fetch-plans.js
 
 # Parse plans to structured JSON (reads stdin or PARSE_INPUT)
-node scripts/parse-plans.js < parsed-input.json
+node scripts/parse-plans.js < fetched.json
+
+# The same with objective, current state and notes
+PUBLISH_FREE_TEXT=true node scripts/parse-plans.js < fetched.json
 
 # Combine discovery and parsed results (a folder with one JSON file per repository)
 node scripts/collect-parsed-results.js discovery.json parsed/ > manifest-input.json
@@ -262,7 +282,7 @@ Use these steps if ImplPlanViewer must read private repositories in the `JuniMod
 
 ### Public site and private repositories
 
-> ⚠️ **The GitHub Pages site is public, and so are this repository's workflow logs and artifacts.** Everything in the plans of an approved private repository, plus its name, description and topics, can be read by anyone.
+> ⚠️ **The GitHub Pages site is public, and so are this repository's workflow logs and artifacts.** Everything in the plans of an approved private repository, plus its name, description and topics, can be read by anyone. Only the [free text](#free-text-of-plans) is left out by default.
 
 - Private repositories are skipped by default, even if the token can read them. A repository whose visibility is unknown is treated as private.
 - Approve a private repository by listing it as `owner/name` in the variable `IMPLPLAN_ALLOW_PRIVATE_REPOS` (comma-separated). Without the variable, the workflow default `JuniMods/JuniMods` applies.
@@ -303,6 +323,7 @@ In **Settings → Secrets and variables → Actions → Variables**, add:
 - `IMPLPLAN_DISCOVERY_MODE=org` (or `topic`)
 - `IMPLPLAN_TOPIC=impl-plan-viewer` (used when discovery mode is `topic`)
 - `IMPLPLAN_ALLOW_PRIVATE_REPOS`, `IMPLPLAN_INCLUDE_REPOS`, `IMPLPLAN_EXCLUDE_REPOS` (optional, see above)
+- `IMPLPLAN_PUBLISH_FREE_TEXT=true` (optional, see [Free text of plans](#free-text-of-plans))
 
 > GitHub does not allow custom variable names starting with `GITHUB_`, so this project uses `IMPLPLAN_*` variable names in GitHub settings and maps them internally in workflows.
 
@@ -361,7 +382,7 @@ For each source repo in `JuniMods`:
 
 1. Create `implementation-plans/` in the source repository.
 2. Copy this repo's root template file `TEMPLATE.md` into the source repository at `implementation-plans/TEMPLATE.md`.
-3. Add plan files using `NNN_name.md` (example: `001_add_auth.md`).
+3. Add plan files, for example `001_add_auth.md` (see [Naming Convention](#naming-convention)).
    - Keep `implementation-plans/TEMPLATE.md` as a reference template only.
    - The pipeline ignores `TEMPLATE.md` and does not parse it as a plan.
 4. With `topic` discovery, add the topic `impl-plan-viewer`. If the repository is private, [approve it](#public-site-and-private-repositories) first; its plans become public.
@@ -376,7 +397,7 @@ Plans must follow the template structure:
 # Implementation Plan: [Title]
 
 > **Type:** `feature` | `enhancement` | `bug fix` | `refactor` | `chore`
-> **Scope:** [affected area]
+> **Scope:** [short area names, comma-separated, e.g. client, server, ci]
 > **Priority:** `critical` | `high` | `medium` | `low`
 
 ---
@@ -412,12 +433,24 @@ Plans must follow the template structure:
 [Optional: tradeoffs, alternatives, follow-ups]
 ```
 
+### What the parser accepts
+
+The pipeline and the app share one parser, `plan-viewer/src/utils/parsers/`. It is more tolerant than the template:
+
+- Sections are recognized regardless of case, leading numbers and trailing emojis, plus a few common variants such as `## Testing` or `## Problem/Objective`. Other `##` headings are not shown.
+- Phases can be numbered items, `###` headings or bold lines. A flat list becomes one phase. A phase may have a checkbox itself, but only those of its steps count.
+- Comments (`<!-- … -->`) that start at the beginning of a line are ignored.
+- Progress is the share of ticked checkboxes in Implementation Steps and Success Criteria. Steps without a checkbox are shown without a status. A plan without any checkbox has no progress instead of 0 %.
+- Every part of the scope becomes a node in the scope map, so use short names that are the same in all plans. Text in brackets is not split.
+
+Whatever the parser cannot read is listed as a warning in the summary of the workflow run. The plan is published anyway.
+
 ### Naming Convention
-Files in `implementation-plans/` must follow: `NNN_descriptive_name.md`
-- `NNN`: Zero-padded 3-digit number (001, 002, ..., 099)
-- `descriptive_name`: Lowercase, underscores, no spaces
-- Examples: `001_add_authentication.md`, `042_refactor_api_layer.md`
-- `TEMPLATE.md` is allowed in `implementation-plans/` as a helper file and is intentionally ignored by fetch/parse scripts.
+Two forms of file names are allowed in `implementation-plans/`:
+- `001_add_authentication.md`
+- `1-implementation-plan-add-authentication.md`
+
+The number at the start, followed by `_` or `-`, is the plan number, with or without leading zeros. It should be unique in the repository, because it is part of the link. Without a number the plan is still published, with a warning. `TEMPLATE.md` is ignored.
 
 ## 🛠️ Tech Stack
 

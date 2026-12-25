@@ -101,7 +101,11 @@ jobs:
           EXCLUDE_PLANS: ${{ secrets.IMPLPLAN_EXCLUDE_PLANS }}
         run: node scripts/fetch-plans.js > fetched.json
 
+      # Uses the TypeScript parser of the app. It has no dependencies, so `npm ci` is not needed.
       - name: Parse plan files
+        env:
+          # The site is public. Objective, current state and notes appear only with the value `true`.
+          PUBLISH_FREE_TEXT: ${{ vars.IMPLPLAN_PUBLISH_FREE_TEXT }}
         run: node scripts/parse-plans.js < fetched.json > "parsed-${{ matrix.repository.id }}.json"
 
       - name: Upload parsed result

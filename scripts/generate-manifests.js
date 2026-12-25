@@ -3,9 +3,8 @@
 const fs = require('node:fs')
 const path = require('node:path')
 
+const { MANIFEST_VERSION } = require('../plan-viewer/src/utils/validators/manifest.ts')
 const { exitWithError, reportOutcomes } = require('./workflow-report.js')
-
-const VERSION = '1.0.0'
 
 // The id keeps names like "a.b" and "a-b" apart.
 const repositoryToFilename = ({ fullName, id }) =>
@@ -70,7 +69,7 @@ const assertPublishable = (outcomes) => {
 }
 
 const buildRepositoriesManifest = ({ outcomes, generatedAt }) => ({
-  version: VERSION,
+  version: MANIFEST_VERSION,
   generatedAt,
   totalRepositories: outcomes.length,
   repositories: outcomes

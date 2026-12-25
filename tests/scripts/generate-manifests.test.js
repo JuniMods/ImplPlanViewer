@@ -6,6 +6,7 @@ const path = require('node:path')
 
 const { generateManifests, repositoryToFilename } = require('../../scripts/generate-manifests.js')
 const { validateManifests } = require('../../scripts/validate-manifests.js')
+const { createPlan } = require('./support/plans.js')
 
 const createOutputDir = (t) => {
   const outputDir = fs.mkdtempSync(path.join(os.tmpdir(), 'generate-manifests-'))
@@ -26,15 +27,6 @@ const createRepository = (id, fullName) => ({
   topics: [],
   planCount: 0,
   updatedAt: '2026-01-01T00:00:00.000Z',
-})
-
-const createPlan = (id) => ({
-  id,
-  path: `implementation-plans/${id}.md`,
-  number: 1,
-  type: 'chore',
-  scope: 'CI',
-  priority: 'high',
 })
 
 // Returns the written files by repository name, `index` is repositories.json.
@@ -82,15 +74,7 @@ test('generateManifests writes repository and per-repository manifest files', (t
     parsedResults: [
       {
         repository: 'JuniMods/ImplPlanViewer',
-        plans: [
-          {
-            id: 'JuniMods/ImplPlanViewer-001_test',
-            number: 1,
-            type: 'chore',
-            scope: 'CI',
-            priority: 'high',
-          },
-        ],
+        plans: [createPlan('JuniMods/ImplPlanViewer')],
       },
     ],
   })
@@ -112,8 +96,8 @@ test('publishes the plans of every repository, even if their names look alike', 
   const { index, manifests, validation } = generate(t, {
     repositories: [createRepository(1, 'o/a.b'), createRepository(2, 'o/a-b')],
     parsedResults: [
-      { repository: 'o/a.b', plans: [createPlan('p1'), createPlan('p2')] },
-      { repository: 'o/a-b', plans: [createPlan('p3')] },
+      { repository: 'o/a.b', plans: [createPlan('o/a.b', 1), createPlan('o/a.b', 2)] },
+      { repository: 'o/a-b', plans: [createPlan('o/a-b')] },
     ],
   })
 
@@ -127,7 +111,7 @@ test('publishes the plans of every repository, even if their names look alike', 
 test('marks a repository without a result as failed and publishes the others', (t) => {
   const { result, index, manifests, validation } = generate(t, {
     repositories: [createRepository(1, 'o/ok'), createRepository(2, 'o/broken')],
-    parsedResults: [{ repository: 'o/ok', plans: [createPlan('p1')] }],
+    parsedResults: [{ repository: 'o/ok', plans: [createPlan('o/ok')] }],
   })
 
   assert.deepEqual(
@@ -151,7 +135,7 @@ test('passes errors and warnings of a repository on to its manifest', (t) => {
   const reported = { errors: ['x.md: Binary file'], warnings: ['y.md: Missing Scope frontmatter'] }
   const { manifests } = generate(t, {
     repositories: [createRepository(1, 'o/a')],
-    parsedResults: [{ repository: 'o/a', plans: [createPlan('p1')], validation: reported }],
+    parsedResults: [{ repository: 'o/a', plans: [createPlan('o/a')], validation: reported }],
   })
 
   assert.deepEqual(manifests['o/a'].validation, reported)
@@ -161,17 +145,20 @@ test('skips a plan with a duplicate id and reports it', (t) => {
   const { manifests } = generate(t, {
     repositories: [createRepository(1, 'o/a'), createRepository(2, 'o/b')],
     parsedResults: [
-      { repository: 'o/a', plans: [createPlan('same')] },
-      { repository: 'o/b', plans: [createPlan('same'), createPlan('other')] },
+      { repository: 'o/a', plans: [createPlan('o/a', 1, { id: 'same' })] },
+      { repository: 'o/b', plans: [createPlan('o/b', 1, { id: 'same' }), createPlan('o/b', 2)] },
     ],
   })
 
   assert.equal(manifests['o/a'].totalPlans, 1)
   assert.deepEqual(
     manifests['o/b'].plans.map((plan) => plan.id),
-    ['other']
+    ['o/b-2_plan']
   )
-  assert.match(manifests['o/b'].validation.errors[0], /same\.md: Plan id "same" is already in use/)
+  assert.match(
+    manifests['o/b'].validation.errors[0],
+    /1_plan\.md: Plan id "same" is already in use/
+  )
 })
 
 for (const [name, parsedResults] of [

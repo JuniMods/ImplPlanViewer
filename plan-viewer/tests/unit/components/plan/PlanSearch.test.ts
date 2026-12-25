@@ -69,6 +69,17 @@ describe('PlanSearch', () => {
     expect(html).toContain('>/</kbd>')
   })
 
+  it('does not offer to search withheld objectives', async () => {
+    const html = await renderSearch(() => {
+      const [repository = ''] = usePlansStore().repositories
+      usePlansStore().byRepository = {
+        [repository]: plans.map((plan) => ({ ...plan, objective: '', freeTextWithheld: true })),
+      }
+    })
+
+    expect(html).toContain('Search title, scope, or change areas')
+  })
+
   it('updates result count from active filter state and shows clear button for active query', async () => {
     const html = await renderSearch(() => {
       const filtersStore = useFiltersStore()

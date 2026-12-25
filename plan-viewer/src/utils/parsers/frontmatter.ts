@@ -1,63 +1,65 @@
-import { PlanType, Priority, isPlanType, isPriority } from '../../types'
+import { PlanType, Priority } from '../../types/plan.ts'
+import { toLines } from './markdownText.ts'
 
 export interface FrontmatterData {
   type: PlanType
-  scope: string
+  /** `null` if the plan does not name a scope. */
+  scope: string | null
   priority: Priority
+  issues: string[]
 }
 
-export const DEFAULT_FRONTMATTER: FrontmatterData = {
-  type: PlanType.FEATURE,
-  scope: 'general',
-  priority: Priority.MEDIUM,
-}
+const FIELD_PATTERN = /^\s*>\s*\*\*\s*(type|scope|priority)\s*(?::\s*\*\*|\*\*\s*:)(.*)$/iu
 
-const normalizeValue = (value: string): string =>
-  value
-    .trim()
-    .replace(/^`+|`+$/g, '')
-    .replace(/^['"]+|['"]+$/g, '')
-
-const normalizePlanType = (value: string): PlanType | null => {
-  const normalized = normalizeValue(value).toLowerCase().replace(/\s+/g, ' ')
-  return isPlanType(normalized) ? normalized : null
-}
-
-const normalizePriority = (value: string): Priority | null => {
-  const normalized = normalizeValue(value).toLowerCase()
-  return isPriority(normalized) ? normalized : null
-}
-
-const parseBlockquoteField = (
-  content: string,
-  field: 'type' | 'scope' | 'priority'
-): string | null => {
-  const pattern = new RegExp(String.raw`^\s*>\s*\*\*${field}:\*\*\s*(.+?)\s*$`, 'im')
-  const match = content.match(pattern)
-  return match ? normalizeValue(match[1]) : null
-}
-
-export const parseFrontmatter = (
-  content: string,
-  fallback: Partial<FrontmatterData> = {}
-): FrontmatterData => {
-  const defaults: FrontmatterData = {
-    type: fallback.type ?? DEFAULT_FRONTMATTER.type,
-    scope: (fallback.scope ?? DEFAULT_FRONTMATTER.scope).trim() || DEFAULT_FRONTMATTER.scope,
-    priority: fallback.priority ?? DEFAULT_FRONTMATTER.priority,
+/** Removes quotes or backticks around the whole value, but not from `` `A` and `B` ``. */
+const unquote = (value: string): string => {
+  if (value === '``') {
+    return ''
   }
 
-  const rawType = parseBlockquoteField(content, 'type')
-  const rawScope = parseBlockquoteField(content, 'scope')
-  const rawPriority = parseBlockquoteField(content, 'priority')
+  const quote = value.match(/^(?:`+|["'])/u)?.[0] ?? ''
+  const content = value.slice(quote.length, -quote.length)
+  return quote && value === `${quote}${content}${quote}` && !content.includes(quote)
+    ? content.trim()
+    : value
+}
 
-  const type = rawType ? normalizePlanType(rawType) : null
-  const priority = rawPriority ? normalizePriority(rawPriority) : null
-  const scope = rawScope?.trim() ?? ''
+const toComparable = (value: string): string => value.toLowerCase().replace(/[\s_-]+/gu, '')
+
+/** Also accepts other spellings of a known value, e.g. `Bug-Fix` or `bugfix`. */
+const findValue = <T extends string>(allowed: Record<string, T>, value = ''): T | undefined =>
+  Object.values(allowed).find((entry) => toComparable(entry) === toComparable(value))
+
+/** Reads the `> **Type:** …` block above the first section. */
+export const parseFrontmatter = (content: string): FrontmatterData => {
+  const fields = new Map<string, string>()
+
+  for (const { text, inCode } of toLines(content)) {
+    if (inCode) {
+      continue
+    }
+    if (/^ {0,3}##(?!#)/u.test(text)) {
+      break
+    }
+
+    const [, name = '', value = ''] = text.match(FIELD_PATTERN) ?? []
+    if (name && !fields.has(name.toLowerCase())) {
+      fields.set(name.toLowerCase(), unquote(value.trim()))
+    }
+  }
+
+  const type = findValue(PlanType, fields.get('type'))
+  const priority = findValue(Priority, fields.get('priority'))
+  const scope = fields.get('scope') || null
 
   return {
-    type: type ?? defaults.type,
-    scope: scope.length > 0 ? scope : defaults.scope,
-    priority: priority ?? defaults.priority,
+    type: type ?? PlanType.FEATURE,
+    scope,
+    priority: priority ?? Priority.MEDIUM,
+    issues: [
+      ...(type ? [] : ['Invalid or missing Type frontmatter']),
+      ...(scope ? [] : ['Missing Scope frontmatter']),
+      ...(priority ? [] : ['Invalid or missing Priority frontmatter']),
+    ],
   }
 }

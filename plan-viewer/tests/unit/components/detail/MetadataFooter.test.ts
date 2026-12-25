@@ -4,14 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import MetadataFooter from '../../../../src/components/detail/MetadataFooter.vue'
 import { PlanType, Priority, type PlanMetadata, type Repository } from '../../../../src/types'
-
-type MetadataFooterTestPlan = PlanMetadata & {
-  sourceUrl?: string
-  url?: string
-  path?: string
-  createdAt?: string
-  updatedAt?: string
-}
+import { createPlan } from '../../../support/createPlan'
 
 const repository: Repository = {
   id: 7,
@@ -28,7 +21,7 @@ const repository: Repository = {
   updatedAt: '2026-01-10T15:30:00.000Z',
 }
 
-const renderFooter = async (plan: MetadataFooterTestPlan, generatedAt = ''): Promise<string> => {
+const renderFooter = async (plan: PlanMetadata, generatedAt = ''): Promise<string> => {
   const root = defineComponent({
     components: { MetadataFooter },
     setup() {
@@ -44,7 +37,7 @@ const renderFooter = async (plan: MetadataFooterTestPlan, generatedAt = ''): Pro
 describe('MetadataFooter', () => {
   it('renders source URL, created/updated dates, and generated metadata', async () => {
     const html = await renderFooter(
-      {
+      createPlan({
         type: PlanType.FEATURE,
         priority: Priority.HIGH,
         scope: 'Frontend',
@@ -52,7 +45,7 @@ describe('MetadataFooter', () => {
           'https://github.com/JuniMods/ImplPlanViewer/blob/main/implementation-plans/063_metadata_footer.md',
         createdAt: '2026-01-03T10:00:00.000Z',
         updatedAt: '2026-01-09T12:45:00.000Z',
-      },
+      }),
       '2026-01-11T08:30:00.000Z'
     )
 
@@ -67,40 +60,22 @@ describe('MetadataFooter', () => {
     expect(html).toContain('>2026-01-11</dd>')
   })
 
-  it('falls back to repository and unknown values when metadata is missing', async () => {
-    const html = await renderFooter({
-      type: PlanType.CHORE,
-      priority: Priority.LOW,
-      scope: '   ',
-      path: 'implementation-plans/099_missing_metadata.md',
-    })
+  it('names dates unknown instead of showing those of the repository', async () => {
+    const html = await renderFooter(
+      createPlan({ path: 'implementation-plans/099_missing metadata.md' })
+    )
 
     expect(html).toContain(
-      'href="https://github.com/JuniMods/ImplPlanViewer/blob/main/implementation-plans/099_missing_metadata.md"'
+      'href="https://github.com/JuniMods/ImplPlanViewer/blob/main/implementation-plans/099_missing%20metadata.md"'
     )
-    expect(html).toContain('data-testid="metadata-footer-created"')
-    expect(html).toContain('>Unknown</dd>')
-    expect(html).toContain('data-testid="metadata-footer-updated"')
-    expect(html).toContain('>2026-01-10</dd>')
-    expect(html).toContain('data-testid="metadata-footer-generated"')
+    expect(html.match(/>Unknown<\/dd>/gu)).toHaveLength(3)
+    expect(html).not.toContain('2026-01-10')
   })
 
   it('uses only http(s) source links from the manifest', async () => {
-    const plan = { type: PlanType.CHORE, priority: Priority.LOW, scope: 'Docs' }
-    const invalid = 'javascript:void 0'
+    const html = await renderFooter(createPlan({ sourceUrl: 'javascript:void 0' }))
 
-    const withFallback = await renderFooter({ ...plan, sourceUrl: invalid })
-    expect(withFallback).not.toContain('javascript:')
-    expect(withFallback).toMatch(
-      /href="https:\/\/github\.com\/JuniMods\/ImplPlanViewer"[^>]*data-testid="metadata-footer-source-url"/u
-    )
-
-    const withSecondLink = await renderFooter({
-      ...plan,
-      sourceUrl: invalid,
-      url: 'https://example.com/plan',
-    })
-    expect(withSecondLink).not.toContain('javascript:')
-    expect(withSecondLink).toContain('href="https://example.com/plan"')
+    expect(html).not.toContain('javascript:')
+    expect(html).toContain('href="https://github.com/JuniMods/ImplPlanViewer/blob/main/')
   })
 })

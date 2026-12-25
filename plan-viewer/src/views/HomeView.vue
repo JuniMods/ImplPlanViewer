@@ -28,9 +28,6 @@ const { hasActiveFilters, searchQuery } = storeToRefs(filtersStore)
 const selectedRepository = ref(currentRepository.value?.fullName ?? '')
 const selectionError = ref<string | null>(null)
 
-const normalizeString = (value: unknown): string =>
-  typeof value === 'string' || typeof value === 'number' ? String(value).trim() : ''
-
 const selectRepository = (value: string): void => {
   const repository = repositoriesStore.resolve(value)
 
@@ -45,19 +42,13 @@ const selectRepository = (value: string): void => {
   plansStore.selectRepository(repository.fullName)
 }
 
-const extractSearchableText = (plan: PlanMetadata): string[] => {
-  const record = plan as unknown as Record<string, unknown>
-  return [
-    plan.type,
-    plan.priority,
-    plan.scope,
-    normalizeString(record.title),
-    normalizeString(record.objective),
-    normalizeString(record.summary),
-    normalizeString(record.description),
-    normalizeString(record.repositoryName),
-  ].filter((value) => value.length > 0)
-}
+const extractSearchableText = (plan: PlanMetadata): string[] => [
+  plan.type,
+  plan.priority,
+  plan.scope,
+  plan.title,
+  plan.objective,
+]
 
 const normalizedSearchQuery = computed(() => searchQuery.value.trim().toLowerCase())
 

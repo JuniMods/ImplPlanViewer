@@ -3,7 +3,8 @@ import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import type { PlanMetadata, Repository } from '../../types'
-import { getRepositoryLocation, isHttpUrl } from '../../utils'
+import { formatPlanNumber, getPlanSourceUrl, getRepositoryLocation } from '../../utils'
+import { splitScope } from '../../utils/parsers/scopeAreas'
 import PlanBadge from '../plan/PlanBadge.vue'
 import { BaseButton, BaseCard } from '../ui'
 
@@ -12,72 +13,7 @@ const props = defineProps<{
   repository: Repository
 }>()
 
-const planRecord = computed<Record<string, unknown>>(
-  () => props.plan as unknown as Record<string, unknown>
-)
-
-const getStringField = (keys: string[]): string => {
-  for (const key of keys) {
-    const value = planRecord.value[key]
-
-    if (typeof value === 'string') {
-      const normalized = value.trim()
-      if (normalized.length > 0) {
-        return normalized
-      }
-    }
-
-    if (typeof value === 'number' && Number.isFinite(value)) {
-      return String(value)
-    }
-  }
-
-  return ''
-}
-
-const planNumber = computed(() => {
-  const raw = getStringField(['number', 'planNumber', 'id'])
-
-  if (!raw) {
-    return '#---'
-  }
-
-  if (/^\d+$/u.test(raw)) {
-    return `#${raw.padStart(3, '0')}`
-  }
-
-  return raw.startsWith('#') ? raw : `#${raw}`
-})
-
-const planTitle = computed(() => getStringField(['title', 'name']) || 'Untitled plan')
-
-const scopeValues = computed(() => {
-  const tokens = props.plan.scope
-    .split(/[,;|]/u)
-    .map((entry) => entry.trim())
-    .filter((entry) => entry.length > 0)
-
-  return tokens.length > 0 ? [...new Set(tokens)] : ['Unknown Scope']
-})
-
-const sourcePath = computed(() => getStringField(['path', 'sourcePath', 'filePath']))
-
-const sourceUrl = computed(() => {
-  const direct = ['sourceUrl', 'sourceFileUrl', 'fileUrl', 'githubUrl', 'url', 'htmlUrl']
-    .map((key) => getStringField([key]))
-    .find(isHttpUrl)
-  if (direct) {
-    return direct
-  }
-
-  if (sourcePath.value) {
-    return `${props.repository.htmlUrl}/blob/${props.repository.defaultBranch}/${sourcePath.value}`
-  }
-
-  return props.repository.htmlUrl
-})
-
-const sourceLabel = computed(() => (sourcePath.value ? 'GitHub file' : 'Repository'))
+const scopeValues = computed(() => splitScope(props.plan.scope))
 
 const copyState = ref<'idle' | 'copied' | 'failed'>('idle')
 
@@ -106,12 +42,12 @@ const copyLink = async (): Promise<void> => {
       <div class="plan-header__actions">
         <BaseButton data-testid="plan-header-copy" @click="copyLink">Copy Link</BaseButton>
         <BaseButton
-          :href="sourceUrl"
+          :href="getPlanSourceUrl(plan, repository)"
           target="_blank"
           rel="noreferrer noopener"
           data-testid="plan-header-source"
         >
-          {{ sourceLabel }}
+          GitHub file
         </BaseButton>
       </div>
     </div>
@@ -126,10 +62,10 @@ const copyLink = async (): Promise<void> => {
         {{ repository.fullName }}
       </a>
       <span>›</span>
-      <span>{{ planNumber }}</span>
+      <span>{{ formatPlanNumber(plan) }}</span>
     </nav>
 
-    <h1>Implementation Plan: {{ planTitle }}</h1>
+    <h1>Implementation Plan: {{ plan.title }}</h1>
 
     <div class="plan-header__badges">
       <PlanBadge kind="type" :value="plan.type" />

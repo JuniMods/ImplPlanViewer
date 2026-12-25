@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 
 import type { PlanMetadata, Repository } from '../../types'
-import { formatDate, isHttpUrl } from '../../utils'
+import { formatDate, getPlanSourceUrl } from '../../utils'
 import { BaseCard } from '../ui'
 
 const props = withDefaults(
@@ -16,57 +16,10 @@ const props = withDefaults(
   }
 )
 
-const planRecord = computed<Record<string, unknown>>(
-  () => props.plan as unknown as Record<string, unknown>
-)
-
-const getStringField = (keys: string[]): string => {
-  for (const key of keys) {
-    const value = planRecord.value[key]
-
-    if (typeof value === 'string') {
-      const normalized = value.trim()
-      if (normalized.length > 0) {
-        return normalized
-      }
-    }
-  }
-
-  return ''
-}
-
-const sourcePath = computed(() => getStringField(['path', 'sourcePath', 'filePath']))
-
-const sourceUrl = computed(() => {
-  const direct = ['sourceUrl', 'sourceFileUrl', 'fileUrl', 'githubUrl', 'url', 'htmlUrl', 'rawUrl']
-    .map((key) => getStringField([key]))
-    .find(isHttpUrl)
-
-  if (direct) {
-    return direct
-  }
-
-  if (sourcePath.value) {
-    return `${props.repository.htmlUrl}/blob/${props.repository.defaultBranch}/${sourcePath.value}`
-  }
-
-  return props.repository.htmlUrl
-})
-
-const createdDate = computed(
-  () => formatDate(getStringField(['createdAt', 'created', 'firstCommitAt'])) || 'Unknown'
-)
-
-const updatedDate = computed(() => {
-  const explicit = formatDate(getStringField(['updatedAt', 'lastUpdatedAt', 'date']))
-  return explicit || formatDate(props.repository.updatedAt) || 'Unknown'
-})
-
-const generatedDate = computed(
-  () =>
-    formatDate(props.generatedAt || getStringField(['generatedAt', 'manifestGeneratedAt'])) ||
-    'Unknown'
-)
+const sourceUrl = computed(() => getPlanSourceUrl(props.plan, props.repository))
+const createdDate = computed(() => formatDate(props.plan.createdAt) || 'Unknown')
+const updatedDate = computed(() => formatDate(props.plan.updatedAt) || 'Unknown')
+const generatedDate = computed(() => formatDate(props.generatedAt) || 'Unknown')
 </script>
 
 <template>
