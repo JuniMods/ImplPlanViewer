@@ -46,3 +46,48 @@ test('free text is published only if the repository variable says so', () => {
   const lines = workflow.match(/^.*PUBLISH_FREE_TEXT.*$/gm)
   assert.deepEqual(lines, ['          PUBLISH_FREE_TEXT: ${{ vars.IMPLPLAN_PUBLISH_FREE_TEXT }}'])
 })
+
+test('the site is only built after all checks passed, and only deployed after the build', () => {
+  const workflow = read('build-and-deploy.yml')
+  const getJob = (/** @type {string} */ name) =>
+    workflow.split(/^(?= {2}[\w-]+:$)/m).find((job) => job.startsWith(`  ${name}:\n`)) ?? ''
+
+  assert.match(getJob('checks'), /^ {4}uses: \.\/\.github\/workflows\/checks\.yml$/m)
+  assert.match(getJob('build-app'), /^ {4}needs: \[checks, /m)
+  // Because of `!cancelled()`, the job would otherwise also run after failed checks.
+  assert.match(
+    getJob('build-app'),
+    /^ {4}if: \$\{\{ !cancelled\(\) && needs\.checks\.result == 'success' && [^|]+ \}\}$/m
+  )
+  assert.match(getJob('deploy'), /^ {4}needs: build-app$/m)
+  assert.match(
+    getJob('deploy'),
+    /^ {4}if: \$\{\{ !cancelled\(\) && needs\.build-app\.result == 'success' \}\}$/m
+  )
+})
+
+test('invented plans never reach the published site', () => {
+  assert.doesNotMatch(read('build-and-deploy.yml'), /demo/i)
+  assert.doesNotMatch(read('checks.yml'), /upload-|deploy-pages/)
+})
+
+test('a failed check cannot be ignored', () => {
+  const commands = [...read('checks.yml').matchAll(/^ {8}run: (.+)$/gm)].map(([, run]) => run)
+  for (const command of ['lint', 'format', 'test:pipeline', 'test:coverage', 'test:browser']) {
+    assert.ok(commands.includes(`npm run ${command}`), command)
+  }
+  for (const file of fs.readdirSync(workflowDir)) {
+    assert.doesNotMatch(read(file), /continue-on-error|\|\| true/, file)
+  }
+})
+
+test('code from a pull request gets no secrets and no write access', () => {
+  for (const file of fs.readdirSync(workflowDir)) {
+    // Both would run with the rights of the main branch.
+    assert.doesNotMatch(read(file), /pull_request_target|workflow_run/, file)
+  }
+  const checks = read('checks.yml')
+  assert.match(checks, /^permissions:\n {2}contents: read\n\n/m)
+  assert.equal([...checks.matchAll(/permissions:/g)].length, 1)
+  assert.doesNotMatch(checks, /secrets\./)
+})

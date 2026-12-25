@@ -13,7 +13,7 @@ const REPORT_CPU_TIME = path.join(__dirname, 'support/report-cpu-time.js')
 // the clock says nothing on a busy machine and only stops a pattern that would never end.
 const RUN_LENGTH = 200_000
 const CPU_LIMIT_MS = 20_000
-const TIMEOUT_MS = 300_000
+const TIMEOUT_MS = 120_000
 
 const FILLERS = [' ', '\t', '*', ' *a', '`', '#', '-', '[', '[a](', '1', 'a ', '🎨 ', '\u2028']
 
