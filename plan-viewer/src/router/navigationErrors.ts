@@ -3,6 +3,7 @@ import type { Router } from 'vue-router'
 import { MissingDataError } from '../bootstrap/missingDataError'
 import { useAppStatusStore } from '../stores'
 import { loadPage } from '../utils/loadPage'
+import { trackLatestNavigation } from './latestNavigation'
 
 const RELOAD_TARGET_KEY = 'impl-viewer-reload-target'
 
@@ -34,9 +35,12 @@ const forgetReload = (): void => {
  * A new deployment replaces the hashed files, so an open tab can no longer load them. In that case
  * the target page is loaded once from the server, and the error appears if that does not help.
  * Offline it appears at once, because the browser would replace the app with its own error page.
+ *
+ * If the user has moved on by then, the error only goes to the console.
  */
 export const handleNavigationErrors = (router: Router): void => {
   const chunkErrors = new WeakSet<Error>()
+  const isLatest = trackLatestNavigation(router)
 
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('vite:preloadError', (event) => {
@@ -45,6 +49,11 @@ export const handleNavigationErrors = (router: Router): void => {
   }
 
   router.onError((error, to) => {
+    if (!isLatest(to)) {
+      console.warn('A navigation failed after a newer one had replaced it', error)
+      return
+    }
+
     const status = useAppStatusStore()
 
     if (chunkErrors.has(error)) {

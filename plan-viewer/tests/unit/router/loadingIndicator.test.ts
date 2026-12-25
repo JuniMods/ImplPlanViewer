@@ -7,14 +7,20 @@ import { useAppStatusStore } from '../../../src/stores'
 
 const page = { template: '<div />' }
 
+const loadIn = (duration: number) => () =>
+  new Promise<typeof page>((resolve) => setTimeout(() => resolve(page), duration))
+
 const createTestRouter = async (duration: number) => {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
       { path: '/', component: page },
+      { path: '/slow', component: loadIn(duration) },
+      { path: '/slower', component: loadIn(2 * duration) },
       {
-        path: '/slow',
-        component: () => new Promise((resolve) => setTimeout(() => resolve(page), duration)),
+        path: '/late-error',
+        component: () =>
+          new Promise((_resolve, reject) => setTimeout(() => reject(new Error('late')), duration)),
       },
       { path: '/broken', component: () => Promise.reject(new Error('broken')) },
     ],
@@ -55,6 +61,72 @@ describe('trackLoading', () => {
     await vi.advanceTimersByTimeAsync(1)
     await navigation
     expect(status.isLoading).toBe(false)
+  })
+
+  it.each(['/slow', '/late-error'])(
+    'keeps the placeholder of the latest page when an earlier navigation to %s ends',
+    async (earlierPath) => {
+      const router = await createTestRouter(1000)
+      const status = useAppStatusStore()
+
+      const earlier = router.push(earlierPath).catch(() => undefined)
+      await vi.advanceTimersByTimeAsync(500)
+      const latest = router.push('/slower')
+      expect(status.isLoading).toBe(true)
+
+      await vi.advanceTimersByTimeAsync(500)
+      await earlier
+      expect(status.isLoading).toBe(true)
+
+      await vi.advanceTimersByTimeAsync(1500)
+      await latest
+      expect(status.isLoading).toBe(false)
+    }
+  )
+
+  it.each(['/slow', '/late-error'])(
+    'still shows the placeholder in time when an earlier navigation to %s has just ended',
+    async (earlierPath) => {
+      const router = await createTestRouter(1000)
+      const status = useAppStatusStore()
+
+      const earlier = router.push(earlierPath).catch(() => undefined)
+      await vi.advanceTimersByTimeAsync(100)
+      void router.push('/')
+      await vi.advanceTimersByTimeAsync(800)
+      void router.push('/slower')
+      await vi.advanceTimersByTimeAsync(100)
+      await earlier
+      expect(status.isLoading).toBe(false)
+
+      await vi.advanceTimersByTimeAsync(100)
+      expect(status.isLoading).toBe(true)
+    }
+  )
+
+  it('removes the placeholder for a link to the current page', async () => {
+    const router = await createTestRouter(1000)
+    const status = useAppStatusStore()
+
+    const earlier = router.push('/slow')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(status.isLoading).toBe(true)
+
+    await router.push('/')
+    expect(status.isLoading).toBe(false)
+
+    await vi.advanceTimersByTimeAsync(500)
+    await earlier
+    expect(status.isLoading).toBe(false)
+  })
+
+  it('shows no placeholder after a page has failed', async () => {
+    const router = await createTestRouter(0)
+    await router.push('/broken').catch(() => undefined)
+
+    await vi.advanceTimersByTimeAsync(1000)
+
+    expect(useAppStatusStore().isLoading).toBe(false)
   })
 
   it('leaves the error of a page until the next one is there', async () => {
