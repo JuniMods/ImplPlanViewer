@@ -1,6 +1,6 @@
-# Management UI Design System
+# Design System of the Implementation Plan Viewer
 
-A comprehensive design specification for a professional, sleek desktop management interface.
+How the app looks and behaves on desktops. This document is the only source for design decisions.
 
 ---
 

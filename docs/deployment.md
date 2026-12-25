@@ -14,6 +14,8 @@ This guide documents how ImplPlanViewer deploys to GitHub Pages and which events
 3. Ensure the default branch is `main`.
 4. Confirm Actions are enabled for the repository.
 
+The other settings, including the protection of `main`, are in the [README](../README.md#1-configure-implplanviewer-repository-settings).
+
 `build-and-deploy.yml` already configures required permissions:
 - `contents: read`
 - `pages: write`
@@ -22,7 +24,7 @@ This guide documents how ImplPlanViewer deploys to GitHub Pages and which events
 ## Required Secrets and Variables
 
 ### Secrets
-- `GH_PAT` (optional but recommended for private/cross-repo access)
+- `GH_PAT` (reads approved private repositories, required if there are any; permissions, expiry and renewal: [Create the tokens](../README.md#3-create-the-tokens))
 - `IMPLPLAN_EXCLUDE_PLANS` (optional, plans that are not published, for example `acme/garden:12,15; acme/kitchen:3`, see [Exclude single plans](../README.md#exclude-single-plans))
 - `GITHUB_TOKEN` is provided automatically by GitHub Actions
 
@@ -65,7 +67,7 @@ Every run rebuilds the site from all discovered repositories. There is no single
 
 ### A) From source repositories (automatic)
 
-Copy `notify-plan-viewer.yml` into the source repository. It sends `repository_dispatch` when `implementation-plans/**` changes on the default branch, whatever that branch is called. Its run fails if GitHub rejects the event, for example because `PLAN_VIEWER_TOKEN` has expired. The same call by hand:
+Copy `notify-plan-viewer.yml` into the source repository, see [Connect a Source Repository](../README.md#-connect-a-source-repository). It sends `repository_dispatch` when `implementation-plans/**` changes on the default branch, whatever that branch is called. Its run fails if GitHub rejects the event, for example because `PLAN_VIEWER_TOKEN` has expired. The same call by hand:
 
 ```bash
 curl --fail-with-body -X POST \

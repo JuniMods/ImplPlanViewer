@@ -20,13 +20,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # Fails if GitHub rejects the event, for example because PLAN_VIEWER_TOKEN has expired.
+      # Fails if GitHub rejects the event, for example because PLAN_VIEWER_TOKEN has expired. Checks the
+      # status itself, because curl 8.14.1 with --retry reports success for errors such as 401.
       - name: Dispatch plans_updated event
         env:
           PLAN_VIEWER_TOKEN: ${{ secrets.PLAN_VIEWER_TOKEN }}
         run: |
-          curl -sS --fail-with-body --retry 3 --max-time 30 -X POST \
+          status=$(curl -sS --retry 3 --max-time 30 -o /dev/null -w '%{http_code}' -X POST \
             -H "Accept: application/vnd.github+json" \
             -H "Authorization: Bearer ${PLAN_VIEWER_TOKEN}" \
             https://api.github.com/repos/JuniMods/ImplPlanViewer/dispatches \
-            -d "{\"event_type\":\"plans_updated\",\"client_payload\":{\"repository\":\"${GITHUB_REPOSITORY}\"}}"
+            -d "{\"event_type\":\"plans_updated\",\"client_payload\":{\"repository\":\"${GITHUB_REPOSITORY}\"}}")
+          if [ "$status" != 204 ]; then
+            echo "::error::GitHub rejected the event with HTTP status $status"
+            exit 1
+          fi
