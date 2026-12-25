@@ -131,6 +131,10 @@ describe('the list of areas', () => {
     await click(getControl('Pump', get('scope-impact-map')))
     expect([getChange(1).open, getChange(2).open]).toEqual([false, true])
     expect(isFocused(query('summary', getChange(2)))).toBe(true)
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalledOnce()
+    expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toEqual([
+      query('#plan-change-2'),
+    ])
 
     await click(getControl('Fence', get('scope-impact-map')))
     expect(getChange(1).open).toBe(true)

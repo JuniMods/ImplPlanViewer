@@ -75,6 +75,25 @@ test('names what is missing in the data', async ({ page }) => {
   await expect(page.getByTestId('plan-detail-unavailable')).toBeVisible()
 })
 
+test.describe('when something unexpected fails', () => {
+  test.use({ allowsErrors: true })
+
+  test('says so instead of ignoring it', async ({ page }) => {
+    await page.goto('./')
+    await page.evaluate(() => {
+      document.documentElement.setAttribute = () => {
+        throw new Error('Broken on purpose')
+      }
+    })
+
+    // From the system's theme to light and dark.
+    await page.getByTestId('theme-toggle').click()
+    await page.getByTestId('theme-toggle').click()
+
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Something went wrong')
+  })
+})
+
 test.describe('when a file of the app is missing', () => {
   test.use({ allowsErrors: true })
 

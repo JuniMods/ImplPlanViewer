@@ -339,9 +339,14 @@ test('topic mode skips an approved repository without the topic', async (t) => {
   assert.deepEqual(namesOf(result), ['JuniMods/Alpha'])
 })
 
-test('ignores approvals for other owners', async (t) => {
+test('ignores approvals for other owners, even if the repository has the same name', async (t) => {
+  t.mock.method(console, 'warn', () => {})
   mockGitHub(t, {
-    [ORG_LIST_URL]: [createRepository('JuniMods/Alpha')],
+    [ORG_LIST_URL]: [
+      createPrivateRepository('JuniMods/Approved'),
+      createRepository('JuniMods/Alpha'),
+    ],
+    [plansUrl('JuniMods/Approved')]: PLANS,
     [plansUrl('JuniMods/Alpha')]: PLANS,
   })
 

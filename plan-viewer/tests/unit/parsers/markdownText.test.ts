@@ -18,6 +18,10 @@ describe('toLines', () => {
     expect(toLines('\uFEFFa\r\nb\rc\nd').map((line) => line.text)).toEqual(['a', 'b', 'c', 'd'])
   })
 
+  it('keeps a line together at characters that only patterns take for its end', () => {
+    expect(toLines('a\u2028b\u2029c').map((line) => line.text)).toEqual(['a b c'])
+  })
+
   it('marks fenced code, also inside of lists and with nested fences', () => {
     expect(getCodeLines('a\n```md\n## x\n```\nb')).toEqual(['```md', '## x', '```'])
     expect(getCodeLines('- ~~~\n  x\n  ~~~\n- y')).toEqual(['- ~~~', '  x', '  ~~~'])

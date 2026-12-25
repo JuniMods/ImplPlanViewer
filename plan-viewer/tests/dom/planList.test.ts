@@ -69,6 +69,20 @@ describe('plan cards', () => {
     expect(document.title).toBe('Repair the pump – acme/garden')
     expect(document.querySelector('[data-testid="home-view"]')).toBeNull()
   })
+
+  it('opens the right plan if two plans have the same number', async () => {
+    await mountApp({
+      repositories,
+      plans: ['Paint the shed', 'Repair the pump'].map((title, index) =>
+        createPlan({ repository: GARDEN, number: 1, id: `acme-garden-1-${index}`, title })
+      ),
+    })
+
+    await click(getControl('Repair the pump'))
+    await vi.waitFor(() => get('plan-header'))
+
+    expect(query('h1').textContent).toBe('Implementation Plan: Repair the pump')
+  })
 })
 
 describe('filters', () => {
@@ -151,6 +165,16 @@ describe('scope filter', () => {
 
     await click(getControl(/^Remove scope pond/u))
     expect(getTitles()).toEqual(ALL_TITLES)
+  })
+
+  it('removes only the scope that was clicked', async () => {
+    const { getAddress } = await openList('/?scope=pond&scope=shed')
+    expect(getTitles()).toEqual(['Paint the shed', 'Repair the pump'])
+
+    await click(getControl(/^Remove scope pond/u))
+
+    expect(getAddress()).toBe('/?repo=all&scope=shed')
+    expect(getTitles()).toEqual(['Paint the shed'])
   })
 
   it('adds the entered scope with the button, but not a second time', async () => {
