@@ -123,7 +123,7 @@ Rich structured rendering of each plan:
 - Colors, fonts and spacing follow [DESIGN.md](DESIGN.md)
 
 ### ⌨️ Keyboard Navigation
-- `←` / `→` to navigate between plans
+- `←` / `→` to navigate between plans, in the order of the repository regardless of filters and sorting
 - `Esc` to return to index
 - `/` to focus search. On the page of a plan, `Enter` shows the results in the list.
 
