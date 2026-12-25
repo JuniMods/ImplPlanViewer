@@ -104,9 +104,7 @@
   /* Elevation. Dark surfaces need darker shadows to show any. */
   --shadow-sm: 0 1px 3px light-dark(rgb(0 0 0 / 0.1), rgb(0 0 0 / 0.4));
   --shadow-md: 0 4px 6px light-dark(rgb(0 0 0 / 0.1), rgb(0 0 0 / 0.4));
-  --shadow-lg: 0 10px 15px light-dark(rgb(0 0 0 / 0.1), rgb(0 0 0 / 0.5));
 
-  --z-raised: 100;
   --z-sticky: 200;
   --z-dropdown: 900;
 

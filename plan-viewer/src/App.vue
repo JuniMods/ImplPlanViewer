@@ -52,7 +52,7 @@ useTheme()
   position: absolute;
   left: -9999px;
   top: var(--space-2);
-  z-index: var(--z-raised);
+  z-index: var(--z-dropdown);
   background: var(--color-surface);
   color: var(--color-text);
   border: 1px solid var(--color-border);

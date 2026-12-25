@@ -95,7 +95,7 @@ Rich structured rendering of each plan:
 - **Header Band**: Plan number, title, type/priority/scope badges
 - **Objective Block**: Highlighted problem statement and goals
 - **AI Intent Cards**: Expandable What/Why/How layout from "Proposed Changes"
-- **Scope Impact Map**: D3.js force-directed graph showing affected project areas
+- **Scope Impact Map**: Affected project areas, grouped by kind of change
 - **Phase Progress Timeline**: Horizontal timeline with checkbox completion tracking
 - **Testing & Rollout Panels**: Side-by-side strategy display
 - **Success Criteria Checklist**: Visual completion percentage bar
@@ -441,7 +441,7 @@ The pipeline and the app share one parser, `plan-viewer/src/utils/parsers/`. It 
 - Phases can be numbered items, `###` headings or bold lines. A flat list becomes one phase. A phase may have a checkbox itself, but only those of its steps count.
 - Comments (`<!-- … -->`) that start at the beginning of a line are ignored.
 - Progress is the share of ticked checkboxes in Implementation Steps and Success Criteria. Steps without a checkbox are shown without a status. A plan without any checkbox has no progress instead of 0 %.
-- Every part of the scope becomes a node in the scope map, so use short names that are the same in all plans. Text in brackets is not split.
+- Every part of the scope becomes an area in the scope map, so use short names that are the same in all plans. Text in brackets is not split.
 
 Whatever the parser cannot read is listed as a warning in the summary of the workflow run. The plan is published anyway.
 
@@ -463,7 +463,6 @@ The number at the start, followed by `_` or `-`, is the plan number, with or wit
 | **Routing** | Vue Router | Client-side navigation |
 | **State** | Pinia | Centralized state management |
 | **Markdown** | vue-markdown-render | Vue-integrated markdown parsing |
-| **Visualization** | D3.js | Force-directed scope graphs |
 | **Testing** | Vitest + Vue Test Utils | Unit and component tests |
 | **Linting** | ESLint + Prettier | Code quality and formatting |
 | **CI/CD** | GitHub Actions | Automated build and deploy |
@@ -499,7 +498,7 @@ Use the issue tracker for:
 - [x] Architecture design
 - [ ] Phase 1: Manifest generation + GitHub Actions
 - [ ] Phase 2: Vue app with index and detail views
-- [ ] Phase 3: D3.js scope impact visualization
+- [ ] Phase 3: Scope impact visualization
 - [ ] Phase 4: Repository selector and multi-repo support
 - [ ] Phase 5: Polish, dark mode, keyboard nav
 - [ ] Beta testing with real repositories

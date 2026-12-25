@@ -32,6 +32,7 @@ This document decides how the app looks. Where the planning documents in `INITIA
 | Colors | The palette below, not the Material palette | The app already used it, and it was the only complete definition |
 | Fonts | Inter and JetBrains Mono, not Roboto | Already in use. Self-hosted, Latin characters only; other characters use the system font |
 | Badge text | Darker than the semantic colors | Success, Warning, Info and Primary reached only 2.9:1 to 4.2:1 on their light backgrounds |
+| Scope map | A list grouped by kind of change, no force-directed graph, no D3 | See [Scope Map](#scope-map) |
 | Placeholders | Gray 500 instead of Gray 400 | Gray 400 reaches only 2.5:1 on white |
 | Input borders | Gray 500 instead of Gray 300 | The border is what marks the field, so it needs 3:1 |
 | Focus | Ring only, without the additional shadow | The ring alone reaches 3:1, and the shadow replaced the shadow of cards |
@@ -755,6 +756,28 @@ Text on background, with the measured contrast.
 | Separator Color | `Gray 400` |
 | Separator Margin | `0 8px` |
 | Link Hover Color | `Primary` |
+
+---
+
+### Scope Map
+
+The areas of a plan, grouped by kind of change. The groups replace a legend, and empty groups are left out.
+
+| Group | Symbol | Colors |
+|-------|--------|--------|
+| Add | `+` | Success badge |
+| Modify | `~` | Warning badge |
+| Remove | `−` | Error badge |
+| Kind of change unknown | `?` | Neutral badge |
+
+- Color only repeats what the heading and the symbol say.
+- Areas with more mentions come first within their group. The number stands next to the name, in bold from two mentions.
+- Names wrap and are never cut off.
+- An area that belongs to a proposed change is a button. It opens the card of this change and moves the focus there. An area that only the scope names has no target and is plain text.
+
+**Why no graph:** Every line of the graph went from the plan to one area, so the lines said nothing. A plan usually has a handful of areas with long names, which overlap around circles and wrap in a list. Nearly all areas are mentioned once, so circles of different sizes would rarely show a difference. The list needs no zoom, no dragging, no animation and no separate text for screen readers.
+
+**Why no filter:** Hardly any area name appears in a second plan, so a filtered overview would show only the plan one comes from. This can change once plans use short, shared area names.
 
 ---
 

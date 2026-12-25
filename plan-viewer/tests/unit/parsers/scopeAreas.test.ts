@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import type { ProposedChange } from '../../../src/types'
-import { parseScopeAreas, splitScope } from '../../../src/utils/parsers/scopeAreas'
+import {
+  findScopeAreaChange,
+  parseScopeAreas,
+  splitScope,
+} from '../../../src/utils/parsers/scopeAreas'
 
 const createChange = (heading: string, what = '', how = ''): ProposedChange => ({
   heading,
@@ -70,5 +74,23 @@ garden. Watershed is another word.
 
   it('has no areas without scope and headings', () => {
     expect(parseScopeAreas('text', null, [createChange('')])).toEqual([])
+  })
+})
+
+describe('findScopeAreaChange', () => {
+  it('finds the change of every area that the parser took from a heading', () => {
+    const changes = [
+      createChange('`Shed` (roof, door)'),
+      createChange('Fence'),
+      createChange('**fence**'),
+      createChange(''),
+    ]
+    const areas = parseScopeAreas('', 'garden, shed, fence (north)', changes)
+
+    expect(areas.map((area) => [area.name, findScopeAreaChange(area, changes)])).toEqual([
+      ['garden', -1],
+      ['shed', 0],
+      ['fence', 1],
+    ])
   })
 })
