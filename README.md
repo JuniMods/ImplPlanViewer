@@ -2,9 +2,8 @@
 
 A centralized GitHub Pages dashboard that aggregates and visualizes AI-generated implementation plans from multiple repositories. Transform raw markdown planning documents into an interactive, searchable visual interface with phase tracking, scope impact maps, and cross-repository insights.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Built with Vue](https://img.shields.io/badge/Built%20with-Vue%203-4FC08D?logo=vue.js)](https://vuejs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.0-3178C6?logo=typescript)](https://www.typescriptlang.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript)](https://www.typescriptlang.org/)
 
 ## 🎯 Overview
 
@@ -44,21 +43,16 @@ When AI agents generate implementation plans as structured markdown files, they'
 │                                                      │       │
 │  Triggered by: repository_dispatch from sources ────┘       │
 │                                                              │
-│  GitHub Actions Workflow:                                   │
-│  1. Auto-discover repos (by org/topic)                      │
-│  2. Fetch plans via GitHub API (supports private repos)     │
-│  3. Parse markdown & generate manifest                      │
-│  4. Build Vite + Vue app with pre-fetched data             │
-│  5. Deploy to GitHub Pages                                  │
+│  GitHub Actions Workflow:                                    │
+│  1. Auto-discover repos (by org/topic)                       │
+│  2. Fetch plans via GitHub API (supports private repos)      │
+│  3. Parse markdown & generate manifest                       │
+│  4. Build Vite + Vue app with pre-fetched data               │
+│  5. Deploy to GitHub Pages                                   │
 │                                                              │
-│  Output:                                                     │
-│  └── plan-viewer/ (built static site)                       │
-│      ├── assets/                                             │
-│      ├── data/                                               │
-│      │   ├── repositories.json                              │
-│      │   ├── repo-a-plans.json                              │
-│      │   └── repo-b-plans.json                              │
-│      └── index.html                                          │
+│  Output: plan-viewer/dist/ (static site)                     │
+│  ├── index.html, 404.html                                    │
+│  └── assets/   app and plan data, bundled as JavaScript      │
 └──────────────────────────────────────────────────────────────┘
                                    │
                                    ▼
@@ -72,7 +66,7 @@ When AI agents generate implementation plans as structured markdown files, they'
 2. When plans change, source repos trigger this viewer via **repository_dispatch** webhook
 3. **GitHub Actions** in this repo:
    - Runs on every notification and once a day
-   - Discovers all repositories tagged with specific topic or in organization
+   - Discovers the repositories with plans in the organization, optionally only those with a topic
    - Fetches implementation plan files via GitHub API (with token for approved private repos)
    - Parses markdown to extract metadata and content
    - Generates static JSON manifests per repository
@@ -84,7 +78,7 @@ When AI agents generate implementation plans as structured markdown files, they'
 
 ### 📊 Plan Index View
 - Card-based layout showing the plans of all repositories or of a single one
-- Filter by repository, type (feature/bug/refactor), priority, scope
+- Filter by repository, type, priority, scope and progress
 - Sort by last update (default), number, priority or progress. Plans without a value come last.
 - Color-coded badges for quick visual scanning
 - Search titles, numbers (`#007`), scopes and all published texts. A plan has to contain every word. Objective, current state and notes are only found if the pipeline publishes them.
@@ -286,9 +280,9 @@ node scripts/generate-manifests.js < manifest-input.json
 node scripts/validate-manifests.js plan-viewer/src/data
 ```
 
-## 🔐 GitHub Setup: Organization/Private Repository Access
+## 🔐 GitHub Setup
 
-Use these steps if ImplPlanViewer must read private repositories in the `JuniMods` organization.
+These steps set up the viewer itself, here in the `JuniMods` organization. Then [connect the source repositories](#-connect-a-source-repository).
 
 ### Public site and private repositories
 
@@ -321,9 +315,8 @@ In `JuniMods/ImplPlanViewer`:
 
 1. Go to **Settings → Pages** and set **Source = GitHub Actions**.
 2. Go to **Settings → Actions → General** and ensure Actions are enabled.
-3. Go to **Settings → Actions → General → Workflow permissions** and allow:
-   - **Read and write permissions**
-   - **Allow GitHub Actions to create and approve pull requests** (optional, not required for this pipeline)
+3. Leave **Workflow permissions** on the same page at **Read repository contents and packages permissions**. The workflows request the additional permissions they need themselves.
+4. Protect `main` under **Settings → Rules → Rulesets**: require a pull request and the status check `Quality checks`, and block force pushes. The token of the source repositories needs write access to this repository, see below.
 
 ### 2) Add repository variables (non-reserved names)
 
@@ -337,67 +330,96 @@ In **Settings → Secrets and variables → Actions → Variables**, add:
 
 > GitHub does not allow custom variable names starting with `GITHUB_`, so this project uses `IMPLPLAN_*` variable names in GitHub settings and maps them internally in workflows.
 
-### 3) Create a token that can read private org repositories
+### 3) Create the tokens
 
-Create a Personal Access Token for cross-repo access:
+There are two tokens with different tasks. Never use one for both.
 
-1. Go to **GitHub → Settings → Developer settings → Personal access tokens**.
-2. Prefer **Fine-grained PAT**:
-   - Repository access: all required private repos in `JuniMods` (or all org repos, if intended)
-   - Permissions needed:
-     - **Contents: Read**
-     - **Metadata: Read**
-     - **Actions: Read** (recommended)
-3. If using a classic PAT, use `repo` scope.
-4. If your org enforces SSO, authorize the token for `JuniMods`.
+| | `GH_PAT` | `PLAN_VIEWER_TOKEN` |
+|---|---|---|
+| Task | Reads the plans of approved private repositories | Tells the viewer that plans have changed (`repository_dispatch`) |
+| Needed | If a private repository is [approved](#public-site-and-private-repositories). For public ones, the automatic `GITHUB_TOKEN` is enough. | Only for updates right after a change. Without it, the daily run picks them up. |
+| Repository access | **Only select repositories**: the approved private ones | **Only select repositories**: `ImplPlanViewer` and nothing else |
+| Repository permissions | **Contents: Read-only** | **Contents: Read and write** |
+| Stored as Actions secret in | `ImplPlanViewer` | Each source repository |
 
-### 4) Add token to ImplPlanViewer secrets
+GitHub adds **Metadata: Read-only** to both. They need no other permission, according to GitHub's [list of permissions per request](https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens).
 
-In `JuniMods/ImplPlanViewer`:
+GitHub allows `repository_dispatch` only with write access to **Contents**, so `PLAN_VIEWER_TOKEN` could also push to the viewer. That is why it gets access to this one repository only and `main` should be protected.
 
-1. Go to **Settings → Secrets and variables → Actions → Secrets**.
-2. Add:
-   - `GH_PAT=<your_token>`
+To create a token ([GitHub's instructions](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens#creating-a-fine-grained-personal-access-token)):
 
-The workflow already uses:
+1. Go to **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token** of your account. It must have the access that the token should get.
+2. Select the organization as **Resource owner**, not your own account.
+3. Set an **Expiration**. Organizations allow at most 366 days [by default](https://docs.github.com/en/organizations/managing-programmatic-access-to-your-organization/setting-a-personal-access-token-policy-for-your-organization).
+4. Set repository access and permissions as in the table.
+5. If you are not an owner of the organization, an owner may have to approve the token. Until then it can only read public repositories.
+6. Save it under **Settings → Secrets and variables → Actions → Secrets** of the repository named in the table.
 
-- `GITHUB_TOKEN: ${{ secrets.GH_PAT || secrets.GITHUB_TOKEN }}`
+Do not use classic tokens: their `repo` scope covers every repository your account can access.
 
-So it will prefer `GH_PAT` for private org reads.
+#### Renew a token
 
-### 5) (Optional) Configure source repositories to push updates automatically
+Note the expiry date of both tokens in a calendar. An expired token is easy to miss, because the published site stays online:
 
-This is optional because ImplPlanViewer rebuilds the site once a day and can be rebuilt manually from the Actions tab.
-Add this if you want a rebuild as soon as plans change in source repositories.
+| Expired | What happens |
+|---|---|
+| `GH_PAT` | **Discover Repositories** fails in every run of **Build and Deploy**, and the site is no longer updated. |
+| `PLAN_VIEWER_TOKEN` | **Notify ImplPlanViewer** fails in the source repositories. The site is only updated by its daily run. |
 
-For each source repo in `JuniMods`:
+1. Open the token in your account settings and select **Regenerate token**, with a new expiration.
+2. Replace the secret, for `PLAN_VIEWER_TOKEN` in every source repository. The old value no longer works.
+3. Test it: run **Build and Deploy** here for `GH_PAT`, or **Notify ImplPlanViewer** in the source repository for `PLAN_VIEWER_TOKEN`.
 
-1. Ensure plans are in `implementation-plans/`.
-2. Add topic `impl-plan-viewer` (if using `topic` discovery).
-3. In the source repo, go to **Settings → Secrets and variables → Actions → New repository secret**, create `PLAN_VIEWER_TOKEN`, and set it to a PAT that can call `POST /repos/JuniMods/ImplPlanViewer/dispatches` (fine-grained token with access to `JuniMods/ImplPlanViewer`, or classic `repo` scope).
-4. Add a workflow that triggers `repository_dispatch` to ImplPlanViewer when plans change. You can copy this example from this repository: `notify-plan-viewer.yml` (save it in the source repo as `.github/workflows/notify-plan-viewer.yml`). It works with any default branch name.
-5. Note the expiry date of the token. Once it has expired, the notify workflow fails and the site is only updated by its daily run.
-
-### 6) Verify end-to-end
+### 4) Verify end-to-end
 
 1. In ImplPlanViewer, run **Actions → Build and Deploy → Run workflow**.
 2. Confirm jobs succeed:
-   - Discover repositories
-   - Fetch & parse
-   - Build Vue application
+   - Checks
+   - Discover Repositories
+   - Fetch & Parse Plans (one job per repository)
+   - Build Vue Application
    - Deploy to GitHub Pages
 3. Open the Pages URL and confirm that approved private repositories are included and no other private repository is.
 
-## 📤 Source Repository Setup (Adding Plans)
+## 📤 Connect a Source Repository
 
-1. Create `implementation-plans/` in the source repository.
-2. Copy this repo's root template file `TEMPLATE.md` into the source repository at `implementation-plans/TEMPLATE.md`.
-3. Add plan files, for example `001_add_auth.md` (see [Naming Convention](#naming-convention)).
-   - Keep `implementation-plans/TEMPLATE.md` as a reference template only.
-   - The pipeline ignores `TEMPLATE.md` and does not parse it as a plan.
-4. With `topic` discovery, add the topic `impl-plan-viewer`. If the repository is private, [approve it](#public-site-and-private-repositories) first; its plans become public.
-5. Add a workflow that sends `repository_dispatch` to this repository on plan changes.
-6. Store a PAT with repo access as `PLAN_VIEWER_TOKEN` in the source repository secrets.
+The repository must belong to the organization in `IMPLPLAN_ORG`. Below, `acme/garden` is an example for the source repository.
+
+**1. Add the plans.** In the source repository, with this repository next to it:
+
+```bash
+mkdir -p implementation-plans .github/workflows
+cp ../ImplPlanViewer/TEMPLATE.md implementation-plans/
+cp ../ImplPlanViewer/notify-plan-viewer.yml .github/workflows/ # Only for step 4
+```
+
+Write each plan with the structure that `TEMPLATE.md` shows below its first line `---`. The files go directly into `implementation-plans/`, for example `001_add_auth.md` or `1-implementation-plan-add-auth.md` (see [Naming Convention](#naming-convention)). Subfolders and `TEMPLATE.md` itself are not read.
+
+**2. Make sure that discovery finds it.** This depends on the [variables](#2-add-repository-variables-non-reserved-names) of ImplPlanViewer:
+
+- `IMPLPLAN_DISCOVERY_MODE=org` (default): nothing to do.
+- `IMPLPLAN_DISCOVERY_MODE=topic`: add the topic `impl-plan-viewer` to the source repository. `IMPLPLAN_INCLUDE_REPOS` does not replace it.
+- If `IMPLPLAN_INCLUDE_REPOS` is set, add the repository there. The list only limits what discovery finds.
+
+**3. Only if it is private: approve it.** Its plans become public, so read [Public site and private repositories](#public-site-and-private-repositories) first.
+
+1. Add the repository to the **Repository access** of `GH_PAT`.
+2. Then add it to `IMPLPLAN_ALLOW_PRIVATE_REPOS`, for example `acme/kitchen,acme/garden`. In the opposite order, every run fails until the token can read it.
+
+**4. Optional: update the site right after a change.** Without this step, the daily run picks up changes.
+
+1. Commit `.github/workflows/notify-plan-viewer.yml` from step 1 to the default branch, whatever its name. If you use your own copy of the viewer, change the repository in the URL at its end.
+2. Add the Actions secret [`PLAN_VIEWER_TOKEN`](#3-create-the-tokens) to the source repository.
+
+The workflow runs when files in `implementation-plans/` change on the default branch, once a week, and by hand. It fails if GitHub rejects the event.
+
+**5. Check the result.**
+
+1. Run **Actions → Notify ImplPlanViewer → Run workflow** in the source repository. If it fails because GitHub answers with 401, 403 or 404, the token is missing, has expired or lacks access. Without step 4, run **Build and Deploy** in ImplPlanViewer instead.
+2. Open the new run of **Build and Deploy** in ImplPlanViewer. Its summary has a row for the repository, in which **Files found** and **Plans published** should be the same. Below the table, it names the plans with errors and warnings. If the row is missing, go back to steps 2 and 3.
+3. Open the site and select the repository.
+
+There is no configuration file in the source repository. `.impl-plan-viewer.yml` from the first design (display name, icon, category) was dropped for the MVP and is not read. Name, description and topics come from GitHub.
 
 ## 📋 Plan File Format
 
@@ -469,12 +491,12 @@ The number at the start, followed by `_` or `-`, is the plan number, with or wit
 | Category | Technology | Purpose |
 |----------|-----------|---------|
 | **Framework** | Vue 3 | Reactive UI components |
-| **Language** | TypeScript | Type safety and IDE support |
+| **Language** | TypeScript | Type safety, also for the parser that the pipeline shares |
 | **Build Tool** | Vite | Fast dev server and optimized builds |
 | **Styling** | Scoped CSS + design tokens | Own components, see [DESIGN.md](DESIGN.md) |
 | **Routing** | Vue Router | Client-side navigation |
 | **State** | Pinia | Centralized state management |
-| **Markdown** | vue-markdown-render | Vue-integrated markdown parsing |
+| **Markdown** | markdown-it + Shiki | Rendering of plan texts, syntax highlighting |
 | **Testing** | Vitest + jsdom, Playwright | Unit and DOM tests, tests of the build in a browser |
 | **Linting** | ESLint + Prettier | Code quality and formatting |
 | **CI/CD** | GitHub Actions | Automated build and deploy |
@@ -501,30 +523,25 @@ Use the issue tracker for:
 
 ## 📊 Project Status
 
-- ⚙️ **Status**: In Development
-- 📅 **Started**: April 2026
-- 🎯 **Target**: MVP by Q2 2026
+The viewer is in use at [junimods.github.io/ImplPlanViewer](https://junimods.github.io/ImplPlanViewer/). The first version (MVP) from the original design is complete: pipeline, plan list, plan details, scope map, several repositories, themes and keyboard navigation.
 
-### Roadmap
-
-- [x] Architecture design
-- [ ] Phase 1: Manifest generation + GitHub Actions
-- [ ] Phase 2: Vue app with index and detail views
-- [ ] Phase 3: Scope impact visualization
-- [ ] Phase 4: Repository selector and multi-repo support
-- [ ] Phase 5: Polish, dark mode, keyboard nav
-- [ ] Beta testing with real repositories
-- [ ] Public launch
+Possible next steps, none of them scheduled, are listed in the [specification](INITIAL_DOCS/MORE_SPECIFIC_PLAN.md#14-future-enhancements-out-of-scope-for-mvp).
 
 ## 📄 License
 
-MIT License - see [LICENSE](LICENSE) file for details
+No license has been chosen yet, so the repository contains no license file.
 
-## 🔗 Related Projects
+## 🔗 Documentation
 
-- [TEMPLATE.md](TEMPLATE.md) - Canonical plan template to copy into `implementation-plans/TEMPLATE.md`
-- [IMPLEMENTATION_PLAN_TEMPLATE.md](IMPLEMENTATION_PLAN_TEMPLATE.md) - Legacy template reference
-- [INITIAL_DOCS/IDEA.md](INITIAL_DOCS/IDEA.md) - Original project proposal and detailed design
+| Document | Content |
+|---|---|
+| This README | Getting started, configuration, tokens, connecting repositories |
+| [DESIGN.md](DESIGN.md) | How the app looks, and why |
+| [docs/deployment.md](docs/deployment.md) | Pipeline, failures, reruns, API limits |
+| [docs/components.md](docs/components.md) | Vue components |
+| [TEMPLATE.md](TEMPLATE.md) | Template for plans |
+| [Decisions](INITIAL_DOCS/MORE_SPECIFIC_PLAN.md#15-decisions) | Product decisions with reasons |
+| [INITIAL_DOCS](INITIAL_DOCS/IDEA.md) | Original proposal and [specification](INITIAL_DOCS/MORE_SPECIFIC_PLAN.md). Where they differ from the documents above, those apply. |
 
 ## 💡 Inspiration
 

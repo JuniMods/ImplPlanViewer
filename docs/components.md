@@ -167,6 +167,7 @@ This document lists every Vue component in `plan-viewer/src/components`, includi
 - **Props:**
   - `repositories: Repository[]`
   - `selected: Repository | null`, `null` stands for all repositories
+  - `isLoading?: boolean`, while the repositories are not known yet
 - **Emits:**
   - `select(repository: Repository | null)`
 - **Usage:**
