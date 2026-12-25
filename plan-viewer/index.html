@@ -11,7 +11,10 @@
     <div id="app">
       <!-- Visible until the app starts. Keep it the same as in LoadingSkeleton.vue. -->
       <div class="loading-page">
-        <div class="loading-page__header"></div>
+        <!-- WebKit only paints a page before its scripts have loaded if there is enough text or an image. -->
+        <div class="loading-page__header">
+          <svg width="320" height="32" aria-hidden="true"></svg>
+        </div>
         <main class="loading-page__main">
           <div class="loading-skeleton" role="status">
             <p class="loading-skeleton__label">Loading…</p>
