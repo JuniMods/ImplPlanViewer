@@ -217,4 +217,15 @@ const isSelectable = computed(() => areas.value.some(({ changeIndex }) => change
   color: var(--color-text);
   font-weight: var(--font-weight-semibold);
 }
+
+@media print {
+  /* `BaseCard` is no grid in print, so its gap is missing between the groups. */
+  .scope-impact-map__group {
+    margin-top: var(--space-4);
+  }
+
+  .scope-impact-map__area {
+    break-inside: avoid;
+  }
+}
 </style>

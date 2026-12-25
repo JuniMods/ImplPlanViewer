@@ -77,3 +77,13 @@ test('code is highlighted within the security policy', async ({ page }) => {
   await expect(token).toBeVisible()
   expect(await getStyle(token, 'color')).not.toBe(await getStyle(code, 'color'))
 })
+
+test('groups of areas stay apart in print', async ({ page }) => {
+  await page.goto('./example/garden/002')
+  const groups = page.getByTestId('scope-impact-map').locator('section')
+  await expect(groups.nth(1)).toBeVisible()
+
+  await page.emulateMedia({ media: 'print' })
+
+  await expect(groups.nth(1)).toHaveCSS('margin-top', '16px')
+})
