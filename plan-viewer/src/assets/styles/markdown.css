@@ -3,8 +3,10 @@
   margin-top: var(--space-3);
 }
 
-.markdown {
-  overflow-wrap: break-word;
+/* Within text, color alone does not set links apart. */
+.markdown a,
+.inline-markdown a {
+  text-decoration: underline;
 }
 
 .markdown li + li,
@@ -91,4 +93,10 @@
 
 .markdown .align-right {
   text-align: right;
+}
+
+@media print {
+  .markdown pre {
+    white-space: pre-wrap;
+  }
 }

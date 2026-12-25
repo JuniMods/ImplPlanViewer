@@ -54,6 +54,14 @@ describe('PlanFilters', () => {
     expect(html).toContain('plan-filters-completion-max')
   })
 
+  it.each(['types', 'priorities', 'completion'])('names the group of %s controls', async (name) => {
+    const html = await renderFilters()
+
+    expect(html).toMatch(
+      new RegExp(`role="group" aria-labelledby="(plan-filters-${name}-label)".*?<p id="\\1"`, 'u')
+    )
+  })
+
   it('shows active filter count and selected scope chips from store state', async () => {
     const html = await renderFilters(() => {
       const filtersStore = useFiltersStore()
@@ -66,7 +74,7 @@ describe('PlanFilters', () => {
 
     expect(html).toContain('data-testid="plan-filters-count"')
     expect(html).toContain('>3</span>')
-    expect(html).toContain('Frontend ×')
+    expect(html).toMatch(/Remove scope <\/span>Frontend <span aria-hidden="true"[^>]*>×</u)
     expect(html).toContain('plan-filters__chip--active')
   })
 })

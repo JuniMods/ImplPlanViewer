@@ -27,6 +27,7 @@ const createKeyboardTargetMock = (): KeyboardTargetMock => {
         altKey: event.altKey ?? false,
         ctrlKey: event.ctrlKey ?? false,
         metaKey: event.metaKey ?? false,
+        shiftKey: event.shiftKey ?? false,
         defaultPrevented: false,
         target: event.target ?? null,
         preventDefault: vi.fn(function thisDefaultPrevented() {
@@ -101,6 +102,48 @@ describe('useKeyboard composable', () => {
     expect(onPreviousPlan).not.toHaveBeenCalled()
 
     scope.stop()
+  })
+
+  it('leaves keys to focused controls that use them', () => {
+    vi.stubGlobal('getComputedStyle', ({ overflowX }: { overflowX: string }) => ({ overflowX }))
+    const keyboardTarget = createKeyboardTargetMock()
+    const pressed: string[] = []
+    const scope = effectScope()
+    scope.run(() =>
+      useKeyboard({
+        keyboardTarget,
+        onPreviousPlan: () => pressed.push('previous'),
+        onNextPlan: () => pressed.push('next'),
+        onBackToIndex: () => pressed.push('back'),
+      })
+    )
+    const press = (target: object | null, options: Partial<KeyboardEvent> = {}): string[] => {
+      pressed.length = 0
+      for (const key of ['ArrowLeft', 'ArrowRight', 'Escape']) {
+        keyboardTarget.dispatch({ ...options, key, target: target as EventTarget | null })
+      }
+      return [...pressed]
+    }
+    const all = ['previous', 'next', 'back']
+    const box = { tagName: 'PRE', clientWidth: 100, scrollWidth: 300, overflowX: 'auto' }
+
+    expect(press(null)).toEqual(all)
+    expect(press({ tagName: 'BUTTON' })).toEqual(all)
+    expect(press({ tagName: 'INPUT' })).toEqual([])
+    expect(press({ tagName: 'SELECT' })).toEqual([])
+    expect(press({ tagName: 'DIV', isContentEditable: true })).toEqual([])
+
+    // Wide code scrolls with the arrows, but does nothing with Escape.
+    expect(press(box)).toEqual(['back'])
+    expect(press({ tagName: 'A', parentElement: box })).toEqual(['back'])
+    expect(press({ ...box, scrollWidth: 100 })).toEqual(all)
+    expect(press({ ...box, overflowX: 'hidden' })).toEqual(all)
+
+    // Extends a selection.
+    expect(press(null, { shiftKey: true })).toEqual(['back'])
+
+    scope.stop()
+    vi.unstubAllGlobals()
   })
 
   it('removes listeners on cleanup', () => {

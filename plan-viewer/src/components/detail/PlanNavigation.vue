@@ -55,12 +55,22 @@ const positionLabel = computed(() => {
     data-testid="plan-navigation"
   >
     <div class="plan-navigation__controls">
-      <BaseButton v-if="previousPlan" :to="previousPlan.to" data-testid="plan-navigation-prev">
+      <BaseButton
+        v-if="previousPlan"
+        :title="previousPlan.title"
+        :to="previousPlan.to"
+        data-testid="plan-navigation-prev"
+      >
         ← Prev: {{ previousPlan.title }}
       </BaseButton>
       <BaseButton v-else disabled data-testid="plan-navigation-prev-disabled">← Prev</BaseButton>
 
-      <BaseButton v-if="nextPlan" :to="nextPlan.to" data-testid="plan-navigation-next">
+      <BaseButton
+        v-if="nextPlan"
+        :title="nextPlan.title"
+        :to="nextPlan.to"
+        data-testid="plan-navigation-next"
+      >
         Next: {{ nextPlan.title }} →
       </BaseButton>
       <BaseButton v-else disabled data-testid="plan-navigation-next-disabled">Next →</BaseButton>
@@ -73,11 +83,16 @@ const positionLabel = computed(() => {
 </template>
 
 <style scoped>
+/* Each button gets up to half of the row. Longer titles are cut off. */
 .plan-navigation__controls {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  justify-items: start;
   gap: var(--space-2);
+}
+
+.plan-navigation__controls > :last-child {
+  justify-self: end;
 }
 
 .plan-navigation__meta {

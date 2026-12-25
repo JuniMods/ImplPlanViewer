@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { truncateText } from '../../../../src/utils/formatters/text'
+import { splitMatches, truncateText } from '../../../../src/utils/formatters/text'
 
 describe('truncateText', () => {
   it('returns empty string for nullish or empty values', () => {
@@ -38,5 +38,35 @@ describe('truncateText', () => {
 
   it('handles custom ellipsis longer than maxChars', () => {
     expect(truncateText('abcdef', { maxChars: 2, ellipsis: '...' })).toBe('...')
+  })
+})
+
+describe('splitMatches', () => {
+  const getMatches = (text: string, query: string): string[] =>
+    splitMatches(text, query)
+      .filter(({ isMatch }) => isMatch)
+      .map((part) => part.text)
+
+  it('finds every occurrence and keeps the text as written', () => {
+    const parts = splitMatches('Dock the docking bay', ' dOCK ')
+
+    expect(parts).toEqual([
+      { text: 'Dock', isMatch: true },
+      { text: ' the ', isMatch: false },
+      { text: 'dock', isMatch: true },
+      { text: 'ing bay', isMatch: false },
+    ])
+  })
+
+  it('treats the query as plain text', () => {
+    expect(getMatches('a.b (c|d) [x-y] $1 \\ a/b', '(c|d)')).toEqual(['(c|d)'])
+    expect(getMatches('a.b axb', 'a.b')).toEqual(['a.b'])
+    expect(getMatches('[x-y] x', '[x-y]')).toEqual(['[x-y]'])
+    expect(getMatches('a\\b', '\\')).toEqual(['\\'])
+  })
+
+  it('marks nothing without a query', () => {
+    expect(splitMatches('Dock', '  ')).toEqual([{ text: 'Dock', isMatch: false }])
+    expect(splitMatches('', '')).toEqual([{ text: '', isMatch: false }])
   })
 })

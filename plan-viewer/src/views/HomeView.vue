@@ -1,45 +1,32 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
-import { computed, ref, watch } from 'vue'
+import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import ErrorBoundary from '../components/common/ErrorBoundary.vue'
 import LoadingSpinner from '../components/common/LoadingSpinner.vue'
-import { PlanFilters, PlanGrid, PlanSearch } from '../components/plan'
-import { RepositoryCard, RepositorySelector, RepositoryStats } from '../components/repository'
-import { BaseCard } from '../components/ui'
+import { PlanFilters, PlanGrid } from '../components/plan'
+import { RepositoryCard } from '../components/repository'
 import { useFiltersStore, usePlansStore, useRepositoriesStore } from '../stores'
 import type { PlanMetadata } from '../types'
-import { getPlanLocation, getRepositoryNotFoundMessage } from '../utils'
+import { getPlanLocation } from '../utils'
 
 const route = useRoute()
 const repositoriesStore = useRepositoriesStore()
 const plansStore = usePlansStore()
 const filtersStore = useFiltersStore()
 
-const {
-  sortedByPlanCount,
-  current: currentRepository,
-  error: repositoriesError,
-} = storeToRefs(repositoriesStore)
+const { current: currentRepository, error: repositoriesError } = storeToRefs(repositoriesStore)
 const { currentPlans, loading: plansLoading, error: plansError } = storeToRefs(plansStore)
 const { hasActiveFilters, searchQuery } = storeToRefs(filtersStore)
-
-const selectedRepository = ref(currentRepository.value?.fullName ?? '')
-const selectionError = ref<string | null>(null)
 
 const selectRepository = (value: string): void => {
   const repository = repositoriesStore.resolve(value)
 
-  if (!repository) {
-    selectionError.value = value.trim().length > 0 ? getRepositoryNotFoundMessage(value) : null
-    return
+  if (repository) {
+    repositoriesStore.selectRepository(repository.id)
+    plansStore.selectRepository(repository.fullName)
   }
-
-  selectionError.value = null
-  selectedRepository.value = repository.fullName
-  repositoriesStore.selectRepository(repository.id)
-  plansStore.selectRepository(repository.fullName)
 }
 
 const extractSearchableText = (plan: PlanMetadata): string[] => [
@@ -70,22 +57,25 @@ const filteredPlans = computed(() =>
 const isLoading = computed(() => repositoriesStore.loading || plansLoading.value)
 
 const combinedError = computed(() =>
-  [selectionError.value, repositoriesError.value, plansError.value]
+  [repositoriesError.value, plansError.value]
     .filter((entry): entry is string => Boolean(entry))
     .join(' ')
 )
 
+// Otherwise the grid explains itself why it is empty.
 const emptyMessage = computed(() =>
-  currentRepository.value === null
-    ? 'Select a repository to view implementation plans.'
-    : 'No plans match the current repository and filters.'
+  currentRepository.value === null ? 'Select a repository to view implementation plans.' : ''
 )
+
+const planCountLabel = computed(() => {
+  const total = currentPlans.value.length
+  const label = `${total} ${total === 1 ? 'plan' : 'plans'}`
+  return hasActiveFilters.value ? `${filteredPlans.value.length} of ${label}` : label
+})
 
 watch(
   currentRepository,
   (repository) => {
-    selectionError.value = null
-    selectedRepository.value = repository?.fullName ?? ''
     if (repository && plansStore.currentRepository !== repository.fullName) {
       plansStore.selectRepository(repository.fullName)
     }
@@ -116,23 +106,12 @@ const getPlanLink = (plan: PlanMetadata) => planLinks.value.get(plan) ?? null
 
 <template>
   <section id="plans" class="home-view" data-testid="home-view">
-    <BaseCard as="header" class="home-view__header">
-      <div>
-        <h1>Plans Overview</h1>
-        <p class="home-view__subtitle">
-          Browse implementation plans by repository, filters, and search.
-        </p>
-      </div>
-      <div class="home-view__header-controls">
-        <RepositorySelector
-          v-model="selectedRepository"
-          :repositories="sortedByPlanCount"
-          :disabled="isLoading"
-          @select="selectRepository"
-        />
-        <RepositoryStats :repository="currentRepository" />
-      </div>
-    </BaseCard>
+    <header>
+      <h1>Plans Overview</h1>
+      <p class="home-view__subtitle">
+        Browse implementation plans by repository, filters, and search.
+      </p>
+    </header>
 
     <ErrorBoundary
       title="Unable to render plans"
@@ -140,7 +119,6 @@ const getPlanLink = (plan: PlanMetadata) => planLinks.value.get(plan) ?? null
       reset-label="Reload section"
     >
       <RepositoryCard :repository="currentRepository" compact />
-      <PlanSearch />
 
       <p v-if="combinedError" class="home-view__error" data-testid="home-view-error">
         {{ combinedError }}
@@ -148,18 +126,25 @@ const getPlanLink = (plan: PlanMetadata) => planLinks.value.get(plan) ?? null
       <LoadingSpinner v-if="isLoading" label="Loading plans…" data-testid="home-view-loading" />
 
       <div class="home-view__content">
-        <aside>
+        <aside class="home-view__filters" aria-label="Filters">
           <PlanFilters />
         </aside>
-        <div>
+        <section class="home-view__results" aria-labelledby="home-view-results-title">
+          <header class="home-view__results-header">
+            <h2 id="home-view-results-title">Plans</h2>
+            <p class="home-view__count" role="status" data-testid="plan-count">
+              {{ planCountLabel }}
+            </p>
+          </header>
           <PlanGrid
             :plans="filteredPlans"
             :get-plan-link="getPlanLink"
+            :highlight="searchQuery"
             :empty-message="emptyMessage"
             :show-clear-filters="hasActiveFilters"
             @clear-filters="filtersStore.clearFilters()"
           />
-        </div>
+        </section>
       </div>
     </ErrorBoundary>
   </section>
@@ -172,24 +157,9 @@ const getPlanLink = (plan: PlanMetadata) => planLinks.value.get(plan) ?? null
   gap: var(--space-6);
 }
 
-.home-view__header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-
 .home-view__subtitle {
   margin-top: var(--space-1);
   color: var(--color-text-secondary);
-}
-
-.home-view__header-controls {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  align-items: center;
 }
 
 .home-view__error {
@@ -204,5 +174,31 @@ const getPlanLink = (plan: PlanMetadata) => planLinks.value.get(plan) ?? null
   gap: var(--space-4);
   grid-template-columns: 256px minmax(0, 1fr);
   align-items: start;
+}
+
+.home-view__results {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.home-view__results-header {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.home-view__count {
+  color: var(--color-text-secondary);
+}
+
+@media print {
+  .home-view__filters {
+    display: none;
+  }
+
+  .home-view__content {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 </style>

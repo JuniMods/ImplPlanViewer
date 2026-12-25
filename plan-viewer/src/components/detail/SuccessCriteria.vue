@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import type { ChecklistItem } from '../../types'
 import { summarizeChecklist } from '../../utils/parsers/checklist'
 import { BaseCard } from '../ui'
+import ChecklistState from './ChecklistState.vue'
 import InlineMarkdown from './InlineMarkdown.vue'
 
 const props = withDefaults(
@@ -33,9 +34,6 @@ const progressLabel = computed(() => {
     ? `${props.criteria.length} criteria, status unknown`
     : `${completed}/${total} criteria complete (${percentage}%)`
 })
-
-const getCriterionState = ({ completed }: ChecklistItem): string =>
-  completed === null ? '–' : completed ? '✓' : '○'
 </script>
 
 <template>
@@ -79,10 +77,11 @@ const getCriterionState = ({ completed }: ChecklistItem): string =>
         :class="{ 'success-criteria__item--completed': criterion.completed }"
         data-testid="success-criteria-item"
       >
-        <span class="success-criteria__item-state" aria-hidden="true">
-          {{ getCriterionState(criterion) }}
-        </span>
-        <InlineMarkdown :content="criterion.text || 'Untitled criterion'" />
+        <ChecklistState :completed="criterion.completed" />
+        <InlineMarkdown
+          class="success-criteria__item-text"
+          :content="criterion.text || 'Untitled criterion'"
+        />
       </li>
     </ul>
   </BaseCard>
@@ -120,11 +119,7 @@ const getCriterionState = ({ completed }: ChecklistItem): string =>
   gap: var(--space-2);
 }
 
-.success-criteria__item-state {
-  color: var(--color-primary);
-}
-
-.success-criteria__item--completed {
+.success-criteria__item--completed .success-criteria__item-text {
   color: var(--color-text-secondary);
   text-decoration: line-through;
 }

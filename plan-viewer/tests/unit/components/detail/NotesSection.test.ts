@@ -33,7 +33,8 @@ describe('NotesSection', () => {
     expect(html).toContain('Tradeoff: use parser abstraction over direct regex in UI.')
     expect(html).toContain('href="https://example.com/issues/99"')
     expect(html).toContain('class="inline-code"')
-    expect(html).not.toContain('<details class="notes-section__panel" open')
+    expect(html).toContain('<details ')
+    expect(html).not.toMatch(/<details [^>]*\bopen\b/u)
   })
 
   it('shows fallback when notes are missing', async () => {

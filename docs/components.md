@@ -62,6 +62,7 @@ This document lists every Vue component in `plan-viewer/src/components`, includi
 - **Props:**
   - `kind: 'type' | 'priority' | 'scope'`
   - `value?: string | null`
+  - `highlight?: string`, search text to mark
 - **Emits:** none
 - **Usage:**
   ```vue
@@ -71,26 +72,28 @@ This document lists every Vue component in `plan-viewer/src/components`, includi
 ### `plan/PlanCard.vue`
 - **Props:**
   - `plan: PlanMetadata`
+  - `to?: RouteLocationRaw | null` (default: `null`), makes the whole card a link
   - `compact?: boolean` (default: `false`)
-- **Emits:**
-  - `click()`
+  - `highlight?: string`, search text to mark in the card
+- **Emits:** none
 - **Usage:**
   ```vue
-  <PlanCard :plan="plan" @click="openPlan(plan)" />
+  <PlanCard :plan="plan" :to="getPlanLink(plan)" :highlight="searchQuery" />
   ```
 
 ### `plan/PlanGrid.vue`
 - **Props:**
   - `plans: PlanMetadata[]`
+  - `getPlanLink?: (plan: PlanMetadata) => RouteLocationRaw | null`
   - `compact?: boolean` (default: `false`)
+  - `highlight?: string`, search text to mark in the cards
   - `emptyMessage?: string`
   - `showClearFilters?: boolean` (default: `false`)
 - **Emits:**
-  - `select(plan: PlanMetadata)`
   - `clear-filters()`
 - **Usage:**
   ```vue
-  <PlanGrid :plans="filteredPlans" :show-clear-filters="hasActiveFilters" @select="openPlan" @clear-filters="clearFilters" />
+  <PlanGrid :plans="filteredPlans" :get-plan-link="getPlanLink" :show-clear-filters="hasActiveFilters" @clear-filters="clearFilters" />
   ```
 
 ### `plan/PlanFilters.vue`
@@ -109,6 +112,16 @@ This document lists every Vue component in `plan-viewer/src/components`, includi
 - **Usage:**
   ```vue
   <PlanSearch @update:query="onQueryChanged" />
+  ```
+
+### `plan/HighlightedText.vue`
+- **Props:**
+  - `text: string`
+  - `query: string`, marks every occurrence regardless of upper and lower case
+- **Emits:** none
+- **Usage:**
+  ```vue
+  <HighlightedText :text="plan.title" :query="searchQuery" />
   ```
 
 ### `plan/EmptyState.vue`
@@ -140,15 +153,6 @@ This document lists every Vue component in `plan-viewer/src/components`, includi
     :repositories="repositories"
     @select="selectRepository"
   />
-  ```
-
-### `repository/RepositoryStats.vue`
-- **Props:**
-  - `repository: Repository | null`
-- **Emits:** none
-- **Usage:**
-  ```vue
-  <RepositoryStats :repository="currentRepository" />
   ```
 
 ### `repository/RepositoryCard.vue`
@@ -252,13 +256,13 @@ This document lists every Vue component in `plan-viewer/src/components`, includi
 
 ### `detail/PlanNavigation.vue`
 - **Props:**
+  - `repository: Repository`
   - `plans: PlanMetadata[]`
-  - `currentPlanId: string | number`
-  - `basePath?: string`
+  - `currentIndex: number`, `-1` if the shown plan is not part of the list
 - **Emits:** none
 - **Usage:**
   ```vue
-  <PlanNavigation :plans="plans" :current-plan-id="plan.id" base-path="/plan" />
+  <PlanNavigation :repository="repository" :plans="plans" :current-index="currentIndex" />
   ```
 
 ### `detail/MetadataFooter.vue`
@@ -281,6 +285,15 @@ This document lists every Vue component in `plan-viewer/src/components`, includi
   <InlineMarkdown :content="step.text" />
   ```
 
+### `detail/ChecklistState.vue`
+- **Props:**
+  - `completed: boolean | null`, `null` if the status is unknown
+- **Emits:** none
+- **Usage:** Symbol of a step or criterion, with the status as text for screen readers
+  ```vue
+  <ChecklistState :completed="step.completed" />
+  ```
+
 ## Base Components
 
 Every button, card and text field uses these components. Colors and sizes come from `src/assets/styles/design-tokens.css`, see [DESIGN.md](../DESIGN.md).
@@ -300,10 +313,32 @@ Every button, card and text field uses these components. Colors and sizes come f
 ### `ui/BaseCard.vue`
 - **Props:**
   - `as?: string` (default: `'section'`), the HTML element
-  - `padding?: 'compact' | 'default'` (default: `'default'`)
+  - `padding?: 'none' | 'compact' | 'default'` (default: `'default'`)
 - **Usage:**
   ```vue
   <BaseCard as="article" padding="compact">…</BaseCard>
+  ```
+
+### `ui/BaseDisclosure.vue`
+- **Props:**
+  - `open?: boolean` (default: `false`), works with `v-model:open`
+- **Emits:**
+  - `update:open(value: boolean)`
+- **Slots:** `summary` always visible, `default` visible while open and on paper
+- **Usage:**
+  ```vue
+  <BaseDisclosure>
+    <template #summary><h2>Notes</h2></template>
+    …
+  </BaseDisclosure>
+  ```
+
+### `ui/BaseIcon.vue`
+- **Props:**
+  - `name: 'chevron' | 'close' | 'monitor' | 'moon' | 'search' | 'sun'`
+- **Usage:** Decoration only, so the control around it needs a name
+  ```vue
+  <BaseButton icon aria-label="Clear search"><BaseIcon name="close" /></BaseButton>
   ```
 
 ### `ui/BaseInput.vue`

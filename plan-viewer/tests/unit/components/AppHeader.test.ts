@@ -60,13 +60,9 @@ describe('AppHeader', () => {
     expect(html).toContain('Home')
     expect(html).toContain('Plans')
     expect(html).toContain('data-testid="repository-select"')
-    expect(html).toContain('data-testid="repository-stats"')
-    expect(html).toContain('Last updated')
     expect(html).toContain('Beta (5)')
     expect(html).toContain('Alpha (2)')
-    expect(html).toContain('data-testid="global-search"')
-    expect(html).toContain('aria-controls="global-search"')
-    expect(html).toContain('aria-expanded="false"')
+    expect(html).toContain('data-testid="plan-search-input"')
     expect(html).toContain('data-testid="theme-toggle"')
     expect(html).toContain('https://github.com/JuniMods/ImplPlanViewer')
     expect(html).toContain('Open project source on GitHub (opens in a new tab)')
@@ -76,8 +72,14 @@ describe('AppHeader', () => {
     const html = await renderHeader(false)
 
     expect(html).toContain('No repositories available')
-    expect(html).toContain('No repository selected.')
     expect(html).toContain('disabled')
+  })
+
+  it('names the home link like its visible text', async () => {
+    const brand = /<a [^>]*app-header__brand[^>]*>/u.exec(await renderHeader())?.[0]
+
+    expect(brand).toBeDefined()
+    expect(brand).not.toContain('aria-label')
   })
 
   it('links to the overview and the current repository below the base path', async () => {

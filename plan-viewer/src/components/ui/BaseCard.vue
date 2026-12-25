@@ -3,7 +3,7 @@ withDefaults(
   defineProps<{
     /** HTML element of the card. */
     as?: string
-    padding?: 'compact' | 'default'
+    padding?: 'none' | 'compact' | 'default'
   }>(),
   { as: 'section', padding: 'default' }
 )
@@ -25,6 +25,10 @@ withDefaults(
   border-radius: var(--radius-md);
   background: var(--color-surface);
   box-shadow: var(--shadow-sm);
+}
+
+.base-card--none {
+  padding: 0;
 }
 
 .base-card--compact {

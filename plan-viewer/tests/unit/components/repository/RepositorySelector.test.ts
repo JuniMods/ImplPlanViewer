@@ -1,4 +1,4 @@
-import { createSSRApp, defineComponent, ref } from 'vue'
+import { createSSRApp, defineComponent, h, ref } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { describe, expect, it } from 'vitest'
 
@@ -55,10 +55,33 @@ describe('RepositorySelector', () => {
     const html = await renderSelector(repositories, 'JuniMods/Beta')
 
     expect(html).toContain('data-testid="repository-select"')
-    expect(html).toContain('list="repository-select-options"')
     expect(html).toContain('JuniMods/Beta')
     expect(html).toContain('Alpha (2)')
     expect(html).toContain('Beta (5)')
+    expect(html).toContain('title="JuniMods/Beta"')
+  })
+
+  it('names private repositories', async () => {
+    const [alpha, beta] = repositories as [Repository, Repository]
+    const html = await renderSelector([alpha, { ...beta, private: true }])
+
+    expect(html).toContain('Alpha (2)')
+    expect(html).toContain('Beta (5, private)')
+  })
+
+  it('connects each label and option list with its own field', async () => {
+    const app = createSSRApp({
+      render: () =>
+        [1, 2].map((key) => h(RepositorySelector, { key, modelValue: '', repositories })),
+    })
+    const html = await renderToString(app)
+    const getAll = (pattern: RegExp) => [...html.matchAll(pattern)].map(([, value]) => value)
+    const fieldIds = getAll(/<input [^>]*?\bid="([^"]+)"/gu)
+    const listIds = getAll(/<datalist [^>]*?\bid="([^"]+)"/gu)
+
+    expect(new Set([...fieldIds, ...listIds]).size).toBe(4)
+    expect(getAll(/<label [^>]*?\bfor="([^"]+)"/gu)).toEqual(fieldIds)
+    expect(getAll(/<input [^>]*?\blist="([^"]+)"/gu)).toEqual(listIds)
   })
 
   it.each([

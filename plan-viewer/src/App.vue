@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { RouterView } from 'vue-router'
 
 import ErrorBoundary from './components/common/ErrorBoundary.vue'
@@ -7,25 +8,32 @@ import AppHeader from './components/common/AppHeader.vue'
 import { useTheme } from './composables'
 
 useTheme()
+
+const main = ref<HTMLElement | null>(null)
 </script>
 
 <template>
   <div class="app-layout">
-    <a href="#main-content" class="app-layout__skip-link">Skip to main content</a>
+    <!-- Sets the focus itself: following the link would add its target to the address. -->
+    <a href="#main-content" class="app-layout__skip-link" @click.prevent="main?.focus()"
+      >Skip to main content</a
+    >
 
-    <header>
+    <header class="app-layout__header">
       <slot name="header">
         <AppHeader />
       </slot>
     </header>
 
-    <main id="main-content" class="app-layout__main" tabindex="-1">
+    <main id="main-content" ref="main" class="app-layout__main" tabindex="-1">
       <ErrorBoundary>
-        <RouterView />
+        <RouterView v-slot="{ Component }">
+          <component :is="Component" class="app-layout__view" />
+        </RouterView>
       </ErrorBoundary>
     </main>
 
-    <footer>
+    <footer class="app-layout__footer">
       <slot name="footer">
         <AppFooter />
       </slot>
@@ -42,17 +50,39 @@ useTheme()
   margin: 0 auto;
 }
 
+/* Sticks to `.app-layout`, which is as high as the page. */
+.app-layout__header {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+}
+
 .app-layout__main {
   flex: 1;
   min-height: 0;
   padding: var(--space-6);
 }
 
+/* Only the skip link and page changes set this focus. A ring around the page would not help. */
+.app-layout__main:focus-visible {
+  outline: none;
+}
+
+.app-layout__view {
+  animation: app-layout-view-enter var(--transition-normal);
+}
+
+@keyframes app-layout-view-enter {
+  from {
+    opacity: 0;
+  }
+}
+
 .app-layout__skip-link {
-  position: absolute;
+  position: fixed;
   left: -9999px;
   top: var(--space-2);
-  z-index: var(--z-raised);
+  z-index: var(--z-dropdown);
   background: var(--color-surface);
   color: var(--color-text);
   border: 1px solid var(--color-border);
@@ -69,6 +99,18 @@ useTheme()
 @media (max-width: 1024px) {
   .app-layout__main {
     padding: var(--space-4);
+  }
+}
+
+@media print {
+  .app-layout__header,
+  .app-layout__footer,
+  .app-layout__skip-link {
+    display: none;
+  }
+
+  .app-layout__main {
+    padding: 0;
   }
 }
 </style>

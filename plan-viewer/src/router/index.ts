@@ -13,6 +13,7 @@ import type { PlanMetadata, Repository } from '../types'
 import { getPlanLocation, getRepositoryLocation } from '../utils'
 import ErrorView from '../views/ErrorView.vue'
 import { recoverFromMissingChunks } from './chunkRecovery'
+import { showNavigationTarget } from './navigationTarget'
 
 const HomeView = () => import('../views/HomeView.vue')
 const PlanDetailView = () => import('../views/PlanDetailView.vue')
@@ -134,6 +135,7 @@ export const createAppRouter = (history: RouterHistory = createDefaultHistory())
   const router = createRouter({
     history,
     routes,
+    scrollBehavior: showNavigationTarget,
   })
 
   router.beforeEach((to) => {
@@ -153,22 +155,9 @@ export const createAppRouter = (history: RouterHistory = createDefaultHistory())
       : { ...target.location, query: to.query, hash: to.hash }
   })
 
-  router.afterEach((to, from, failure) => {
-    if (failure) {
-      return
-    }
-
-    if (typeof document !== 'undefined') {
+  router.afterEach((to, _from, failure) => {
+    if (!failure && typeof document !== 'undefined') {
       document.title = resolveTitle(to)
-    }
-
-    // The browser has already scrolled to the section of an in-page link.
-    if (to.hash && to.path === from.path) {
-      return
-    }
-
-    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
-      window.scrollTo(0, 0)
     }
   })
 

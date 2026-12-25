@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import type { ChecklistItem, Phase } from '../../types'
+import type { Phase } from '../../types'
 import { summarizeChecklist } from '../../utils/parsers/checklist'
 import { BaseCard } from '../ui'
+import ChecklistState from './ChecklistState.vue'
 import InlineMarkdown from './InlineMarkdown.vue'
 
 const props = withDefaults(
@@ -30,15 +31,34 @@ const progressLabel = computed(() => {
     : `${completed}/${total} steps complete (${percentage}%)`
 })
 
-const getPhaseSummary = ({ steps }: Phase): string => {
-  const { completed, total } = summarizeChecklist(steps)
-  return total === 0 || props.isProgressUnknown
-    ? 'Status unknown'
-    : `${completed}/${total} steps complete`
+const getStatus = (percentage: number | null): string => {
+  switch (percentage) {
+    case null:
+      return 'unknown'
+    case 0:
+      return 'open'
+    case 100:
+      return 'done'
+    default:
+      return 'partial'
+  }
 }
 
-const getStepState = ({ completed }: ChecklistItem): string =>
-  completed === null ? '–' : completed ? '✓' : '○'
+const phaseItems = computed(() =>
+  props.phases.map((phase) => {
+    const { completed, total, percentage: share } = summarizeChecklist(phase.steps)
+    const percentage = props.isProgressUnknown ? null : share
+
+    return {
+      phase,
+      status: getStatus(percentage),
+      summary:
+        percentage === null
+          ? 'Status unknown'
+          : `${completed}/${total} steps complete (${percentage}%)`,
+    }
+  })
+)
 </script>
 
 <template>
@@ -56,16 +76,17 @@ const getStepState = ({ completed }: ChecklistItem): string =>
 
     <ol v-else class="phase-timeline__list" data-testid="phase-timeline-list">
       <li
-        v-for="(phase, phaseIndex) in phases"
+        v-for="({ phase, status, summary }, phaseIndex) in phaseItems"
         :key="phaseIndex"
         class="phase-timeline__item"
+        :class="`phase-timeline__item--${status}`"
         data-testid="phase-timeline-phase"
       >
         <article class="phase-timeline__card inset">
           <p class="phase-timeline__phase-label">Phase {{ phase.number }}</p>
           <h3>{{ phase.name || 'Untitled phase' }}</h3>
           <p class="phase-timeline__phase-summary">
-            {{ getPhaseSummary(phase) }}
+            {{ summary }}
           </p>
 
           <p v-if="phase.steps.length === 0" class="phase-timeline__step-empty">
@@ -80,10 +101,8 @@ const getStepState = ({ completed }: ChecklistItem): string =>
               data-testid="phase-timeline-step"
               :class="{ 'phase-timeline__step--completed': step.completed }"
             >
-              <span class="phase-timeline__step-state" aria-hidden="true">{{
-                getStepState(step)
-              }}</span>
-              <InlineMarkdown :content="step.text" />
+              <ChecklistState :completed="step.completed" />
+              <InlineMarkdown class="phase-timeline__step-text" :content="step.text" />
             </li>
           </ul>
         </article>
@@ -122,7 +141,7 @@ const getStepState = ({ completed }: ChecklistItem): string =>
   right: calc(-1 * var(--space-4));
   top: 4px;
   height: 2px;
-  background: var(--color-primary);
+  background: var(--color-border-strong);
 }
 
 .phase-timeline__item:last-child::before {
@@ -136,8 +155,22 @@ const getStepState = ({ completed }: ChecklistItem): string =>
   top: 0;
   width: 10px;
   height: 10px;
+  border: 2px solid var(--color-border-input);
   border-radius: var(--radius-full);
-  background: var(--color-primary);
+  background: var(--color-surface);
+}
+
+.phase-timeline__item--unknown::after {
+  border-style: dotted;
+}
+
+.phase-timeline__item--partial::after {
+  border-color: var(--color-primary);
+}
+
+.phase-timeline__item--done::after {
+  border-color: var(--color-success);
+  background: var(--color-success);
 }
 
 .phase-timeline__card {
@@ -166,11 +199,7 @@ const getStepState = ({ completed }: ChecklistItem): string =>
   gap: var(--space-2);
 }
 
-.phase-timeline__step-state {
-  color: var(--color-primary);
-}
-
-.phase-timeline__step--completed {
+.phase-timeline__step--completed .phase-timeline__step-text {
   color: var(--color-text-secondary);
   text-decoration: line-through;
 }

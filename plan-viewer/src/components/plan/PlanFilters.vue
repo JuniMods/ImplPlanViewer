@@ -176,14 +176,20 @@ onMounted(() => {
 <template>
   <BaseCard class="plan-filters" data-testid="plan-filters">
     <header class="plan-filters__header">
-      <h3>Filters</h3>
-      <span class="plan-filters__count" data-testid="plan-filters-count">{{
-        filters.activeFilterCount.value
-      }}</span>
+      <h2 class="plan-filters__title">Filters</h2>
+      <p class="plan-filters__count">
+        <span data-testid="plan-filters-count">{{ filters.activeFilterCount.value }}</span>
+        <span class="sr-only"> active</span>
+      </p>
     </header>
 
-    <div class="plan-filters__group" data-testid="plan-filters-types">
-      <p class="plan-filters__label">Type</p>
+    <div
+      class="plan-filters__group"
+      role="group"
+      aria-labelledby="plan-filters-types-label"
+      data-testid="plan-filters-types"
+    >
+      <p id="plan-filters-types-label" class="plan-filters__label">Type</p>
       <div class="plan-filters__chips">
         <button
           v-for="type in typeOptions"
@@ -199,8 +205,13 @@ onMounted(() => {
       </div>
     </div>
 
-    <div class="plan-filters__group" data-testid="plan-filters-priorities">
-      <p class="plan-filters__label">Priority</p>
+    <div
+      class="plan-filters__group"
+      role="group"
+      aria-labelledby="plan-filters-priorities-label"
+      data-testid="plan-filters-priorities"
+    >
+      <p id="plan-filters-priorities-label" class="plan-filters__label">Priority</p>
       <div class="plan-filters__chips">
         <button
           v-for="priority in priorityOptions"
@@ -241,13 +252,18 @@ onMounted(() => {
           class="plan-filters__chip plan-filters__chip--active"
           @click="removeScope(scope)"
         >
-          {{ scope }} ×
+          <span class="sr-only">Remove scope </span>{{ scope }} <span aria-hidden="true">×</span>
         </button>
       </div>
     </div>
 
-    <div class="plan-filters__group" data-testid="plan-filters-completion">
-      <p class="plan-filters__label">Completion</p>
+    <div
+      class="plan-filters__group"
+      role="group"
+      aria-labelledby="plan-filters-completion-label"
+      data-testid="plan-filters-completion"
+    >
+      <p id="plan-filters-completion-label" class="plan-filters__label">Completion</p>
       <div class="plan-filters__range-row">
         <label class="plan-filters__range-label" for="plan-filters-completion-min">
           Min {{ filters.completionMin.value }}%
@@ -296,7 +312,13 @@ onMounted(() => {
   gap: var(--space-2);
 }
 
+.plan-filters__title {
+  font-size: var(--text-h3);
+  line-height: var(--line-height-h3);
+}
+
 .plan-filters__count {
+  position: relative;
   min-width: 24px;
   border-radius: var(--radius-sm);
   font-size: var(--text-caption);
@@ -325,6 +347,8 @@ onMounted(() => {
 }
 
 .plan-filters__chip {
+  position: relative;
+  max-width: 100%;
   min-height: 32px;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-default);

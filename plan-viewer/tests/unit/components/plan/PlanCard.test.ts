@@ -65,6 +65,29 @@ describe('PlanCard', () => {
     expect(html).not.toContain('plan-card__objective')
   })
 
+  it('splits the scope like the detail page and limits its length', async () => {
+    const long = 'Calibration of all corridors and their emergency procedures'
+    const html = await renderCard(
+      createPlan({ scope: `\`web/panel\`, ${long} (north, south), Telemetry, Logs` })
+    )
+
+    expect(html.match(/plan-badge--scope/gu)).toHaveLength(2)
+    expect(html).toContain('web/panel')
+    expect(html).not.toContain('`')
+    expect(html).toContain('Calibration of all corridors an…')
+    expect(html).not.toContain(long)
+    expect(html).toMatch(/\+2<span class="sr-only"[^>]*> more scopes</u)
+  })
+
+  it('marks the search text', async () => {
+    const { html } = await renderWithRouter(PlanCard, {
+      props: { plan: createPlan({ title: 'Faster docking', scope: 'Dock' }), highlight: 'DOCK' },
+    })
+    const marks = [...html.matchAll(/<mark [^>]*>([^<]*)<\/mark>/gu)].map(([, text]) => text)
+
+    expect(marks).toEqual(['dock', 'Dock'])
+  })
+
   it('is a real link to the plan without overriding the article role', async () => {
     const plan = createPlan({ title: 'Linked plan' })
     const { html } = await renderWithRouter(PlanCard, {
@@ -74,7 +97,7 @@ describe('PlanCard', () => {
       },
     })
 
-    expect(html).toMatch(/<a href="\/ImplPlanViewer\/o\/r\/001"[^>]*>Linked plan<\/a>/u)
+    expect(html).toMatch(/<a href="\/ImplPlanViewer\/o\/r\/001"[^>]*>(?:<!--.*?-->)*Linked plan</u)
     expect(html).not.toContain('role="button"')
     expect(html).not.toContain('tabindex')
   })

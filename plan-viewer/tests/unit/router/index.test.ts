@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createAppRouter } from '../../../src/router'
+import { showNavigationTarget } from '../../../src/router/navigationTarget'
 import { usePlansStore, useRepositoriesStore } from '../../../src/stores'
 import { PlanType, Priority, type PlanMetadata, type Repository } from '../../../src/types'
 
@@ -107,7 +108,7 @@ describe('router configuration', () => {
     }
   })
 
-  it('sets route title and scrolls on successful repository navigation', async () => {
+  it('sets route title on successful repository navigation', async () => {
     const router = createAppRouter(createMemoryHistory())
 
     await router.push('/1')
@@ -115,7 +116,6 @@ describe('router configuration', () => {
 
     expect(router.currentRoute.value.name).toBe('repository')
     expect(globalScope.document?.title).toBe('JuniMods/Alpha – Implementation Plan Viewer')
-    expect(globalScope.window?.scrollTo).toHaveBeenCalledWith(0, 0)
   })
 
   it('redirects unknown repositories to not-found', async () => {
@@ -175,13 +175,8 @@ describe('router configuration', () => {
     expect((await openPath('/other/alpha')).currentRoute.value.path).toBe('/Other/Alpha')
   })
 
-  it('keeps the scroll position for links to a section of the shown page', async () => {
-    const router = await openPath('/JuniMods/Alpha/042')
-    await router.push('/JuniMods/Alpha/042#plan-notes')
-    expect(globalScope.window?.scrollTo).toHaveBeenCalledOnce()
-
-    await router.push('/JuniMods/Alpha')
-    expect(globalScope.window?.scrollTo).toHaveBeenCalledTimes(2)
+  it('hands scrolling and focus over to showNavigationTarget', () => {
+    expect(createAppRouter(createMemoryHistory()).options.scrollBehavior).toBe(showNavigationTarget)
   })
 
   it('keeps the title of the shown page when a navigation fails', async () => {

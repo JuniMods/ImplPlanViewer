@@ -171,6 +171,21 @@ describe('PlanDetailView', () => {
     expect(unknown).not.toContain('role="progressbar"')
   })
 
+  it('links to its sections without calling them the current page', async () => {
+    const html = await renderPlanDetailView('/JuniMods/ImplPlanViewer/67?q=a')
+    const links = [...html.matchAll(/<a [^>]*href="([^"]*#plan-[^"]*)"[^>]*>/gu)]
+
+    expect(links.map(([, href]) => href)).toEqual(
+      ['objective', 'intent', 'timeline', 'testing', 'success', 'notes'].map(
+        (name) => `/ImplPlanViewer/JuniMods/ImplPlanViewer/067?q=a#plan-${name}`
+      )
+    )
+    for (const [link, href] of links) {
+      expect(html).toContain(`id="${href?.split('#')[1]}"`)
+      expect(link).toContain('aria-current="false"')
+    }
+  })
+
   it('renders a not-found state for invalid route params', async () => {
     const html = await renderPlanDetailView('/JuniMods/ImplPlanViewer/999')
 

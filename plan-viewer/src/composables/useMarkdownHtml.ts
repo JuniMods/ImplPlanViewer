@@ -1,5 +1,6 @@
 import {
   getCurrentInstance,
+  nextTick,
   onServerPrefetch,
   ref,
   toValue,
@@ -11,6 +12,16 @@ import {
 export interface UseMarkdownHtmlResult {
   html: Readonly<Ref<string>>
   error: Readonly<Ref<Error | null>>
+}
+
+const pendingRenders = new Set<Promise<void>>()
+
+/** Resolves once all Markdown is visible. Until then the page still changes its height. */
+export const waitForMarkdown = async (): Promise<void> => {
+  while (pendingRenders.size > 0) {
+    await Promise.all(pendingRenders)
+  }
+  await nextTick()
 }
 
 /** Renders `source` and drops results that are outdated because `source` changed meanwhile. */
@@ -46,7 +57,12 @@ export const useMarkdownHtml = (
     }
   }
 
-  watch(() => toValue(source).trim(), update, { immediate: true })
+  const updateAndTrack = (): void => {
+    const pending = update().finally(() => pendingRenders.delete(pending))
+    pendingRenders.add(pending)
+  }
+
+  watch(() => toValue(source).trim(), updateAndTrack, { immediate: true })
 
   if (getCurrentInstance()) {
     onServerPrefetch(update)

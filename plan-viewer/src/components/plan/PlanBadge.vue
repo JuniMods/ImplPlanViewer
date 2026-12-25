@@ -6,15 +6,18 @@ import {
   getTypeBadgeStyle,
   type BadgeStyle,
 } from '../../utils/formatters/badge'
+import HighlightedText from './HighlightedText.vue'
 
 type PlanBadgeKind = 'type' | 'priority' | 'scope'
 
 interface PlanBadgeProps {
   kind: PlanBadgeKind
   value?: string | null
+  /** Search text to mark. */
+  highlight?: string
 }
 
-const props = defineProps<PlanBadgeProps>()
+const props = withDefaults(defineProps<PlanBadgeProps>(), { value: '', highlight: '' })
 
 const normalizedValue = computed(() => props.value?.trim() ?? '')
 
@@ -47,21 +50,22 @@ const badgeStyle = computed<BadgeStyle>(() => {
     ]"
     data-testid="plan-badge"
   >
-    {{ badgeStyle.label }}
+    <HighlightedText :text="badgeStyle.label" :query="highlight" />
   </span>
 </template>
 
 <style scoped>
 .plan-badge {
-  display: inline-flex;
-  align-items: center;
+  display: inline-block;
+  max-width: 100%;
+  min-height: 22px;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  padding: 0 var(--space-2);
-  height: 22px;
+  padding: 2px var(--space-2);
   font-size: var(--text-overline);
   font-weight: var(--font-weight-semibold);
-  line-height: 1;
+  line-height: var(--line-height-caption);
+  overflow-wrap: anywhere;
   letter-spacing: var(--letter-spacing-wide);
   text-transform: uppercase;
 }

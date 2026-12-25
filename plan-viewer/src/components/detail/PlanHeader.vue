@@ -40,6 +40,15 @@ const copyLink = async (): Promise<void> => {
       >
 
       <div class="plan-header__actions">
+        <p class="plan-header__copy-status" role="status">
+          {{
+            copyState === 'copied'
+              ? 'Link copied.'
+              : copyState === 'failed'
+                ? 'Unable to copy link.'
+                : ''
+          }}
+        </p>
         <BaseButton data-testid="plan-header-copy" @click="copyLink">Copy Link</BaseButton>
         <BaseButton
           :href="getPlanSourceUrl(plan, repository)"
@@ -57,11 +66,12 @@ const copyLink = async (): Promise<void> => {
         :href="repository.htmlUrl"
         target="_blank"
         rel="noreferrer noopener"
+        class="plan-header__repository"
         data-testid="plan-header-repository"
       >
         {{ repository.fullName }}
       </a>
-      <span>›</span>
+      <span aria-hidden="true">›</span>
       <span>{{ formatPlanNumber(plan) }}</span>
     </nav>
 
@@ -72,16 +82,6 @@ const copyLink = async (): Promise<void> => {
       <PlanBadge kind="priority" :value="plan.priority" />
       <PlanBadge v-for="scope in scopeValues" :key="scope" kind="scope" :value="scope" />
     </div>
-
-    <p class="plan-header__copy-status" aria-live="polite">
-      {{
-        copyState === 'copied'
-          ? 'Link copied.'
-          : copyState === 'failed'
-            ? 'Unable to copy link.'
-            : ''
-      }}
-    </p>
   </BaseCard>
 </template>
 
@@ -105,12 +105,15 @@ const copyLink = async (): Promise<void> => {
   color: var(--color-text-secondary);
 }
 
+.plan-header__repository {
+  min-width: 0;
+}
+
 .plan-header__badges {
   flex-wrap: wrap;
 }
 
 .plan-header__copy-status {
-  min-height: var(--line-height-body-small);
   font-size: var(--text-body-small);
 }
 </style>

@@ -79,9 +79,11 @@ onErrorCaptured((error) => {
 </template>
 
 <style scoped>
-.error-boundary,
+/* The content stands here instead of in the grid around the boundary, so the gap has to as well. */
 .error-boundary__content {
-  min-height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
 }
 
 .error-boundary__fallback {

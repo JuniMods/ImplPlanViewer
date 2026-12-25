@@ -11,12 +11,15 @@ const props = withDefaults(
     plans: PlanMetadata[]
     getPlanLink?: (plan: PlanMetadata) => RouteLocationRaw | null
     compact?: boolean
+    /** Search text to mark in the cards. */
+    highlight?: string
     emptyMessage?: string
     showClearFilters?: boolean
   }>(),
   {
     getPlanLink: () => null,
     compact: false,
+    highlight: '',
     emptyMessage: '',
     showClearFilters: false,
   }
@@ -37,7 +40,7 @@ const onClearFilters = (): void => {
   <section class="plan-grid" data-testid="plan-grid">
     <ul v-if="hasPlans" class="plan-grid__list" role="list">
       <li v-for="plan in plans" :key="plan.id" class="plan-grid__item">
-        <PlanCard :plan="plan" :to="getPlanLink(plan)" :compact="compact" />
+        <PlanCard :plan="plan" :to="getPlanLink(plan)" :compact="compact" :highlight="highlight" />
       </li>
     </ul>
     <EmptyState
@@ -71,5 +74,6 @@ const onClearFilters = (): void => {
 
 .plan-grid__item {
   min-width: 0;
+  break-inside: avoid;
 }
 </style>

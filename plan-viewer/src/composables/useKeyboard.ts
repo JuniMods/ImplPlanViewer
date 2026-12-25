@@ -7,29 +7,38 @@ type KeyboardEventTarget = {
   removeEventListener: (type: 'keydown', listener: KeyboardListener) => void
 }
 
-type KeyboardTargetLike = EventTarget | null
-
 const INPUT_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT'])
 
 const hasModifierKey = (event: KeyboardEvent): boolean =>
   event.altKey || event.ctrlKey || event.metaKey
 
-const isEditableTarget = (target: KeyboardTargetLike): boolean => {
-  if (target === null || typeof target !== 'object') {
-    return false
+const isEditable = ({ isContentEditable, tagName }: HTMLElement): boolean =>
+  isContentEditable || INPUT_TAGS.has(tagName?.toUpperCase())
+
+/** Wide code blocks and tables scroll with the arrow keys once they have the focus. */
+const isWithinHorizontalScroller = (target: HTMLElement): boolean => {
+  for (let element: HTMLElement | null = target; element; element = element.parentElement) {
+    if (
+      element.scrollWidth > element.clientWidth &&
+      /auto|scroll/u.test(getComputedStyle(element).overflowX)
+    ) {
+      return true
+    }
   }
 
-  const element = target as {
-    isContentEditable?: boolean
-    tagName?: string
-  }
+  return false
+}
 
-  if (element.isContentEditable) {
-    return true
-  }
+/** Controls that handle a key themselves come first. */
+const isKeyInUse = ({ key, shiftKey, target }: KeyboardEvent): boolean => {
+  const element = target as HTMLElement | null
+  const isArrow = key === 'ArrowLeft' || key === 'ArrowRight'
 
-  const tagName = element.tagName?.toUpperCase()
-  return tagName !== undefined && INPUT_TAGS.has(tagName)
+  return (
+    // Extends a text selection.
+    (isArrow && shiftKey) ||
+    (element !== null && (isEditable(element) || (isArrow && isWithinHorizontalScroller(element))))
+  )
 }
 
 export interface UseKeyboardOptions {
@@ -59,27 +68,15 @@ export const useKeyboard = (options: UseKeyboardOptions = {}): UseKeyboardResult
   const isEnabled = (): boolean => toValue(options.enabled ?? true)
 
   const handleKeydown: KeyboardListener = (event) => {
-    if (!isEnabled() || event.defaultPrevented || hasModifierKey(event)) {
-      return
-    }
-
-    const editableTarget = isEditableTarget(event.target)
-
-    if (event.key === '/') {
-      if (editableTarget) {
-        return
-      }
-
-      event.preventDefault()
-      options.onFocusSearch?.()
-      return
-    }
-
-    if (editableTarget) {
+    if (!isEnabled() || event.defaultPrevented || hasModifierKey(event) || isKeyInUse(event)) {
       return
     }
 
     switch (event.key) {
+      case '/':
+        event.preventDefault()
+        options.onFocusSearch?.()
+        break
       case 'ArrowLeft':
         event.preventDefault()
         options.onPreviousPlan?.()

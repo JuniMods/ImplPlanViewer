@@ -6,10 +6,11 @@ const PORT = Number(process.env.RESPONSIVE_PORT ?? '4175')
 const TARGET_URL = `http://${HOST}:${PORT}/ImplPlanViewer/`
 
 const viewportMatrix = [
-  { name: 'mobile-small', width: 375, height: 667 },
-  { name: 'mobile-large', width: 414, height: 896 },
-  { name: 'tablet', width: 768, height: 1024 },
+  // 1920px at 200% zoom
+  { name: 'desktop-zoomed', width: 960, height: 540 },
+  { name: 'desktop-small', width: 1024, height: 768 },
   { name: 'desktop', width: 1280, height: 800 },
+  { name: 'desktop-wide', width: 1920, height: 1080 },
 ]
 
 const startPreviewServer = () =>
@@ -41,6 +42,17 @@ const stopProcess = (processHandle) => {
   }
 }
 
+const assertNoSidewaysScrolling = async (page) => {
+  const { content, viewport } = await page.evaluate(() => ({
+    content: document.documentElement.scrollWidth,
+    viewport: document.documentElement.clientWidth,
+  }))
+
+  if (content > viewport) {
+    throw new Error(`${page.url()} is ${content}px wide in a viewport of ${viewport}px`)
+  }
+}
+
 const run = async () => {
   let playwrightModule
   try {
@@ -65,6 +77,11 @@ const run = async () => {
         await page.goto(TARGET_URL, { waitUntil: 'networkidle' })
         await page.locator('[data-testid="home-view"]').first().waitFor({ timeout: 5_000 })
         await page.locator('[data-testid="plan-search"]').first().waitFor({ timeout: 5_000 })
+        await assertNoSidewaysScrolling(page)
+
+        await page.locator('[data-testid="plan-card-link"]').first().click({ timeout: 5_000 })
+        await page.locator('[data-testid="plan-header"]').first().waitFor({ timeout: 5_000 })
+        await assertNoSidewaysScrolling(page)
         results.push({ viewport: viewport.name, status: 'passed' })
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)

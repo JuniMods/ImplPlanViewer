@@ -3,22 +3,21 @@ import { storeToRefs } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 
-import { useSearch } from '../../composables'
-import { usePlansStore, useRepositoriesStore } from '../../stores'
+import { useFiltersStore, usePlansStore, useRepositoriesStore } from '../../stores'
 import { getRepositoryLocation, getRepositoryNotFoundMessage } from '../../utils'
-import { RepositorySelector, RepositoryStats } from '../repository'
-import { BaseButton, BaseInput } from '../ui'
+import PlanSearch from '../plan/PlanSearch.vue'
+import RepositorySelector from '../repository/RepositorySelector.vue'
+import { BaseButton } from '../ui'
 import ThemeToggle from './ThemeToggle.vue'
 
 const GITHUB_REPO_URL = 'https://github.com/JuniMods/ImplPlanViewer'
 
 const repositoriesStore = useRepositoriesStore()
 const plansStore = usePlansStore()
-const { query, flush } = useSearch({ debounceMs: 200 })
+const { searchQuery } = storeToRefs(useFiltersStore())
 const { sortedByPlanCount, current } = storeToRefs(repositoriesStore)
 const selectedRepository = ref(current.value?.fullName ?? '')
 const selectionError = ref<string | null>(null)
-const mobileSearchOpen = ref(false)
 const plansLocation = computed(() =>
   current.value ? getRepositoryLocation(current.value) : { name: 'home' }
 )
@@ -36,7 +35,7 @@ const syncUrlQuery = (): void => {
     url.searchParams.delete('repo')
   }
 
-  const normalizedQuery = query.value.trim()
+  const normalizedQuery = searchQuery.value.trim()
   if (normalizedQuery) {
     url.searchParams.set('q', normalizedQuery)
   } else {
@@ -104,7 +103,7 @@ watch(selectedRepository, () => {
   selectionError.value = null
 })
 
-watch(query, () => {
+watch(searchQuery, () => {
   syncUrlQuery()
 })
 
@@ -113,7 +112,7 @@ applyInitialRepositoryFromUrl()
 
 <template>
   <div class="app-header">
-    <RouterLink :to="{ name: 'home' }" class="app-header__brand" aria-label="Go to home">
+    <RouterLink :to="{ name: 'home' }" class="app-header__brand">
       <span class="app-header__logo" aria-hidden="true">IP</span>
       <span class="app-header__title">Implementation Plan Viewer</span>
     </RouterLink>
@@ -123,48 +122,19 @@ applyInitialRepositoryFromUrl()
       <BaseButton :to="plansLocation">Plans</BaseButton>
     </nav>
 
-    <div class="app-header__controls">
-      <RepositorySelector
-        v-model="selectedRepository"
-        :repositories="sortedByPlanCount"
-        @select="selectRepository"
-      />
-      <RepositoryStats :repository="current" />
-      <p
-        v-if="selectionError"
-        class="app-header__error"
-        role="alert"
-        data-testid="app-header-error"
-      >
-        {{ selectionError }}
-      </p>
+    <RepositorySelector
+      v-model="selectedRepository"
+      class="app-header__repository"
+      :repositories="sortedByPlanCount"
+      @select="selectRepository"
+    />
+    <PlanSearch class="app-header__search" />
+    <p v-if="selectionError" class="app-header__error" role="alert" data-testid="app-header-error">
+      {{ selectionError }}
+    </p>
 
-      <BaseButton
-        icon
-        class="app-header__search-toggle"
-        data-testid="search-toggle"
-        aria-controls="global-search"
-        :aria-expanded="mobileSearchOpen ? 'true' : 'false'"
-        aria-label="Toggle search input"
-        @click="mobileSearchOpen = !mobileSearchOpen"
-      >
-        🔍
-      </BaseButton>
-
-      <label class="sr-only" for="global-search">Search plans</label>
-      <BaseInput
-        id="global-search"
-        v-model="query"
-        type="search"
-        data-testid="global-search"
-        class="app-header__search"
-        :class="{ 'app-header__search--open': mobileSearchOpen }"
-        placeholder="Search plans"
-        @keydown.enter="flush"
-      />
-
+    <div class="app-header__actions">
       <ThemeToggle />
-
       <BaseButton
         :href="GITHUB_REPO_URL"
         target="_blank"
@@ -178,12 +148,10 @@ applyInitialRepositoryFromUrl()
 </template>
 
 <style scoped>
+/* One row at every supported width: only the two fields give way. */
 .app-header {
-  position: sticky;
-  top: 0;
-  z-index: var(--z-sticky);
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
   gap: var(--space-4);
   align-items: center;
   height: var(--header-height);
@@ -192,10 +160,16 @@ applyInitialRepositoryFromUrl()
   border-bottom: 1px solid var(--color-border);
 }
 
-.app-header__brand {
-  display: inline-flex;
+.app-header__brand,
+.app-header__nav,
+.app-header__actions {
+  display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: var(--space-2);
+}
+
+.app-header__brand {
   color: var(--color-text);
   transition: opacity var(--transition-fast);
 }
@@ -222,25 +196,17 @@ applyInitialRepositoryFromUrl()
   font-weight: var(--font-weight-semibold);
 }
 
-.app-header__nav {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.app-header__controls {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3);
+.app-header__repository,
+.app-header__search {
   flex: 1;
-  max-width: 700px;
+  min-width: 0;
 }
 
 .app-header__error {
   position: absolute;
   top: 100%;
   right: var(--space-6);
+  max-width: 480px;
   margin-top: var(--space-2);
   border-radius: var(--radius-default);
   padding: var(--space-2) var(--space-3);
@@ -250,39 +216,9 @@ applyInitialRepositoryFromUrl()
   box-shadow: var(--shadow-md);
 }
 
-.app-header__search {
-  flex: 1 1 180px;
-  min-width: 180px;
-}
-
-.app-header__search-toggle {
-  display: none;
-}
-
 @media (max-width: 1024px) {
   .app-header {
-    height: auto;
-    padding: var(--space-3) var(--space-4);
-    align-items: flex-start;
-  }
-
-  .app-header__controls {
-    width: 100%;
-    margin-left: 0;
-    flex-wrap: wrap;
-  }
-
-  .app-header__search-toggle {
-    display: inline-block;
-  }
-
-  .app-header__search {
-    display: none;
-  }
-
-  .app-header__search--open {
-    display: block;
-    flex: 1 1 100%;
+    padding: 0 var(--space-4);
   }
 }
 </style>
