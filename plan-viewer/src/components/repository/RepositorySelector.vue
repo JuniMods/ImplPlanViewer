@@ -1,93 +1,65 @@
 <script setup lang="ts">
-import { computed, useId, watch } from 'vue'
+import { computed, useId } from 'vue'
 
 import type { Repository } from '../../types'
-import { findRepository } from '../../utils'
-import { BaseInput } from '../ui'
+import { ALL_REPOSITORIES } from '../../utils'
+import { BaseSelect } from '../ui'
 
-const props = withDefaults(
-  defineProps<{
-    repositories: Repository[]
-    modelValue: string
-    disabled?: boolean
-  }>(),
-  {
-    disabled: false,
-  }
-)
-
-const emit = defineEmits<{
-  'update:modelValue': [value: string]
-  select: [value: string]
+const props = defineProps<{
+  repositories: Repository[]
+  /** `null` stands for all repositories. */
+  selected: Repository | null
 }>()
 
-const inputId = useId()
-const optionsId = useId()
+const emit = defineEmits<{
+  select: [repository: Repository | null]
+}>()
 
-const inputValue = computed({
-  get: () => props.modelValue,
-  set: (value: string) => {
-    emit('update:modelValue', value)
+const selectId = useId()
+
+const value = computed({
+  get: () => props.selected?.fullName ?? ALL_REPOSITORIES,
+  set: (fullName) => {
+    emit('select', props.repositories.find((entry) => entry.fullName === fullName) ?? null)
   },
 })
 
-const inputPlaceholder = computed(() =>
-  props.repositories.length === 0 ? 'No repositories available' : 'Select repository'
-)
+const options = computed(() => {
+  const planCount = props.repositories.reduce((sum, repository) => sum + repository.planCount, 0)
 
-const isDisabled = computed(() => props.disabled || props.repositories.length === 0)
-
-/** Unknown and ambiguous input stays as typed, so the parent can reject it. */
-const normalizeSelection = (value: string): string =>
-  findRepository(props.repositories, value)?.fullName ?? value
-
-const emitSelection = (value: string): void => {
-  const normalized = normalizeSelection(value)
-  if (normalized !== value) {
-    emit('update:modelValue', normalized)
-  }
-  emit('select', normalized)
-}
-
-watch(
-  () => props.modelValue,
-  (value) => {
-    if (!value) {
-      return
-    }
-
-    const normalized = normalizeSelection(value)
-    if (normalized !== value) {
-      emit('update:modelValue', normalized)
-    }
-  },
-  { immediate: true }
-)
+  return [
+    {
+      value: ALL_REPOSITORIES,
+      label:
+        props.repositories.length === 0
+          ? 'No repositories available'
+          : `All repositories (${planCount})`,
+    },
+    ...props.repositories.map((repository) => ({
+      value: repository.fullName,
+      label: `${repository.fullName} (${repository.planCount}${repository.private ? ', private' : ''})`,
+    })),
+  ]
+})
 </script>
 
 <template>
   <div class="repository-selector">
-    <label class="sr-only" :for="inputId">Repository</label>
-    <BaseInput
-      :id="inputId"
-      v-model="inputValue"
+    <label class="sr-only" :for="selectId">Repository</label>
+    <BaseSelect
+      :id="selectId"
+      v-model="value"
+      class="repository-selector__select"
       data-testid="repository-select"
-      type="text"
-      :list="optionsId"
-      :title="inputValue"
-      :placeholder="inputPlaceholder"
-      :disabled="isDisabled"
-      autocomplete="off"
-      @change="emitSelection(inputValue)"
-      @keydown.enter.prevent="emitSelection(inputValue)"
+      :options="options"
+      :title="selected?.fullName"
+      :disabled="repositories.length === 0"
     />
-
-    <datalist :id="optionsId">
-      <option v-if="repositories.length === 0" value="">No repositories available</option>
-      <option v-for="repository in repositories" :key="repository.id" :value="repository.fullName">
-        {{ repository.name }} ({{ repository.planCount
-        }}{{ repository.private ? ', private' : '' }})
-      </option>
-    </datalist>
   </div>
 </template>
+
+<style scoped>
+.repository-selector__select {
+  width: 100%;
+}
+</style>

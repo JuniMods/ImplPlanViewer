@@ -58,6 +58,15 @@ describe('splitMatches', () => {
     ])
   })
 
+  it('marks each word of the query, longer ones first', () => {
+    expect(getMatches('Auth API error in author list', 'error auth author')).toEqual([
+      'Auth',
+      'error',
+      'author',
+    ])
+    expect(getMatches('Fix the bug', 'bug  fix')).toEqual(['Fix', 'bug'])
+  })
+
   it('treats the query as plain text', () => {
     expect(getMatches('a.b (c|d) [x-y] $1 \\ a/b', '(c|d)')).toEqual(['(c|d)'])
     expect(getMatches('a.b axb', 'a.b')).toEqual(['a.b'])

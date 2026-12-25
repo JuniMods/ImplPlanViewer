@@ -6,6 +6,6 @@ export default pinia
 
 export { usePlansStore } from './plans'
 export { useRepositoriesStore } from './repositories'
-export { useFiltersStore } from './filters'
+export { usePlanListStore } from './planList'
 
 export { useThemeStore } from './theme'

@@ -72,25 +72,18 @@ export const useKeyboard = (options: UseKeyboardOptions = {}): UseKeyboardResult
       return
     }
 
-    switch (event.key) {
-      case '/':
-        event.preventDefault()
-        options.onFocusSearch?.()
-        break
-      case 'ArrowLeft':
-        event.preventDefault()
-        options.onPreviousPlan?.()
-        break
-      case 'ArrowRight':
-        event.preventDefault()
-        options.onNextPlan?.()
-        break
-      case 'Escape':
-        event.preventDefault()
-        options.onBackToIndex?.()
-        break
-      default:
-        break
+    const handlers: Record<string, (() => void) | undefined> = {
+      '/': options.onFocusSearch,
+      ArrowLeft: options.onPreviousPlan,
+      ArrowRight: options.onNextPlan,
+      Escape: options.onBackToIndex,
+    }
+    const handler = handlers[event.key]
+
+    // Keys without a handler belong to the browser and to other parts of the page.
+    if (handler) {
+      event.preventDefault()
+      handler()
     }
   }
 

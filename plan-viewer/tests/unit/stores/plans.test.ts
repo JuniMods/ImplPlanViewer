@@ -36,8 +36,6 @@ describe('plans store', () => {
     expect(store.loading).toBe(false)
     expect(store.error).toBeNull()
     expect(store.repositories).toEqual(['JuniMods/Alpha', 'JuniMods/Beta'])
-    expect(store.currentRepository).toBe('JuniMods/Alpha')
-    expect(store.currentPlans).toHaveLength(2)
     expect(store.totalPlans).toBe(3)
     expect(store.plansByRepository('JuniMods/Beta')).toEqual(betaManifest.plans)
     expect(store.generatedAtByRepository).toEqual({
@@ -49,24 +47,12 @@ describe('plans store', () => {
   it('supports replacing all loaded plans in batch', () => {
     const store = usePlansStore()
     store.loadRepositoryPlans(alphaManifest)
-    store.selectRepository('JuniMods/Alpha')
 
     store.loadRepositoryPlansBatch([betaManifest])
 
     expect(store.repositories).toEqual(['JuniMods/Beta'])
-    expect(store.currentRepository).toBe('JuniMods/Beta')
-    expect(store.currentPlans).toEqual(betaManifest.plans)
+    expect(store.plansByRepository('JuniMods/Beta')).toEqual(betaManifest.plans)
     expect(store.error).toBeNull()
-  })
-
-  it('reports error when selecting unknown repository', () => {
-    const store = usePlansStore()
-    store.loadRepositoryPlans(alphaManifest)
-
-    store.selectRepository('JuniMods/Unknown')
-
-    expect(store.currentRepository).toBeNull()
-    expect(store.error).toBe('Repository JuniMods/Unknown has no loaded plans')
   })
 
   it('captures validation errors for invalid manifests', () => {
@@ -79,7 +65,6 @@ describe('plans store', () => {
 
     expect(store.loading).toBe(false)
     expect(store.repositories).toEqual([])
-    expect(store.currentRepository).toBeNull()
     expect(store.error).toContain(
       'Invalid repository plans manifest: totalPlans is 99, but there are 2'
     )
@@ -98,7 +83,6 @@ describe('plans store', () => {
     ])
 
     expect(store.repositories).toEqual([])
-    expect(store.currentRepository).toBeNull()
     expect(store.error).toContain(
       'Invalid repository plans manifest: totalPlans is 99, but there are 2'
     )

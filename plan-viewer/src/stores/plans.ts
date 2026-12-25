@@ -7,7 +7,6 @@ interface PlansState {
   byRepository: Record<string, PlanMetadata[]>
   /** Time at which the pipeline wrote the plans of a repository. */
   generatedAtByRepository: Record<string, string>
-  currentRepository: string | null
   loading: boolean
   error: string | null
 }
@@ -19,16 +18,12 @@ export const usePlansStore = defineStore('plans', {
   state: (): PlansState => ({
     byRepository: {},
     generatedAtByRepository: {},
-    currentRepository: null,
     loading: false,
     error: null,
   }),
 
   getters: {
     repositories: (state): string[] => Object.keys(state.byRepository).sort(),
-
-    currentPlans: (state): PlanMetadata[] =>
-      state.currentRepository ? (state.byRepository[state.currentRepository] ?? []) : [],
 
     totalPlans: (state): number =>
       Object.values(state.byRepository).reduce((total, plans) => total + plans.length, 0),
@@ -61,10 +56,6 @@ export const usePlansStore = defineStore('plans', {
           ...this.generatedAtByRepository,
           [manifest.repository]: manifest.generatedAt,
         }
-
-        if (this.currentRepository === null) {
-          this.currentRepository = manifest.repository
-        }
       } catch (error) {
         this.error = getErrorMessage(error)
       } finally {
@@ -88,36 +79,13 @@ export const usePlansStore = defineStore('plans', {
 
         this.byRepository = nextByRepository
         this.generatedAtByRepository = nextGeneratedAt
-
-        if (this.currentRepository && nextByRepository[this.currentRepository]) {
-          return
-        }
-
-        this.currentRepository = Object.keys(nextByRepository)[0] ?? null
       } catch (error) {
         this.byRepository = {}
         this.generatedAtByRepository = {}
-        this.currentRepository = null
         this.error = getErrorMessage(error)
       } finally {
         this.loading = false
       }
-    },
-
-    selectRepository(repository: string): void {
-      if (!this.byRepository[repository]) {
-        this.currentRepository = null
-        this.error = `Repository ${repository} has no loaded plans`
-        return
-      }
-
-      this.currentRepository = repository
-      this.error = null
-    },
-
-    clearSelection(): void {
-      this.currentRepository = null
-      this.error = null
     },
   },
 })

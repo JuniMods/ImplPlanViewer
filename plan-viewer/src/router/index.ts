@@ -2,18 +2,16 @@ import {
   createMemoryHistory,
   createRouter,
   createWebHistory,
-  type RouteLocationNamedRaw,
-  type RouteLocationNormalized,
+  type RouteLocation,
   type RouteRecordRaw,
   type RouterHistory,
 } from 'vue-router'
 
-import { usePlansStore, useRepositoriesStore } from '../stores'
-import type { PlanMetadata, Repository } from '../types'
-import { getPlanLocation, getRepositoryLocation } from '../utils'
 import ErrorView from '../views/ErrorView.vue'
 import { recoverFromMissingChunks } from './chunkRecovery'
 import { showNavigationTarget } from './navigationTarget'
+import { trackPlanList } from './planListTracking'
+import { resolveTarget } from './routeTarget'
 
 const HomeView = () => import('../views/HomeView.vue')
 const PlanDetailView = () => import('../views/PlanDetailView.vue')
@@ -64,57 +62,12 @@ const routes: RouteRecordRaw[] = [
   },
 ]
 
-interface RouteTarget {
-  repository: Repository
-  plan: PlanMetadata | null
-  location: RouteLocationNamedRaw
-}
+const DATA_ROUTES = new Set<unknown>(['home', 'legacy-repository', 'repository', 'plan-detail'])
 
-const getParam = (route: RouteLocationNormalized, name: string): string => {
-  const value = route.params[name]
-  return typeof value === 'string' ? value : ''
-}
-
-const resolveRepositoryTarget = (value: string): RouteTarget | null => {
-  const repository = useRepositoriesStore().resolve(value)
-  return repository ? { repository, plan: null, location: getRepositoryLocation(repository) } : null
-}
-
-const resolvePlanTarget = (repositoryValue: string, planId: string): RouteTarget | null => {
-  const plansStore = usePlansStore()
-  const repository = useRepositoriesStore().resolve(repositoryValue)
-  const plan = repository ? plansStore.resolve(repository.fullName, planId) : null
-  const location =
-    repository && plan
-      ? getPlanLocation(repository, plansStore.plansByRepository(repository.fullName), plan)
-      : null
-
-  return repository && plan && location ? { repository, plan, location } : null
-}
-
-/** Finds the repository and plan of a route, including links in the old format. */
-const resolveTarget = (route: RouteLocationNormalized): RouteTarget | null => {
-  const owner = getParam(route, 'owner')
-  const repo = getParam(route, 'repo')
-
-  switch (route.name) {
-    case 'legacy-repository':
-      return resolveRepositoryTarget(getParam(route, 'repoId'))
-    case 'repository':
-      return resolveRepositoryTarget(`${owner}/${repo}`) ?? resolvePlanTarget(owner, repo)
-    case 'plan-detail':
-      return resolvePlanTarget(`${owner}/${repo}`, getParam(route, 'planId'))
-    default:
-      return null
-  }
-}
-
-const DATA_ROUTES = new Set<unknown>(['legacy-repository', 'repository', 'plan-detail'])
-
-const resolveTitle = (route: RouteLocationNormalized): string => {
+const resolveTitle = (route: RouteLocation): string => {
   const target = resolveTarget(route)
 
-  if (!target) {
+  if (!target?.repository) {
     return typeof route.meta.title === 'string' ? route.meta.title : APP_TITLE
   }
 
@@ -149,10 +102,11 @@ export const createAppRouter = (history: RouterHistory = createDefaultHistory())
       return { name: 'not-found' }
     }
 
-    // One address per plan: old links and other spellings lead to the canonical path.
-    return router.resolve(target.location).path === to.path
+    // One address per list and plan: old links and other spellings lead to the canonical one.
+    const canonical = router.resolve(target.location)
+    return canonical.path === to.path && canonical.query.repo === to.query.repo
       ? true
-      : { ...target.location, query: to.query, hash: to.hash }
+      : { ...target.location, hash: to.hash }
   })
 
   router.afterEach((to, _from, failure) => {
@@ -161,6 +115,7 @@ export const createAppRouter = (history: RouterHistory = createDefaultHistory())
     }
   })
 
+  trackPlanList(router)
   recoverFromMissingChunks(router)
 
   return router

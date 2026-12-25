@@ -47,7 +47,6 @@ const seedStores = () => {
   const repositoriesStore = useRepositoriesStore()
   repositoriesStore.$patch({
     all: repositories,
-    current: repositories[0],
     loading: false,
     error: null,
   })
@@ -55,7 +54,6 @@ const seedStores = () => {
   const plansStore = usePlansStore()
   plansStore.$patch({
     byRepository: plansByRepository,
-    currentRepository: 'JuniMods/Alpha',
     loading: false,
     error: null,
   })

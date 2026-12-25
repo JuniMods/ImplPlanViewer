@@ -1,5 +1,5 @@
 import { toRaw } from 'vue'
-import type { RouteLocationNamedRaw } from 'vue-router'
+import type { LocationQueryRaw, RouteLocationNamedRaw } from 'vue-router'
 
 import type { PlanMetadata, Repository } from '../types'
 
@@ -46,9 +46,6 @@ export const findRepository = (
   )
 }
 
-export const getRepositoryNotFoundMessage = (value: string): string =>
-  `Repository "${value.trim()}" not found or not unique. Enter it as owner/name.`
-
 /** Finds a plan by full ID, unambiguous number (`37` or `037`) or short ID. */
 export const findPlan = <T extends PlanMetadata>(plans: readonly T[], value: string): T | null => {
   const target = value.trim()
@@ -93,10 +90,30 @@ const getRepositoryParams = (repository: Repository): { owner: string; repo: str
   return { owner, repo: repo.join('/') }
 }
 
-export const getRepositoryLocation = (repository: Repository): RouteLocationNamedRaw => ({
-  name: 'repository',
-  params: getRepositoryParams(repository),
-})
+/** Value of `?repo=` for the list of all repositories. */
+export const ALL_REPOSITORIES = 'all'
+
+const LIST_ROUTES = new Set<unknown>(['home', 'repository'])
+
+export const isListRoute = (routeName: unknown): boolean => LIST_ROUTES.has(routeName)
+
+export const withoutRepository = (query: LocationQueryRaw): LocationQueryRaw =>
+  Object.fromEntries(Object.entries(query).filter(([name]) => name !== 'repo'))
+
+/**
+ * Address of the plans of one repository, or of all repositories for `null`. The latter is named
+ * in the query, because the plain start page opens the repository that was selected last.
+ */
+export const getListLocation = (
+  repository: Repository | null,
+  query: LocationQueryRaw = {}
+): RouteLocationNamedRaw => {
+  const otherParams = withoutRepository(query)
+
+  return repository
+    ? { name: 'repository', params: getRepositoryParams(repository), query: otherParams }
+    : { name: 'home', query: { repo: ALL_REPOSITORIES, ...otherParams } }
+}
 
 /** Returns `null` if the plan has neither a usable number nor an ID to link to. */
 export const getPlanLocation = (

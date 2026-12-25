@@ -1,46 +1,36 @@
-import { createPinia, setActivePinia } from 'pinia'
-import { createSSRApp, defineComponent } from 'vue'
-import { renderToString } from 'vue/server-renderer'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import PlanFilters from '../../../../src/components/plan/PlanFilters.vue'
-import { useFiltersStore, usePlansStore } from '../../../../src/stores'
-import { PlanType, Priority, type PlanMetadata } from '../../../../src/types'
+import { usePlansStore, useRepositoriesStore } from '../../../../src/stores'
+import { createPlan } from '../../../support/createPlan'
+import { createRepository } from '../../../support/createRepository'
+import { renderWithRouter } from '../../../support/renderWithRouter'
 
-const plans: PlanMetadata[] = [
-  { type: PlanType.FEATURE, scope: 'Frontend', priority: Priority.HIGH },
-  { type: PlanType.BUG_FIX, scope: 'Backend', priority: Priority.MEDIUM },
-  { type: PlanType.REFACTOR, scope: 'Frontend', priority: Priority.LOW },
-]
-
-const renderFilters = async (setupStore?: () => void): Promise<string> => {
-  const root = defineComponent({
-    components: { PlanFilters },
-    setup() {
-      const plansStore = usePlansStore()
-      plansStore.$patch({
-        byRepository: { 'JuniMods/ImplPlanViewer': plans },
-        currentRepository: 'JuniMods/ImplPlanViewer',
-      })
-
-      setupStore?.()
-
-      return {}
+const renderFilters = async (path = '/'): Promise<string> => {
+  const { html } = await renderWithRouter(PlanFilters, {
+    path,
+    seed: () => {
+      useRepositoriesStore().all = [
+        createRepository(1, 'JuniMods/Alpha'),
+        createRepository(2, 'JuniMods/Beta'),
+      ]
+      usePlansStore().byRepository = {
+        'JuniMods/Alpha': [
+          createPlan({ scope: 'Frontend, `stores`' }),
+          createPlan({ scope: 'frontend' }),
+        ],
+        'JuniMods/Beta': [createPlan({ repository: 'JuniMods/Beta', scope: 'Backend' })],
+      }
     },
-    template: '<PlanFilters />',
   })
-
-  const app = createSSRApp(root)
-  app.use(createPinia())
-  return renderToString(app)
+  return html
 }
 
-describe('PlanFilters', () => {
-  beforeEach(() => {
-    setActivePinia(createPinia())
-  })
+const getScopeOptions = (html: string): (string | undefined)[] =>
+  [...html.matchAll(/<option value="([^"]*)"/gu)].map(([, value]) => value)
 
-  it('renders type/priority filters, scope options and completion controls', async () => {
+describe('PlanFilters', () => {
+  it('renders type, priority, scope and completion controls', async () => {
     const html = await renderFilters()
 
     expect(html).toContain('data-testid="plan-filters"')
@@ -48,10 +38,13 @@ describe('PlanFilters', () => {
     expect(html).toContain('data-testid="plan-filters-priorities"')
     expect(html).toContain('data-testid="plan-filters-scopes"')
     expect(html).toContain('data-testid="plan-filters-completion"')
-    expect(html).toContain('value="Frontend"')
-    expect(html).toContain('value="Backend"')
     expect(html).toContain('plan-filters-completion-min')
     expect(html).toContain('plan-filters-completion-max')
+  })
+
+  it('suggests the single scopes of the shown plans once, without Markdown', async () => {
+    expect(getScopeOptions(await renderFilters())).toEqual(['Backend', 'frontend', 'stores'])
+    expect(getScopeOptions(await renderFilters('/JuniMods/Beta'))).toEqual(['Backend'])
   })
 
   it.each(['types', 'priorities', 'completion'])('names the group of %s controls', async (name) => {
@@ -62,19 +55,18 @@ describe('PlanFilters', () => {
     )
   })
 
-  it('shows active filter count and selected scope chips from store state', async () => {
-    const html = await renderFilters(() => {
-      const filtersStore = useFiltersStore()
-      filtersStore.patchFilters({
-        types: [PlanType.FEATURE],
-        priorities: [Priority.HIGH],
-        scopes: ['Frontend'],
-      })
-    })
+  it('shows the filters of the address', async () => {
+    const html = await renderFilters(
+      '/?type=feature&priority=high&scope=%60Frontend%60&completionMin=20&completionMax=80'
+    )
 
-    expect(html).toContain('data-testid="plan-filters-count"')
-    expect(html).toContain('>3</span>')
+    expect(html).toMatch(/data-testid="plan-filters-count"[^>]*>5</u)
     expect(html).toMatch(/Remove scope <\/span>Frontend <span aria-hidden="true"[^>]*>×</u)
-    expect(html).toContain('plan-filters__chip--active')
+    // Type, priority and scope
+    expect(html.match(/plan-filters__chip--active/gu)).toHaveLength(3)
+    expect(html).toMatch(/aria-pressed="true"[^>]*>\s*feature/u)
+    expect(html).toMatch(/aria-pressed="true"[^>]*>\s*high/u)
+    expect(html).toContain('Min 20%')
+    expect(html).toContain('Max 80%')
   })
 })

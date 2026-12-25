@@ -41,7 +41,7 @@ This document decides how the app looks. Where the planning documents in `INITIA
 | Repository and search | Once, in the header | They stay in reach while scrolling. The overview had both a second time |
 | Long lists | All cards are rendered, no pages and no virtual scrolling | 500 plans still scroll smoothly |
 
-The code has exactly one place for these values: `plan-viewer/src/assets/styles/design-tokens.css`. Components use its tokens and contain no fixed colors. `tests/unit/styles/designSystem.test.ts` checks this and the contrast in both themes. The tables below also describe elements that do not exist yet (e.g. modals, tabs, select); they apply once such an element is needed.
+The code has exactly one place for these values: `plan-viewer/src/assets/styles/design-tokens.css`. Components use its tokens and contain no fixed colors. `tests/unit/styles/designSystem.test.ts` checks this and the contrast in both themes. The tables below also describe elements that do not exist yet (e.g. modals, tabs); they apply once such an element is needed.
 
 ---
 
@@ -346,17 +346,14 @@ All spacing values are multiples of the base unit for consistent rhythm.
 
 #### Select / Dropdown
 
+The native element, so arrow and list come from the browser and the system.
+
 | Property | Value |
 |----------|-------|
 | Height | `36px` |
-| Padding | `8px 32px 8px 12px` |
-| Border | `1px solid Gray 300` |
+| Padding | `0 8px` |
+| Border | `1px solid Gray 500` |
 | Border Radius | `6px` |
-| Arrow Icon Size | `16px` |
-| Arrow Right Offset | `12px` |
-| Dropdown Max Height | `240px` |
-| Dropdown Item Height | `32px` |
-| Dropdown Item Padding | `8px 12px` |
 
 #### Checkbox
 

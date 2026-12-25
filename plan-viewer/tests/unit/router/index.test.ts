@@ -77,7 +77,6 @@ describe('router configuration', () => {
     const repositoriesStore = useRepositoriesStore()
     repositoriesStore.$patch({
       all: repositories,
-      current: repositories[0],
       loading: false,
       error: null,
     })
@@ -85,7 +84,6 @@ describe('router configuration', () => {
     const plansStore = usePlansStore()
     plansStore.$patch({
       byRepository: plansByRepository,
-      currentRepository: 'JuniMods/Alpha',
       loading: false,
       error: null,
     })

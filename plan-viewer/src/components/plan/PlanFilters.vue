@@ -1,176 +1,70 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, ref } from 'vue'
 
-import { useFilter } from '../../composables'
-import { usePlansStore } from '../../stores'
+import { useDraft, usePlanList } from '../../composables'
 import {
   PlanType,
   Priority,
-  isFilterState,
-  type FilterState,
   type PlanType as PlanTypeValue,
   type Priority as PriorityValue,
 } from '../../types'
+import { toPlainText } from '../../utils/parsers/markdownText'
+import { splitScope } from '../../utils/parsers/scopeAreas'
 import { BaseButton, BaseCard, BaseInput } from '../ui'
 
-const SESSION_STORAGE_KEY = 'impl-plan-viewer-filters'
+interface CompletionRange {
+  min: number
+  max: number
+}
 
-const emit = defineEmits<{
-  'update:filters': [filters: FilterState]
-}>()
-
-const plansStore = usePlansStore()
-
-const filters = (() => {
-  if (typeof window === 'undefined') {
-    return useFilter({ syncWithUrl: false })
-  }
-
-  try {
-    const route = useRoute()
-    const router = useRouter()
-
-    return useFilter({
-      routeQuery: computed(() => route.query),
-      replaceRouteQuery: (query) => router.replace({ query }).then(() => undefined),
-    })
-  } catch {
-    return useFilter({ syncWithUrl: false })
-  }
-})()
+const { options, plans, activeFilterCount, update, clearFilters } = usePlanList()
 
 const typeOptions = Object.values(PlanType) as PlanTypeValue[]
 const priorityOptions = Object.values(Priority) as PriorityValue[]
 const scopeInput = ref('')
 
-const canUseSessionStorage = (): boolean =>
-  typeof window !== 'undefined' && 'sessionStorage' in window
-
+/** Spellings that only differ in upper and lower case lead to the same plans. */
 const availableScopes = computed(() => {
-  const scopeValues = new Set<string>()
-
-  Object.values(plansStore.byRepository).forEach((plans) => {
-    plans.forEach((plan) => {
-      const normalized = plan.scope.trim()
-      if (normalized) {
-        scopeValues.add(normalized)
-      }
-    })
-  })
-
-  filters.scopes.value.forEach((scope) => {
-    const normalized = scope.trim()
-    if (normalized) {
-      scopeValues.add(normalized)
-    }
-  })
-
-  return [...scopeValues].sort((left, right) => left.localeCompare(right))
+  const scopes = new Map(
+    plans.value
+      .flatMap(({ scope }) => splitScope(scope))
+      .map((scope) => [scope.toLowerCase(), scope])
+  )
+  return [...scopes.values()].sort((left, right) => left.localeCompare(right))
 })
 
-const normalizeScope = (value: string): string => value.trim()
+const toggle = <T,>(values: T[], value: T): T[] =>
+  values.includes(value) ? values.filter((entry) => entry !== value) : [...values, value]
 
-const hasScope = (value: string): boolean =>
-  filters.scopes.value.some((scope) => scope.toLowerCase() === value.toLowerCase())
+const addScope = (): void => {
+  const scope = scopeInput.value.trim()
+  const isNew = options.value.scopes.every((entry) => entry.toLowerCase() !== scope.toLowerCase())
 
-const addScope = (value: string): void => {
-  const normalized = normalizeScope(value)
-  if (!normalized || hasScope(normalized)) {
-    return
+  if (scope && isNew) {
+    void update({ scopes: [...options.value.scopes, scope] })
   }
-
-  filters.setScopes([...filters.scopes.value, normalized])
   scopeInput.value = ''
 }
 
-const removeScope = (value: string): void => {
-  filters.setScopes(filters.scopes.value.filter((scope) => scope !== value))
-}
+// Dragging changes the value many times a second. Safari allows 100 new addresses in 30 seconds.
+const { draft: completion, setDraft: setCompletion } = useDraft<CompletionRange>({
+  source: () => ({ min: options.value.completionMin, max: options.value.completionMax }),
+  apply: ({ min, max }) => void update({ completionMin: min, completionMax: max }),
+  isApplied: (draft, range) => draft.min === range.min && draft.max === range.max,
+})
 
-const toggleType = (value: PlanTypeValue): void => {
-  const nextTypes = filters.types.value.includes(value)
-    ? filters.types.value.filter((type) => type !== value)
-    : [...filters.types.value, value]
+const getValue = (event: Event): number => Number((event.target as HTMLInputElement).value)
 
-  filters.setTypes(nextTypes)
-}
-
-const togglePriority = (value: PriorityValue): void => {
-  const nextPriorities = filters.priorities.value.includes(value)
-    ? filters.priorities.value.filter((priority) => priority !== value)
-    : [...filters.priorities.value, value]
-
-  filters.setPriorities(nextPriorities)
-}
-
+/** One end of the range pushes the other one along. */
 const updateCompletionMin = (event: Event): void => {
-  const value = Number.parseInt((event.target as HTMLInputElement).value, 10)
-  filters.setCompletionRange(Number.isFinite(value) ? value : 0, filters.completionMax.value)
+  const min = getValue(event)
+  setCompletion({ min, max: Math.max(min, completion.value.max) })
 }
 
 const updateCompletionMax = (event: Event): void => {
-  const value = Number.parseInt((event.target as HTMLInputElement).value, 10)
-  filters.setCompletionRange(filters.completionMin.value, Number.isFinite(value) ? value : 100)
+  const max = getValue(event)
+  setCompletion({ min: Math.min(completion.value.min, max), max })
 }
-
-const currentFilters = computed<FilterState>(() => ({
-  types: [...filters.types.value],
-  priorities: [...filters.priorities.value],
-  scopes: [...filters.scopes.value],
-  completionMin: filters.completionMin.value,
-  completionMax: filters.completionMax.value,
-  searchQuery: filters.searchQuery.value,
-}))
-
-const saveToSessionStorage = (nextFilters: FilterState): void => {
-  if (!canUseSessionStorage()) {
-    return
-  }
-
-  try {
-    window.sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(nextFilters))
-  } catch {
-    // Ignore storage access errors and keep filters in memory.
-  }
-}
-
-const loadFromSessionStorage = (): void => {
-  if (!canUseSessionStorage()) {
-    return
-  }
-
-  if (filters.toUrlQuery().toString().length > 0) {
-    return
-  }
-
-  try {
-    const persisted = window.sessionStorage.getItem(SESSION_STORAGE_KEY)
-    if (!persisted) {
-      return
-    }
-
-    const parsed = JSON.parse(persisted) as unknown
-    if (isFilterState(parsed)) {
-      filters.applyFilters(parsed)
-    }
-  } catch {
-    // Ignore storage access errors and keep default filters.
-  }
-}
-
-watch(
-  currentFilters,
-  (nextFilters) => {
-    emit('update:filters', nextFilters)
-    saveToSessionStorage(nextFilters)
-  },
-  { deep: true, immediate: true }
-)
-
-onMounted(() => {
-  loadFromSessionStorage()
-})
 </script>
 
 <template>
@@ -178,7 +72,7 @@ onMounted(() => {
     <header class="plan-filters__header">
       <h2 class="plan-filters__title">Filters</h2>
       <p class="plan-filters__count">
-        <span data-testid="plan-filters-count">{{ filters.activeFilterCount.value }}</span>
+        <span data-testid="plan-filters-count">{{ activeFilterCount }}</span>
         <span class="sr-only"> active</span>
       </p>
     </header>
@@ -196,9 +90,9 @@ onMounted(() => {
           :key="type"
           type="button"
           class="plan-filters__chip"
-          :class="{ 'plan-filters__chip--active': filters.types.value.includes(type) }"
-          :aria-pressed="filters.types.value.includes(type)"
-          @click="toggleType(type)"
+          :class="{ 'plan-filters__chip--active': options.types.includes(type) }"
+          :aria-pressed="options.types.includes(type)"
+          @click="update({ types: toggle(options.types, type) })"
         >
           {{ type }}
         </button>
@@ -218,9 +112,9 @@ onMounted(() => {
           :key="priority"
           type="button"
           class="plan-filters__chip"
-          :class="{ 'plan-filters__chip--active': filters.priorities.value.includes(priority) }"
-          :aria-pressed="filters.priorities.value.includes(priority)"
-          @click="togglePriority(priority)"
+          :class="{ 'plan-filters__chip--active': options.priorities.includes(priority) }"
+          :aria-pressed="options.priorities.includes(priority)"
+          @click="update({ priorities: toggle(options.priorities, priority) })"
         >
           {{ priority }}
         </button>
@@ -237,22 +131,23 @@ onMounted(() => {
           list="plan-filters-scope-options"
           placeholder="Add scope"
           autocomplete="off"
-          @keydown.enter.prevent="addScope(scopeInput)"
+          @keydown.enter.prevent="addScope"
         />
-        <BaseButton :disabled="!scopeInput.trim()" @click="addScope(scopeInput)">Add</BaseButton>
+        <BaseButton :disabled="!scopeInput.trim()" @click="addScope">Add</BaseButton>
       </div>
       <datalist id="plan-filters-scope-options">
         <option v-for="scope in availableScopes" :key="scope" :value="scope" />
       </datalist>
       <div class="plan-filters__chips">
         <button
-          v-for="scope in filters.scopes.value"
+          v-for="scope in options.scopes"
           :key="scope"
           type="button"
           class="plan-filters__chip plan-filters__chip--active"
-          @click="removeScope(scope)"
+          @click="update({ scopes: toggle(options.scopes, scope) })"
         >
-          <span class="sr-only">Remove scope </span>{{ scope }} <span aria-hidden="true">×</span>
+          <span class="sr-only">Remove scope </span>{{ toPlainText(scope) }}
+          <span aria-hidden="true">×</span>
         </button>
       </div>
     </div>
@@ -266,34 +161,34 @@ onMounted(() => {
       <p id="plan-filters-completion-label" class="plan-filters__label">Completion</p>
       <div class="plan-filters__range-row">
         <label class="plan-filters__range-label" for="plan-filters-completion-min">
-          Min {{ filters.completionMin.value }}%
+          Min {{ completion.min }}%
         </label>
         <input
           id="plan-filters-completion-min"
           type="range"
           min="0"
           max="100"
-          :value="filters.completionMin.value"
+          :value="completion.min"
           @input="updateCompletionMin"
         />
       </div>
       <div class="plan-filters__range-row">
         <label class="plan-filters__range-label" for="plan-filters-completion-max">
-          Max {{ filters.completionMax.value }}%
+          Max {{ completion.max }}%
         </label>
         <input
           id="plan-filters-completion-max"
           type="range"
           min="0"
           max="100"
-          :value="filters.completionMax.value"
+          :value="completion.max"
           @input="updateCompletionMax"
         />
       </div>
     </div>
 
     <div class="plan-filters__actions">
-      <BaseButton :disabled="!filters.hasActiveFilters.value" @click="filters.clearFilters()">
+      <BaseButton :disabled="activeFilterCount === 0" @click="clearFilters">
         Clear filters
       </BaseButton>
     </div>

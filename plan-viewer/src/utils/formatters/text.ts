@@ -60,16 +60,25 @@ export interface TextPart {
   isMatch: boolean
 }
 
-/** Splits a text at every occurrence of the query, regardless of upper and lower case. */
+/** The words of a search. A plan has to contain each of them, in any order. */
+export const getSearchTerms = (query: string): string[] => [
+  ...new Set(query.toLowerCase().split(/\s+/u).filter(Boolean)),
+]
+
+/** Splits a text at every occurrence of a search term, regardless of upper and lower case. */
 export const splitMatches = (text: string, query: string): TextPart[] => {
-  const needle = query.trim().replace(/[\\^$.*+?()[\]{}|/]/gu, String.raw`\$&`)
-  if (!needle) {
+  const pattern = getSearchTerms(query)
+    // The first alternative wins, so a short term must not hide a longer one.
+    .sort((left, right) => right.length - left.length)
+    .map((term) => term.replace(/[\\^$.*+?()[\]{}|/]/gu, String.raw`\$&`))
+    .join('|')
+  if (!pattern) {
     return [{ text, isMatch: false }]
   }
 
   // The group keeps the matches in the result, at every odd position.
   return text
-    .split(new RegExp(`(${needle})`, 'iu'))
+    .split(new RegExp(`(${pattern})`, 'iu'))
     .map((part, index) => ({ text: part, isMatch: index % 2 === 1 }))
     .filter((part) => part.text !== '')
 }
