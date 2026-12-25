@@ -17,13 +17,14 @@ const { repository, location, selectRepository } = usePlanList()
 
 <template>
   <div class="app-header">
-    <RouterLink :to="{ name: 'home' }" class="app-header__brand">
+    <!-- The start page always opens a list, so only "Plans" counts as the current page. -->
+    <RouterLink :to="{ name: 'home' }" class="app-header__brand" aria-current="false">
       <span class="app-header__logo" aria-hidden="true">IP</span>
       <span class="app-header__title">Implementation Plan Viewer</span>
     </RouterLink>
 
     <nav class="app-header__nav" aria-label="Primary navigation">
-      <BaseButton :to="{ name: 'home' }">Home</BaseButton>
+      <BaseButton :to="{ name: 'home' }" aria-current="false">Home</BaseButton>
       <BaseButton :to="location">Plans</BaseButton>
     </nav>
 

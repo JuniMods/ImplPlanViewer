@@ -89,6 +89,9 @@ describe('plan list', () => {
     ['/?repo=beta&type=feature&utm=mail#plans', '/acme/beta?type=feature&utm=mail#plans'],
     ['/1?repo=acme/beta', '/acme/beta'],
     ['/acme/alpha?repo=all', '/?repo=all'],
+    // Names of repositories do not depend on upper and lower case either.
+    ['/?repo=ALL&q=shed', '/?repo=all&q=shed'],
+    ['/acme/alpha?repo=All', '/?repo=all'],
     ['/acme/alpha/1?repo=acme/beta&q=a', '/acme/alpha/001?q=a'],
     ['/?repo=', '/?repo=all'],
     ['/?repo=missing', '/404'],
@@ -249,6 +252,21 @@ describe('plan list', () => {
       await list.update({ types: ['feature'] })
       await vi.advanceTimersByTimeAsync(300)
       expect(getAddress()).toBe('/acme/beta?type=feature&q=shed')
+    })
+
+    it('drops a text that is still waiting when the filters are cleared', async () => {
+      const { search, list, getAddress } = await openApp('/acme/beta?type=feature')
+
+      search.setDraft('shed')
+      await vi.advanceTimersByTimeAsync(100)
+      await list.clearFilters()
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(getAddress()).toBe('/acme/beta')
+      expect(search.draft.value).toBe('')
+
+      search.setDraft('roof')
+      await vi.advanceTimersByTimeAsync(300)
+      expect(getAddress()).toBe('/acme/beta?q=roof')
     })
 
     it('waits for Enter on the page of a plan', async () => {

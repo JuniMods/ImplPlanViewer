@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 
 import { useKeyboard, usePlanList, useSearch } from '../../composables'
+import { isComposing } from '../../utils'
 import { BaseButton, BaseIcon, BaseInput } from '../ui'
 
 const { draft, setDraft, flush, clear } = useSearch()
@@ -23,6 +24,12 @@ const clearSearch = (): void => {
   focusSearchInput()
 }
 
+const submit = (event: KeyboardEvent): void => {
+  if (!isComposing(event)) {
+    flush()
+  }
+}
+
 useKeyboard({ onFocusSearch: focusSearchInput })
 </script>
 
@@ -42,7 +49,7 @@ useKeyboard({ onFocusSearch: focusSearchInput })
       autocomplete="off"
       aria-keyshortcuts="/"
       @update:model-value="setDraft"
-      @keydown.enter="flush"
+      @keydown.enter="submit"
     />
     <BaseButton
       v-if="draft"

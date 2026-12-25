@@ -10,6 +10,8 @@ interface PlanListState {
   /** `null` stands for all repositories. */
   repository: Repository | null
   query: LocationQuery
+  /** Changes when somebody clears the filters, so fields drop what they have not applied yet. */
+  clearCount: number
 }
 
 /**
@@ -17,7 +19,7 @@ interface PlanListState {
  * Only the router calls `show`. Everything else changes the address, see `usePlanList`.
  */
 export const usePlanListStore = defineStore('planList', {
-  state: (): PlanListState => ({ repository: null, query: {} }),
+  state: (): PlanListState => ({ repository: null, query: {}, clearCount: 0 }),
 
   getters: {
     options: (state): PlanListOptions => parseListQuery(state.query),

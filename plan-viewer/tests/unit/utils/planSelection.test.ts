@@ -21,7 +21,13 @@ describe('search', () => {
       type: PlanType.BUG_FIX,
       scope: 'Server `routes.ts`, Client UI (dialogs, toasts)',
       proposedChanges: [
-        { heading: 'Shared codes', what: 'Map failures', why: 'Clarity', how: 'Use an enum' },
+        {
+          heading: 'Shared codes',
+          what: 'Map failures',
+          why: 'Clarity',
+          how: 'Use an enum',
+          details: 'Table of variants',
+        },
       ],
       implementationSteps: [
         { number: 1, name: 'Groundwork', steps: [{ text: 'List callers', completed: null }] },
@@ -43,6 +49,7 @@ describe('search', () => {
     'toasts',
     'shared codes',
     'enum',
+    'variants',
     'groundwork callers',
     'contract',
     'flag',

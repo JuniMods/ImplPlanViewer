@@ -93,6 +93,17 @@ describe('AppHeader', () => {
     expect(filtered).toContain(`href="${BASE_PATH}JuniMods/Beta?type=feature&amp;q=shed"`)
   })
 
+  it.each([
+    ['/?repo=all', ['Plans']],
+    ['/JuniMods/Beta?type=feature', ['Plans']],
+    ['/404', []],
+  ])('marks at most one link as the current page: %s', async (path, expected) => {
+    const html = await renderHeader(true, path)
+    const current = [...html.matchAll(/<a [^>]*aria-current="page"[^>]*>(.*?)<\/a>/gu)]
+
+    expect(current.map(([, text]) => text?.replace(/<[^>]*>/gu, '').trim())).toEqual(expected)
+  })
+
   it('shows repository and search of the address', async () => {
     const html = await renderHeader(true, '/?repo=beta&q=shed')
 

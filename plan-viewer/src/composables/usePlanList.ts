@@ -23,6 +23,12 @@ export const usePlanList = () => {
     await (isShown.value ? router.replace(location) : router.push(location))
   }
 
+  const clearFilters = async (): Promise<void> => {
+    await update(NO_FILTERS)
+    // Fields can hold an entry that is not in the address yet.
+    list.clearCount += 1
+  }
+
   const selectRepository = async (repository: Repository | null): Promise<void> => {
     rememberRepository(repository)
     await router.push(getListLocation(repository, list.query))
@@ -33,7 +39,7 @@ export const usePlanList = () => {
     /** `false` on pages without a list, e.g. the details of a plan. */
     isShown,
     update,
-    clearFilters: () => update(NO_FILTERS),
+    clearFilters,
     selectRepository,
   }
 }

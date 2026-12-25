@@ -8,6 +8,7 @@ import {
   type PlanType as PlanTypeValue,
   type Priority as PriorityValue,
 } from '../../types'
+import { isComposing } from '../../utils'
 import { toPlainText } from '../../utils/parsers/markdownText'
 import { splitScope } from '../../utils/parsers/scopeAreas'
 import { BaseButton, BaseCard, BaseInput } from '../ui'
@@ -17,7 +18,7 @@ interface CompletionRange {
   max: number
 }
 
-const { options, plans, activeFilterCount, update, clearFilters } = usePlanList()
+const { options, plans, activeFilterCount, clearCount, update, clearFilters } = usePlanList()
 
 const typeOptions = Object.values(PlanType) as PlanTypeValue[]
 const priorityOptions = Object.values(Priority) as PriorityValue[]
@@ -46,11 +47,19 @@ const addScope = (): void => {
   scopeInput.value = ''
 }
 
+const submitScope = (event: KeyboardEvent): void => {
+  if (!isComposing(event)) {
+    event.preventDefault()
+    addScope()
+  }
+}
+
 // Dragging changes the value many times a second. Safari allows 100 new addresses in 30 seconds.
 const { draft: completion, setDraft: setCompletion } = useDraft<CompletionRange>({
   source: () => ({ min: options.value.completionMin, max: options.value.completionMax }),
   apply: ({ min, max }) => void update({ completionMin: min, completionMax: max }),
   isApplied: (draft, range) => draft.min === range.min && draft.max === range.max,
+  resetOn: () => clearCount.value,
 })
 
 const getValue = (event: Event): number => Number((event.target as HTMLInputElement).value)
@@ -131,7 +140,7 @@ const updateCompletionMax = (event: Event): void => {
           list="plan-filters-scope-options"
           placeholder="Add scope"
           autocomplete="off"
-          @keydown.enter.prevent="addScope"
+          @keydown.enter="submitScope"
         />
         <BaseButton :disabled="!scopeInput.trim()" @click="addScope">Add</BaseButton>
       </div>

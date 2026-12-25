@@ -31,7 +31,7 @@ const createListTarget = (
   query: LocationQuery
 ): RouteTarget | null => {
   const [requested] = getQueryValues(query, 'repo')
-  const isAll = requested === ALL_REPOSITORIES
+  const isAll = requested?.toLowerCase() === ALL_REPOSITORIES
   const repository =
     requested && !isAll ? useRepositoriesStore().resolve(requested) : isAll ? null : pathRepository
 

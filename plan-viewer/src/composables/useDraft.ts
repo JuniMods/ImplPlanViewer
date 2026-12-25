@@ -15,6 +15,8 @@ export interface UseDraftOptions<T> {
   isApplied: (draft: T, value: T) => boolean
   /** Without it only `flush` applies the draft. */
   isLive?: MaybeRefOrGetter<boolean>
+  /** Drops the draft whenever this value changes, even if the applied value stays the same. */
+  resetOn?: () => unknown
   delay?: number
 }
 
@@ -34,6 +36,7 @@ export const useDraft = <T>({
   apply,
   isApplied,
   isLive = true,
+  resetOn = () => undefined,
   delay = 300,
 }: UseDraftOptions<T>): UseDraftResult<T> => {
   const draft = shallowRef(source()) as ShallowRef<T>
@@ -65,7 +68,7 @@ export const useDraft = <T>({
       reset()
     }
   })
-  watch(() => toValue(isLive), reset)
+  watch([() => toValue(isLive), resetOn], reset)
   onScopeDispose(() => clearTimeout(timer))
 
   return { draft, setDraft, flush }
