@@ -773,7 +773,7 @@ The areas of a plan, grouped by kind of change. The groups replace a legend, and
 - Color only repeats what the heading and the symbol say.
 - Areas with more mentions come first within their group. The number stands next to the name, in bold from two mentions.
 - Names wrap and are never cut off.
-- An area that belongs to a proposed change is a button. It opens the card of this change and moves the focus there. An area that only the scope names has no target and is plain text.
+- An area that belongs to a proposed change is a button. It opens the card of this change and moves the focus there. If several changes are about the area, it is the one that decided the kind of change. An area that only the scope names has no target and is plain text.
 - The names of buttons are always underlined, so that color is not the only difference to plain text. The whole box reacts to the mouse and carries the focus ring.
 
 **Why no graph:** Every line of the graph went from the plan to one area, so the lines said nothing. A plan usually has a handful of areas with long names, which overlap around circles and wrap in a list. Nearly all areas are mentioned once, so circles of different sizes would rarely show a difference. The list needs no zoom, no dragging, no animation and no separate text for screen readers.
