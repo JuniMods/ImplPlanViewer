@@ -10,6 +10,13 @@ import type { PlanMetadata, Repository } from '../../src/types'
 import { BASE_PATH } from './renderWithRouter'
 import { stubSystemTheme } from './stubSystemTheme'
 
+// The app loads these on demand. Loaded here, reading them does not count towards the time a test
+// waits for a page, which would make it fail on a busy machine.
+import '../../src/utils/parsers/markdownConfig'
+import '../../src/views/HomeView.vue'
+import '../../src/views/NotFoundView.vue'
+import '../../src/views/PlanDetailView.vue'
+
 export interface MountAppOptions {
   path?: string
   repositories?: Repository[]

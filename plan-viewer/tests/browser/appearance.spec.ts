@@ -60,6 +60,11 @@ test('the dark theme changes the colors and survives a reload', async ({ page })
   await expect(card).toHaveCSS('background-color', 'rgb(255, 255, 255)')
   await page.reload()
   await expect(card).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+
+  // From "light" to "dark", against the system
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.getByTestId('theme-toggle').click()
+  await expect(card).toHaveCSS('background-color', 'rgb(30, 41, 59)')
 })
 
 test('code is highlighted within the security policy', async ({ page }) => {
