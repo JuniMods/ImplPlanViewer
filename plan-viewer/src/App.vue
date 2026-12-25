@@ -7,6 +7,7 @@ import AppFooter from './components/common/AppFooter.vue'
 import AppHeader from './components/common/AppHeader.vue'
 import LoadingSkeleton from './components/common/LoadingSkeleton.vue'
 import { useTheme } from './composables'
+import { focusHeading } from './router/navigationTarget'
 import { useAppStatusStore } from './stores'
 import ErrorView from './views/ErrorView.vue'
 
@@ -20,9 +21,21 @@ watch(
   () => status.error,
   async (error) => {
     await nextTick()
-    // The page that the error replaces takes the focus with it.
-    if (error && document.activeElement === document.body) {
-      main.value?.focus({ preventScroll: true })
+    const focused = document.activeElement
+
+    if (error) {
+      // The page that the error replaces takes the focus with it.
+      if (focused === document.body) {
+        main.value?.focus({ preventScroll: true })
+      }
+      return
+    }
+
+    // The router only sets the focus on a new page, but this one may have been there all along.
+    // Then the focus is on something around the page. WebKit does not even focus a clicked link.
+    const heading = main.value?.querySelector('h1') ?? null
+    if (main.value && focused !== heading && focused?.contains(heading)) {
+      focusHeading(main.value)
     }
   }
 )
